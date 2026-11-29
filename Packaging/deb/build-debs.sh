@@ -21,7 +21,8 @@
 #                         settings, fcitx5, fonts, system settings
 #   nextspace-j-extra     Applications/Extra and the browser wrappers
 #   nextspace-j-dockapps  /Applications/Dockapps
-#   nextspace-j-desktop   all of the above with Firefox and Chromium
+#   nextspace-j-desktop   all of the above with Firefox, Chromium and WhiteGate
+#   whitegate             with WHITEGATE_SRC=DIR (a checkout of WhiteGate)
 set -e
 
 if [ "$1" = --clean ]; then clean=1; shift; fi
@@ -211,6 +212,9 @@ install -D -m 440 "$EXTRA_DIR/nextspace-timezone.sudoers" "$P/etc/sudoers.d/next
 for d in system user; do
   install -D -m 644 "$EXTRA_DIR/systemd-timeout.conf" "$P/etc/systemd/$d.conf.d/nextspace-timeout.conf"
 done
+# WhiteGate's first rules for NextSpace-J's apps (read at its first start)
+install -D -m 644 "$EXTRA_DIR/whitegate-50-nextspace-j.json" \
+        "$P/usr/share/whitegate/defaults.d/50-nextspace-j.json"
 # The NEXTSPACE-J apt repository (updates with apt upgrade)
 install -D -m 644 "$HERE/nextspace-j-archive-keyring.gpg" \
         "$P/usr/share/keyrings/nextspace-j-archive-keyring.gpg"
@@ -246,6 +250,31 @@ if ! staged extra; then
   done_staging extra
 fi
 
+# WhiteGate.app may change WhiteGate's settings (whitegated accepts changes
+# from the programs it knows and those in /etc/whitegate/trusted-programs)
+mkdir -p "$STAGE/nextspace-j-extra.debian"
+cat > "$STAGE/nextspace-j-extra.debian/postinst" <<'EOF'
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+  mkdir -p /etc/whitegate
+  grep -qx /Applications/WhiteGate.app/WhiteGate /etc/whitegate/trusted-programs 2>/dev/null ||
+    echo /Applications/WhiteGate.app/WhiteGate >> /etc/whitegate/trusted-programs
+fi
+EOF
+cat > "$STAGE/nextspace-j-extra.debian/postrm" <<'EOF'
+#!/bin/sh
+set -e
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+  f=/etc/whitegate/trusted-programs
+  if [ -f "$f" ]; then
+    grep -vx /Applications/WhiteGate.app/WhiteGate "$f" > "$f.new" || true
+    mv "$f.new" "$f"
+    [ -s "$f" ] || rm -f "$f"
+  fi
+fi
+EOF
+
 #================================================================ dockapps
 info "nextspace-j-dockapps"
 P="$STAGE/nextspace-j-dockapps"
@@ -256,6 +285,30 @@ if ! staged dockapps; then
 fi
 DOCKAPP_PKGS=$(awk -F'|' '!/^#/ && $4 ~ /deb:/ {sub(/.*deb:/, "", $4); gsub(/ /, "", $4); print $4}' \
                "$ROOT/Applications/Extra/Dockapps/dockapps.list")
+
+#================================================================ whitegate
+# WhiteGate (the personal firewall, its own repository): built with its
+# debian/ directory when WHITEGATE_SRC names a checkout of it; the version
+# gets ~debNN like ours (the apt repository files it by that).
+if [ -n "$WHITEGATE_SRC" ]; then
+  info "whitegate ($WHITEGATE_SRC)"
+  W="$STAGE/whitegate-build"
+  rm -rf "$W"; mkdir -p "$W"
+  cp -a "$WHITEGATE_SRC" "$W/whitegate"
+  cd "$W/whitegate"
+  rm -rf .git build debian/.debhelper debian/whitegate debian/files debian/*.substvars \
+         debian/*.debhelper.log debian/*.debhelper debian/debhelper-build-stamp
+  sed -i "1s/(\([^)~]*\)[^)]*) [a-z]*;/(\1~deb$DEB) $VERSION_CODENAME;/" debian/changelog
+  head -1 debian/changelog
+  deps=$(sed -n '/^Build-Depends:/,/^[A-Z][a-z-]*:/p' debian/control | sed '$d' |
+         sed 's/^Build-Depends://; s/([^)]*)//g' | tr ',\n' '  ')
+  # shellcheck disable=SC2086
+  sudo apt-get install -y -q build-essential $deps >/dev/null || die "whitegate: build deps"
+  dpkg-buildpackage -us -uc -b > "$W/build.log" 2>&1 || { tail -30 "$W/build.log"; die "whitegate failed"; }
+  cd "$HERE"
+  cp "$W"/whitegate_*~deb${DEB}_*.deb "$OUT/"
+  echo "  $(ls "$OUT"/whitegate_*~deb${DEB}_*.deb)"
+fi
 
 #================================================================ check
 info "Files in more than one package?"
@@ -293,7 +346,7 @@ make_deb nextspace-j-dockapps \
   "Window Maker dockapps as /Applications/Dockapps/*.app for the NEXTSPACE Dock."
 rm -rf "$STAGE/nextspace-j-desktop"; mkdir -p "$STAGE/nextspace-j-desktop"
 make_deb nextspace-j-desktop \
-  "nextspace-j $V, nextspace-j-ja $V, nextspace-j-extra $V, nextspace-j-dockapps $V, firefox-esr, chromium" \
+  "nextspace-j $V, nextspace-j-ja $V, nextspace-j-extra $V, nextspace-j-dockapps $V, firefox-esr, chromium, whitegate" \
   "NEXTSPACE-J desktop (all packages)" \
-  "Installs the whole NEXTSPACE-J desktop: NEXTSPACE with Japanese localization and input, extra applications, dockapps, Firefox and Chromium."
+  "Installs the whole NEXTSPACE-J desktop: NEXTSPACE with Japanese localization and input, extra applications, dockapps, Firefox and Chromium, and the WhiteGate personal firewall."
 info "Done: $OUT"

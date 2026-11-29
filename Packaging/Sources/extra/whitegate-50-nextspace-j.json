@@ -1,0 +1,7 @@
+{
+  "_comment": "WhiteGate's first rules for the apps NextSpace-J ships (by Debian package). Sharing and remote login are not here: the person allows them.",
+  "apps": {
+    "package:firefox-esr": { "net": "internet", "ask": false },
+    "package:chromium": { "net": "internet", "ask": false }
+  }
+}

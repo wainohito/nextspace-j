@@ -164,6 +164,14 @@ stage_system() {
   sudo install -m 755 "$EXTRA_DIR/wm-setup.py" /usr/NextSpace/bin/nextspace-wm-setup
   sudo install -D -m 644 "$EXTRA_DIR/fcitx5-xim.conf" /etc/xdg/fcitx5/conf/xim.conf
 
+  if [ -x /usr/bin/whitegate ]; then
+    info "WhiteGate: WhiteGate.app may change its settings; first rules for NextSpace-J's apps"
+    sudo mkdir -p /etc/whitegate/defaults.d
+    grep -qx /Applications/WhiteGate.app/WhiteGate /etc/whitegate/trusted-programs 2>/dev/null ||
+      echo /Applications/WhiteGate.app/WhiteGate | sudo tee -a /etc/whitegate/trusted-programs >/dev/null
+    sudo install -m 644 "$EXTRA_DIR/whitegate-50-nextspace-j.json" /etc/whitegate/defaults.d/50-nextspace-j.json
+  fi
+
   info "Fonts: nextspace-fonts makes fontconfig's fonts usable in NEXTSPACE"
   sudo install -m 755 "$EXTRA_DIR/nextspace-fonts" /usr/local/bin/nextspace-fonts
   sudo install -m 644 "$EXTRA_DIR/apt-99nextspace-fonts" /etc/apt/apt.conf.d/99nextspace-fonts

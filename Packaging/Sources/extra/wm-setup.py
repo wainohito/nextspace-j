@@ -88,6 +88,12 @@ DOCK_APPS = [
     _dock_app("WebBrowser.GNUstep", "/Applications/WebBrowser.app/WebBrowser", 7),
     _dock_app("wmsystemtray0.wmsystemtray", "wmsystemtray", 8),
 ]
+# WhiteGate (the personal firewall), when installed: its state in the Dock,
+# started at every login
+if os.path.exists("/usr/bin/whitegate") and os.path.exists("/Applications/WhiteGate.app"):
+    wg = _dock_app("WhiteGate.GNUstep", "/Applications/WhiteGate.app/WhiteGate", 9)
+    wg["AutoLaunch"] = "Yes"
+    DOCK_APPS.append(wg)
 DOCK_NAMES = {a["Name"] for a in DOCK_APPS}
 
 # Icons of docked applications that are not running yet.
@@ -101,6 +107,7 @@ ICONS = {
     "Firefox.GNUstep": "/Applications/Firefox.app/Resources/AppIcon.tiff",
     "Chromium.GNUstep": "/Applications/Chromium.app/Resources/AppIcon.tiff",
     "WebBrowser.GNUstep": "/Applications/WebBrowser.app/Resources/WebBrowser.tiff",
+    "WhiteGate.GNUstep": "/Applications/WhiteGate.app/Resources/WhiteGate.png",
 }
 
 
