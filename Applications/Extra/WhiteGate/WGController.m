@@ -35,9 +35,6 @@ static NSString *const MODES[] = { @"log", @"normal", @"hard" };
                    action:@selector(orderFrontStandardInfoPanel:)
             keyEquivalent:@""] setTarget:NSApp];
 
-  // The state: a line that is never chosen
-  stateItem = (NSMenuItem *)[menu addItemWithTitle:@"" action:NULL keyEquivalent:@""];
-
   NSMenu *mode = [self submenu:_(@"Mode") of:menu];
   [[self add:_(@"Record Only (block nothing)") action:@selector(setMode:) key:nil to:mode] setTag:0];
   [[self add:_(@"Ask Before New Connections") action:@selector(setMode:) key:nil to:mode] setTag:1];
@@ -100,7 +97,7 @@ static NSString *const MODES[] = { @"log", @"normal", @"hard" };
 
   NSString *mode = [self mode];
   NSColor *fill;
-  NSString *label, *state;
+  NSString *label;
   BOOL check = NO;
   NSColor *amber = [NSColor colorWithCalibratedRed:0.88 green:0.63 blue:0.13 alpha:1];
   NSColor *green = [NSColor colorWithCalibratedRed:0.23 green:0.60 blue:0.28 alpha:1];
@@ -109,27 +106,19 @@ static NSString *const MODES[] = { @"log", @"normal", @"hard" };
 
   if (status == nil) {
     fill = gray, label = _(@"Not running");
-    state = _(@"WhiteGate isn't running");
   } else if ([mode isEqualToString:@"off"]) {
     fill = gray, label = _(@"Off");
-    state = _(@"Off: every app can connect anywhere");
   } else if ([self paused]) {
     fill = gray, label = _(@"Paused");
-    state = _(@"Paused: nothing is blocked for now");
   } else if ([mode isEqualToString:@"log"]) {
     fill = amber, label = _(@"Log only");
-    state = _(@"Log mode: recording, nothing is blocked yet");
   } else if ([[status objectForKey:@"resting"] boolValue]) {
     fill = amber, label = _(@"Log only");
-    state = _(@"Recording only: no desktop to ask on");
   } else if ([mode isEqualToString:@"hard"]) {
     fill = red, label = _(@"Strict"), check = YES;
-    state = _(@"Strict: only allowed connections");
   } else {
     fill = green, label = _(@"On"), check = YES;
-    state = _(@"On: asks before new connections");
   }
-  [stateItem setTitle:state];
   if (![[shield label] isEqualToString:label] || ![[shield fill] isEqual:fill] || [shield check] != check) {
     [shield setFill:fill];
     [shield setLabel:label];
@@ -160,6 +149,14 @@ static NSString *const MODES[] = { @"log", @"normal", @"hard" };
 
 //---------------------------------------------------------------- changes
 
+// The submenu a choice was made in stays open in GNUstep: close it
+- (void)closeMenuOf:(id)sender
+{
+  if ([sender isKindOfClass:[NSMenuItem class]] && [sender menu] != [NSApp mainMenu]) {
+    [[sender menu] close];
+  }
+}
+
 - (void)report:(NSString *)error
 {
   if (error) {
@@ -171,6 +168,7 @@ static NSString *const MODES[] = { @"log", @"normal", @"hard" };
 
 - (void)setMode:(id)sender
 {
+  [self closeMenuOf:sender];
   NSString *mode = MODES[[sender tag]];
   WGBus *bus = [WGBus shared];
   NSString *error = nil;
@@ -189,12 +187,14 @@ static NSString *const MODES[] = { @"log", @"normal", @"hard" };
 
 - (void)toggleOff:(id)sender
 {
+  [self closeMenuOf:sender];
   BOOL off = [[self mode] isEqualToString:@"off"];
   [self report:[[WGBus shared] call:@"SetEnabled" boolean:off]];
 }
 
 - (void)pause:(id)sender
 {
+  [self closeMenuOf:sender];
   [self report:[[WGBus shared] call:@"Pause" unsigned:(unsigned)[sender tag]]];
 }
 
@@ -210,12 +210,18 @@ static NSString *const MODES[] = { @"log", @"normal", @"hard" };
   [NSTask launchedTaskWithLaunchPath:WHITEGATE arguments:@[ @"--show", page ]];
 }
 
-- (void)showApps:(id)sender { [self show:@"apps"]; }
-- (void)showSystem:(id)sender { [self show:@"system"]; }
-- (void)showNow:(id)sender { [self show:@"now"]; }
-- (void)showListen:(id)sender { [self show:@"listen"]; }
-- (void)showBlocked:(id)sender { [self show:@"blocked"]; }
-- (void)showRules:(id)sender { [self show:@"rules"]; }
-- (void)showAdblock:(id)sender { [self show:@"adblock"]; }
+- (void)show:(NSString *)page from:(id)sender
+{
+  [self closeMenuOf:sender];
+  [self show:page];
+}
+
+- (void)showApps:(id)sender { [self show:@"apps" from:sender]; }
+- (void)showSystem:(id)sender { [self show:@"system" from:sender]; }
+- (void)showNow:(id)sender { [self show:@"now" from:sender]; }
+- (void)showListen:(id)sender { [self show:@"listen" from:sender]; }
+- (void)showBlocked:(id)sender { [self show:@"blocked" from:sender]; }
+- (void)showRules:(id)sender { [self show:@"rules" from:sender]; }
+- (void)showAdblock:(id)sender { [self show:@"adblock" from:sender]; }
 
 @end

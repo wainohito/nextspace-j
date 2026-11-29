@@ -50,6 +50,7 @@
   XIC *xics;
   int num_xics;
   XIC focused_xic;  /* IC of the window that currently has input focus */
+  Display *xim_dpy; /* to reconnect when the input method server comes back */
 }
 
 - (id)initWithDelegate:(id)aDelegate display:(Display *)dpy name:(NSString *)name;

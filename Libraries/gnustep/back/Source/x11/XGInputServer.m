@@ -179,6 +179,24 @@ static void statusNoopCallback(XIC ic, XPointer client_data, XPointer call_data)
 {
 }
 
+/* The input method server (fcitx5, ...) went away (restarted, stopped at
+   logout): Xlib has freed the XIM and its XICs.  And it is back. */
+@interface XGInputServer ()
+- (BOOL)ximICIsCurrent:(XIC)ic;
+- (void)ximServerGone;
+- (void)ximServerBack;
+@end
+
+static void ximDestroyed(XIM im, XPointer client_data, XPointer call_data)
+{
+  [(XGInputServer *)client_data ximServerGone];
+}
+
+static void ximInstantiated(Display *dpy, XPointer client_data, XPointer call_data)
+{
+  [(XGInputServer *)client_data ximServerBack];
+}
+
 @implementation XGInputServer
 
 - (id)initWithDelegate:(id)aDelegate name:(NSString *)name
@@ -242,6 +260,8 @@ static void statusNoopCallback(XIC ic, XPointer client_data, XPointer call_data)
   /* N.B. The Xutf8LookupString manpage says this macro will be defined
      in the X headers if that function is available. */
 #if defined(X_HAVE_UTF8_STRING)
+  if (windev->ic != NULL && ![self ximICIsCurrent:windev->ic])
+    windev->ic = NULL;  /* left from a server that went away */
   if (windev->ic && event->type == KeyPress) {
     Status status = 0;
     count = Xutf8LookupString(windev->ic, event, buf, BUF_LEN, &keysym, &status);
@@ -313,15 +333,27 @@ static void statusNoopCallback(XIC ic, XPointer client_data, XPointer call_data)
 
   /* FIXME: Get these */
   class_hints.res_name = class_hints.res_class = NULL;
+  xim_dpy = dpy;
   xim = XOpenIM(dpy, NULL, class_hints.res_name, class_hints.res_class);
   if (xim == NULL) {
     NSDebugLLog(@"XIM", @"Can't open XIM.\n");
+    /* The server may start later (or be restarting): connect then */
+    XRegisterIMInstantiateCallback(dpy, NULL, NULL, NULL, ximInstantiated, (XPointer)self);
     return NO;
   }
 
   if (![self ximStyleInit]) {
     [self ximClose];
     return NO;
+  }
+
+  /* Told when the server goes away, so that its freed XIM and XICs are
+     not used any more (that crashed in XSetICFocus, XCreateIC...) */
+  {
+    XIMCallback destroy;
+    destroy.client_data = (XPointer)self;
+    destroy.callback = (XIMProc)ximDestroyed;
+    XSetIMValues(xim, XNDestroyCallback, &destroy, NULL);
   }
 
   NSDebugLLog(@"XIM", @"Initialized XIM\n");
@@ -450,8 +482,45 @@ static int styleScore(XIMStyle style, XIMStyle requested)
   xim = NULL;
 }
 
+/* An XIC of the current connection to the input method server (not one
+   left from a server that went away) */
+- (BOOL)ximICIsCurrent:(XIC)ic
+{
+  int i;
+  for (i = 0; i < num_xics; i++) {
+    if (xics[i] == ic)
+      return YES;
+  }
+  return NO;
+}
+
+- (void)ximServerGone
+{
+  NSDebugLLog(@"XIM", @"Input method server went away\n");
+  /* Xlib frees them: forget, don't destroy */
+  free(xics);
+  xics = NULL;
+  num_xics = 0;
+  focused_xic = NULL;
+  xim = NULL;
+  if (xim_dpy)
+    XRegisterIMInstantiateCallback(xim_dpy, NULL, NULL, NULL, ximInstantiated, (XPointer)self);
+}
+
+- (void)ximServerBack
+{
+  NSDebugLLog(@"XIM", @"Input method server is back\n");
+  XUnregisterIMInstantiateCallback(xim_dpy, NULL, NULL, NULL, ximInstantiated, (XPointer)self);
+  if (xim == NULL)
+    [self ximInit:xim_dpy];
+}
+
 - (void)ximFocusICWindow:(gswindow_device_t *)windev
 {
+  /* An XIC from a server that went away: make a new one */
+  if (windev->ic != NULL && ![self ximICIsCurrent:windev->ic])
+    windev->ic = NULL;
+
   if (xim == NULL)
     return;
 
@@ -634,8 +703,8 @@ finish:
       break;
   }
   if (i == num_xics) {
-    NSLog(@"internal error in ximCloseIC: can't find XIC in list");
-    abort();
+    /* Left from an input method server that went away: Xlib freed it */
+    return;
   }
   for (i++; i < num_xics; i++)
     xics[i - 1] = xics[i];

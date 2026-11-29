@@ -398,18 +398,21 @@ static BOOL _workspaceQuitting = NO;
   NSImage *iconImage = nil;
 
   // Get icon image from windowmaker app structure(WApplication)
-  // NSApplicationIcon=NSImage*
-  NSDebugLLog(@"Processes", @"%@ icon filename: %s", appInfo[@"NSApplicationName"],
-              wapp->app_icon->icon->file);
-  if (wapp->app_icon->icon->file_image) {
-    iconImage = WSImageForRasterImage(wapp->app_icon->icon->file_image);
-  } else if (wapp->app_icon->icon->file) {
-    iconImage = [[NSImage alloc]
-        initByReferencingFile:[NSString stringWithCString:wapp->app_icon->icon->file]];
+  // NSApplicationIcon=NSImage*.  An application may have no appicon (a
+  // window with NoAppIcon, e.g. WhiteGate's question dialogs).
+  if (wapp->app_icon && wapp->app_icon->icon) {
+    NSDebugLLog(@"Processes", @"%@ icon filename: %s", appInfo[@"NSApplicationName"],
+                wapp->app_icon->icon->file);
+    if (wapp->app_icon->icon->file_image) {
+      iconImage = WSImageForRasterImage(wapp->app_icon->icon->file_image);
+    } else if (wapp->app_icon->icon->file) {
+      iconImage = [[[NSImage alloc]
+          initByReferencingFile:[NSString stringWithCString:wapp->app_icon->icon->file]]
+          autorelease];
+    }
   }
   if (iconImage) {
-    [appInfo setObject:WSImageForRasterImage(wapp->app_icon->icon->file_image)
-                forKey:@"NSApplicationIcon"];
+    [appInfo setObject:iconImage forKey:@"NSApplicationIcon"];
   }
 
   return (NSDictionary *)[appInfo autorelease];

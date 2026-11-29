@@ -108,6 +108,8 @@ ICONS = {
     "Chromium.GNUstep": "/Applications/Chromium.app/Resources/AppIcon.tiff",
     "WebBrowser.GNUstep": "/Applications/WebBrowser.app/Resources/WebBrowser.tiff",
     "WhiteGate.GNUstep": "/Applications/WhiteGate.app/Resources/WhiteGate.png",
+    # WhiteGate's own windows (Qt): the shield instead of "?"
+    "whitegate.WhiteGate": "/Applications/WhiteGate.app/Resources/WhiteGate.png",
 }
 
 

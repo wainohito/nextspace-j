@@ -30,11 +30,13 @@
   return YES;
 }
 
-// Double click: WhiteGate's window
+// Double click: like other applications' icons, WhiteGate.app comes
+// forward with its menu (the windows are opened from it)
 - (void)mouseDown:(NSEvent *)event
 {
   if ([event clickCount] == 2) {
-    [NSApp sendAction:@selector(showApps:) to:[NSApp delegate] from:self];
+    [NSApp activateIgnoringOtherApps:YES];
+    [[NSApp mainMenu] display];
   }
 }
 

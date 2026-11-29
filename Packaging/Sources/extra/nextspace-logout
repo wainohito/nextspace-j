@@ -12,6 +12,9 @@ for f in /Applications/Dockapps/*.app/Resources/dockapp; do
   [ -f "$f" ] && dockapps="$dockapps $(head -1 "$f" | cut -c1-15)"
 done
 for p in $dockapps; do pkill -u "$(id -u)" -x "$p"; done
+# WhiteGate's desktop parts (its question agent and windows, Qt): started
+# by nextspace-autostart, they would outlive the session
+pkill -u "$(id -u)" -x whitegate
 # Input method: fcitx5 is started by the session (SessionScript).
 # mozc_server ignores SIGTERM (systemd then waited for the stop timeout at
 # every shutdown), so it is killed; Mozc saves its learning data regularly.

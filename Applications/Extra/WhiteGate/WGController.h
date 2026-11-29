@@ -8,7 +8,6 @@
 @interface WGController : NSObject
 {
   WGShieldView *shield;
-  NSMenuItem *stateItem;
   NSDictionary *status;   // last GetStatus, nil: whitegated not running
   NSTimer *timer;
 }
