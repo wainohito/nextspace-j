@@ -32,6 +32,14 @@ if [ -x /usr/bin/whitegate ] && [ -d /Applications/WhiteGate.app ] &&
     touch "$state/whitegate-docked"
 fi
 
+# WhiteGate (personal firewall): NEXTSPACE does not read /etc/xdg/autostart,
+# so its question agent starts here, at once: until a desktop agent is there,
+# whitegated's normal mode only records (nothing to ask on)
+if [ -x /usr/bin/whitegate ]; then
+  pgrep -u "$(id -u)" -f "whitegate --agent" >/dev/null ||
+    setsid whitegate --agent </dev/null >/dev/null 2>&1 &
+fi
+
 (
   # First login only: a fresh system starts with the sound card muted, and
   # PulseAudio keeps that state.  Unmute the output and set a moderate
@@ -52,12 +60,8 @@ fi
   sleep 1
   pgrep -x pasystray >/dev/null || pasystray &
 
-  # WhiteGate (personal firewall): NEXTSPACE does not read
-  # /etc/xdg/autostart, so start its desktop parts here: the agent asks
-  # about connections it doesn't know (without it whitegated only records),
-  # and the first login after installing it explains log mode once.
+  # WhiteGate: the first login after installing it opens its window once
   if [ -x /usr/bin/whitegate ]; then
-    pgrep -u "$(id -u)" -f "whitegate --agent" >/dev/null || whitegate --agent &
     sleep 2
     whitegate --first-run &
   fi
