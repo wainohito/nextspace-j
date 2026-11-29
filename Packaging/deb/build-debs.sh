@@ -70,7 +70,7 @@ shlib_deps() {
     xargs -0 -r file -N -F '|' | grep -E '\| *ELF' | cut -d'|' -f1 |
     while read -r f; do objdump -p "$f" 2>/dev/null | awk '/NEEDED/{print $2}'; done |
     sort -u | while read -r lib; do
-      path=$(ldconfig -p | awk -v l="$lib" '$1 == l {print $NF; exit}')
+      path=$(/sbin/ldconfig -p | awk -v l="$lib" '$1 == l {print $NF; exit}')
       [ -n "$path" ] || continue
       path=$(readlink -f "$path")
       pkg=$(dpkg -S "$path" 2>/dev/null || dpkg -S "${path#/usr}" 2>/dev/null || true)
