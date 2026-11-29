@@ -95,9 +95,15 @@
   [self refresh];
 }
 
+// Closing the window quits the application (its menu and icon go too)
 - (void)windowWillClose:(NSNotification *)n
 {
-  [NSApp terminate:self];
+  [NSApp performSelector:@selector(terminate:) withObject:self afterDelay:0];
+}
+
+- (BOOL)applicationShouldTerminateAfterLastWindowClosed:(id)sender
+{
+  return YES;
 }
 
 - (BOOL)applicationShouldTerminate:(id)sender
@@ -329,7 +335,8 @@
   [self showUpdates];
   if (nextspaceUpdated) {
     NSRunAlertPanel(_(@"System Update"),
-                    _(@"NEXTSPACE-J was updated. Log out and log in again to use the new version."),
+                    _(@"NEXTSPACE-J was updated. Save your documents and restart the computer "
+                      @"to use the new version (Log Out, then Restart in the login window)."),
                     _(@"OK"), nil, nil);
   }
 }

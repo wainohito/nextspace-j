@@ -59,9 +59,13 @@ if [ -z "$user_only" ]; then
   done
   sudo rm -rf /var/lib/nextspace-j
   # Files install.sh left that no package has (older builds): only listed
+  # (dpkg's file lists read once: dpkg -S per file takes minutes)
+  owned=$(mktemp)
+  cat /var/lib/dpkg/info/*.list | sort -u > "$owned"
   left=$(for d in /usr/NextSpace /Library /Applications /Developer; do
            [ -d "$d" ] && find "$d" -type f -print
-         done | while read -r f; do dpkg -S "$f" >/dev/null 2>&1 || echo "$f"; done | wc -l)
+         done | sort | comm -23 - "$owned" | wc -l)
+  rm -f "$owned"
   echo "Files under /usr/NextSpace /Library /Applications /Developer that no package has: $left"
   echo "(left as they are; they are from install.sh's builds)"
 fi

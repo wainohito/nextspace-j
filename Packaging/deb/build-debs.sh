@@ -142,7 +142,11 @@ if [ "$1" = configure ]; then
   done
   if [ -d /run/systemd/system ]; then
     systemctl daemon-reload || true
-    systemctl restart gdomap gdnc gpbs >/dev/null 2>&1 || true
+    # Started now on a first install; on an upgrade they are not restarted
+    # under a running session (its applications would lose the pasteboard
+    # and notification servers: logout hung): the new ones run after a
+    # restart (System Update asks for one).
+    [ -z "$2" ] && systemctl start gdomap gdnc gpbs >/dev/null 2>&1 || true
   fi
 fi
 EOF
