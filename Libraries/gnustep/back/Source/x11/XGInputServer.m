@@ -187,6 +187,12 @@ static void statusNoopCallback(XIC ic, XPointer client_data, XPointer call_data)
 - (void)ximServerBack;
 @end
 
+/* The spot last sent, to send only changes: each XSetICValues is a
+   synchronous round trip to the input method server (and hangs if the
+   server goes away meanwhile) */
+static XIC lastSpotIC = NULL;
+static XPoint lastSpot;
+
 static void ximDestroyed(XIM im, XPointer client_data, XPointer call_data)
 {
   [(XGInputServer *)client_data ximServerGone];
@@ -262,6 +268,8 @@ static void ximInstantiated(Display *dpy, XPointer client_data, XPointer call_da
 #if defined(X_HAVE_UTF8_STRING)
   if (windev->ic != NULL && ![self ximICIsCurrent:windev->ic])
     windev->ic = NULL;  /* left from a server that went away */
+  if (windev->ic == NULL && xim != NULL && event->type == KeyPress)
+    [self ximFocusICWindow:windev];  /* typing in a window without an XIC yet */
   if (windev->ic && event->type == KeyPress) {
     Status status = 0;
     count = Xutf8LookupString(windev->ic, event, buf, BUF_LEN, &keysym, &status);
@@ -497,6 +505,7 @@ static int styleScore(XIMStyle style, XIMStyle requested)
 - (void)ximServerGone
 {
   NSDebugLLog(@"XIM", @"Input method server went away\n");
+  lastSpotIC = NULL;
   /* Xlib frees them: forget, don't destroy */
   free(xics);
   xics = NULL;
@@ -511,8 +520,15 @@ static int styleScore(XIMStyle style, XIMStyle requested)
 {
   NSDebugLLog(@"XIM", @"Input method server is back\n");
   XUnregisterIMInstantiateCallback(xim_dpy, NULL, NULL, NULL, ximInstantiated, (XPointer)self);
-  if (xim == NULL)
-    [self ximInit:xim_dpy];
+  if (xim == NULL && [self ximInit:xim_dpy]) {
+    /* The key window keeps the focus (no focus change creates its XIC):
+       connect it now, so that typing in it works without a click on its
+       title bar */
+    NSWindow *key = [NSApp keyWindow];
+    gswindow_device_t *windev = key ? [XGServer _windowWithTag:[key windowNumber]] : NULL;
+    if (windev != NULL)
+      [self ximFocusICWindow:windev];
+  }
 }
 
 - (void)ximFocusICWindow:(gswindow_device_t *)windev
@@ -712,6 +728,8 @@ finish:
 
   if (focused_xic == xic)
     focused_xic = NULL;
+  if (lastSpotIC == xic)
+    lastSpotIC = NULL;
   XDestroyIC(xic);
 }
 
@@ -917,6 +935,11 @@ finish:
 
     spot.x = p->x;
     spot.y = p->y;
+    if ([self currentIC] == lastSpotIC && spot.x == lastSpot.x && spot.y == lastSpot.y) {
+      return YES;
+    }
+    lastSpotIC = [self currentIC];
+    lastSpot = spot;
 
     if (!(arglist = XVaCreateNestedList(dummy, XNSpotLocation, &spot, NULL))) {
       return NO;

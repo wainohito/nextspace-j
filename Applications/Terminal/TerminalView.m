@@ -1251,6 +1251,9 @@ static BOOL isEastAsianWide(unichar ch)
   NSString *s = [e charactersIgnoringModifiers];
 
   [NSCursor setHiddenUntilMouseMoves:YES];
+  // Where the next composition starts (the cursor may have moved with the
+  // program's output, which no longer updates the input method's spot)
+  [self updateInputMethodSpot:NO];
 
   NSDebugLLog(@"key", @"got key flags=%08lx  repeat=%i '%@' '%@' %4i %04x %lu %04x %lu\n",
               [e modifierFlags], [e isARepeat], [e characters], [e charactersIgnoringModifiers],
@@ -2123,8 +2126,12 @@ static int utf8FromUnichar(unichar uch, char *buf)
     shouldDrawCursor = YES;
     if ([markedText length] > 0) {
       [self setNeedsDisplay:YES];
+      // Only while composing: telling the input method server about every
+      // cursor move from the program's output (a synchronous X round trip)
+      // hung Terminal when the server went away in between (fcitx5 -r run
+      // in this Terminal: its own messages moved the cursor).
+      [self updateInputMethodSpot:NO];
     }
-    [self updateInputMethodSpot:NO];
   }
 
   NSDebugLLog(@"term", @"done (%i %i) (%i %i)\n", dirty.x0, dirty.y0, dirty.x1, dirty.y1);
