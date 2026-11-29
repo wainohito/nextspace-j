@@ -92,18 +92,81 @@ cd nextspace/Packaging/Debian13
 
 Debian 12 i386 では `Packaging/Debian13` の代わりに `Packaging/Debian12_x86` で
 `./install.sh` を実行します。インストール後の更新は `git pull` してから
-`./install.sh --update` です (設定はそのまま残ります)。詳しくは
+`./install.sh --update` です (設定はそのまま残ります)。下の手順でパッケージ版に
+移行すると、「システム更新」で更新できるようになります。詳しくは
 [Packaging/Debian13/README.md](Packaging/Debian13/README.md)
 ([Debian 12 i386 版](Packaging/Debian12_x86/README.md)) を見てください。
 
-install.sh で入れた環境は、次のスクリプトで apt のパッケージに移行できます。
-移行すると、システム更新で更新できるようになります (設定はそのまま残ります)。
-実行したら、ログアウトしてログインし直してください。
+#### install.sh で入れた環境をパッケージ (deb) に移行する
+
+install.sh でインストールした環境は、次の手順で ISO と同じパッケージ版に切り替え
+られます。切り替えると「システム更新」で更新できるようになります。フォント・Dock・
+キーボードなどの設定はそのまま残ります。対象は Debian 13 (64 ビット) と
+Debian 12 (32 ビット) です。
+
+**1. Terminal を開きます**
+
+NEXTSPACE-J にログインして、`/Applications` の Terminal を起動します。
+
+**2. ソースを最新にします**
+
+install.sh を実行したときに `git clone` したフォルダ (上の手順どおりならホームの
+`nextspace`) に移って、最新の内容を取り込みます。
 
 ```
-cd nextspace && git pull
+cd ~/nextspace
+git pull
+```
+
+フォルダを消してしまった場合は、取り直します。
+
+```
+git clone https://github.com/wainohito/nextspace-j.git ~/nextspace
+cd ~/nextspace
+```
+
+**3. 移行のスクリプトを実行します**
+
+```
 Packaging/deb/migrate-to-apt.sh
 ```
+
+途中で sudo のパスワード (ログインのパスワード) を聞かれます。パッケージを
+ダウンロードするので、ネットワークの速さによって数分から十数分かかります。
+スクリプトは次のことをします。
+
+- NEXTSPACE-J の apt リポジトリを登録して、パッケージ版をインストールします
+  (install.sh が入れたファイルは、パッケージのものに置き換わります)。
+- install.sh だけが使っていたファイル (`/usr/local/bin` の一部など) を片付けます。
+- 実行したユーザーのログインの設定を、パッケージ版のものに切り替えます
+  (前の設定は `~/Library/Preferences/.NextSpace/Login.install-sh` に残します)。
+
+最後に `==== Done` と `Log out and log in again ...` と出れば完了です。
+
+**4. 再起動します**
+
+ログアウトして、ログイン画面の「再起動」でコンピュータを再起動します。
+ログインすると、パッケージ版の NEXTSPACE-J になっています。Workspace のメニューの
+「情報」に「システム更新...」があれば移行できています。
+WhiteGate (Dock の盾) も入ります。最初は「普通モード」で、通信を記録するだけです。
+
+**ほかのユーザーがいる場合**
+
+同じコンピュータを使うほかのユーザーは、そのユーザーでログインして、手順 1・2 の
+あと、次を実行してからログインし直してください (パッケージはもう入っているので、
+ログインの設定だけを切り替えます)。
+
+```
+Packaging/deb/migrate-to-apt.sh --user-only
+```
+
+**移行したあと**
+
+更新は「システム更新」で行います。`install.sh --update` は使わないでください
+(パッケージ版と混ざります)。手順 2 のソースのフォルダは、もう要らないので消しても
+かまいません。
+
+#### パッケージと ISO の作り方
 
 パッケージと ISO の作り方は [Packaging/deb/README.md](Packaging/deb/README.md) に
 あります。
