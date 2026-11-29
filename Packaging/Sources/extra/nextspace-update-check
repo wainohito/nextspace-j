@@ -1,0 +1,14 @@
+#!/bin/sh
+# NEXTSPACE-J System Update: what can be updated, from apt's lists as they
+# are (refresh them first: sudo nextspace-update-helper refresh).  No root.
+#   nextspace PACKAGE OLD NEW     a NEXTSPACE-J package (or WhiteGate)
+#   debian PACKAGE OLD NEW        anything else (OLD is "-" for a new package)
+export LC_ALL=C.UTF-8
+apt-get -s -q --with-new-pkgs upgrade 2>/dev/null |
+  awk '$1 == "Inst" {
+         pkg = $2; old = "-"; new = ""
+         if ($3 ~ /^\[/) { old = $3; gsub(/[][]/, "", old); new = $4 } else { new = $3 }
+         gsub(/^\(/, "", new)
+         kind = (pkg ~ /^nextspace-j/ || pkg == "whitegate") ? "nextspace" : "debian"
+         print kind, pkg, old, new
+       }'

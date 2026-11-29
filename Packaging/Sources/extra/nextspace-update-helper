@@ -1,0 +1,86 @@
+#!/bin/sh
+# NEXTSPACE-J System Update: the steps that need root, nothing else.
+# Run with sudo (no password for the sudo group: /etc/sudoers.d/nextspace-update):
+#
+#   nextspace-update-helper refresh            apt-get update
+#   nextspace-update-helper upgrade-nextspace  newer NEXTSPACE-J packages only
+#   nextspace-update-helper upgrade-all        all updates (Debian's too)
+#
+# Upgrades never remove packages and keep configuration files the person
+# changed.  Progress lines on stdout:  progress PERCENT TEXT
+# (from apt's APT::Status-Fd), then  done  or  error TEXT.
+# "check" (what can be updated) needs no root: nextspace-update-check.
+set -u
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+[ "$(id -u)" = 0 ] || { echo "error must run as root"; exit 1; }
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+
+# The reason apt gave (its last E: line)
+failed() {
+  reason=$(grep -E '^(E|W): ' "$log" | tail -1 | cut -c4-)
+  echo "error ${reason:-$1}"
+}
+
+# The packages "NEXTSPACE-J only" updates: ours that are installed
+nextspace_packages() {
+  dpkg-query -W -f '${Package} ${Status}\n' 'nextspace-j*' whitegate 2>/dev/null |
+    awk '$NF == "installed" {print $1}'
+}
+
+# apt's status lines (APT::Status-Fd) -> "progress PERCENT TEXT", one by
+# one as they come (awk/mawk would read its input in blocks: the bar only
+# moved at the end).  $1: download weight in percent of the whole (0..100).
+progress_lines() {
+  while IFS=: read -r kind pkg pct msg; do
+    p=${pct%%.*}
+    case "$kind" in
+      dlstatus) echo "progress $(( ${p:-0} * $1 / 100 )) $msg" ;;
+      pmstatus) echo "progress $(( $1 + ${p:-0} * (100 - $1) / 100 )) $msg" ;;
+    esac
+  done
+}
+
+# apt with progress on fd 3 -> "progress PERCENT TEXT" on stdout
+apt_progress() {
+  { apt-get -q -y -o APT::Status-Fd=3 -o Dpkg::Use-Pty=0 \
+      -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@" \
+      3>&1 1>&4 2>&4 | progress_lines 33
+  } 4>>"$log"
+  return 0
+}
+
+case "${1:-}" in
+  refresh)
+    { apt-get -q -o APT::Status-Fd=3 update 3>&1 1>&4 2>&4 | progress_lines 100
+    } 4>>"$log"
+    if grep -q '^E: ' "$log"; then failed "apt-get update failed"; else echo done; fi
+    ;;
+  upgrade-nextspace)
+    pkgs=$(nextspace_packages)
+    [ -n "$pkgs" ] || { echo "error no NEXTSPACE-J packages installed"; exit 1; }
+    # shellcheck disable=SC2086
+    apt_progress install --only-upgrade $pkgs
+    # what was asked for is now the candidate version?
+    # shellcheck disable=SC2086
+    if apt-get -s install --only-upgrade $pkgs 2>/dev/null | grep -q '^Inst '; then
+      failed "not everything was updated"
+    else
+      echo done
+    fi
+    ;;
+  upgrade-all)
+    apt_progress upgrade --with-new-pkgs
+    if apt-get -s upgrade --with-new-pkgs 2>/dev/null | grep -q '^Inst '; then
+      failed "not everything was updated"
+    else
+      echo done
+    fi
+    ;;
+  *)
+    echo "error usage: $0 refresh|upgrade-nextspace|upgrade-all"
+    exit 1
+    ;;
+esac

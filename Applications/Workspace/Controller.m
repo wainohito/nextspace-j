@@ -760,6 +760,9 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
 
   // Start last session active not-docked applications
   [self _startSavedApplications];
+
+  // NEXTSPACE-J System Update: Info menu item, updates badge
+  [self setupSystemUpdate];
 }
 
 - (void)activateApplication:(NSNotification *)aNotification

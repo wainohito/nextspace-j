@@ -204,6 +204,10 @@ install -D -m 755 "$EXTRA_DIR/nextspace-logout" "$B/nextspace-logout"
 install -D -m 755 "$EXTRA_DIR/nextspace-user-setup" "$B/nextspace-user-setup"
 install -D -m 755 "$EXTRA_DIR/wm-setup.py" "$B/nextspace-wm-setup"
 install -D -m 755 "$EXTRA_DIR/nextspace-fonts" "$B/nextspace-fonts"
+# System Update (Workspace > Info > System Update, SystemUpdate.app)
+install -D -m 755 "$EXTRA_DIR/nextspace-update-helper" "$B/nextspace-update-helper"
+install -D -m 755 "$EXTRA_DIR/nextspace-update-check" "$B/nextspace-update-check"
+install -D -m 440 "$EXTRA_DIR/nextspace-update.sudoers" "$P/etc/sudoers.d/nextspace-update"
 install -D -m 644 "$EXTRA_DIR/fcitx5-xim.conf" "$P/etc/xdg/fcitx5/conf/xim.conf"
 install -D -m 644 "$EXTRA_DIR/apt-99nextspace-fonts" "$P/etc/apt/apt.conf.d/99nextspace-fonts"
 # unattended-upgrades makes 20auto-upgrades itself: a later file wins

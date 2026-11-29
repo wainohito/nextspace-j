@@ -157,6 +157,13 @@ stage_system() {
   done
   sudo systemctl daemon-reexec
 
+  info "System Update (Workspace > Info > System Update): apt without a password (sudo group)"
+  sudo install -m 755 "$EXTRA_DIR/nextspace-update-helper" /usr/NextSpace/bin/nextspace-update-helper
+  sudo install -m 755 "$EXTRA_DIR/nextspace-update-check" /usr/NextSpace/bin/nextspace-update-check
+  sudo install -m 440 -o root -g root "$EXTRA_DIR/nextspace-update.sudoers" \
+       /etc/sudoers.d/nextspace-update
+  sudo visudo -c -f /etc/sudoers.d/nextspace-update
+
   info "Session scripts for new users (Login.app's default session)"
   sudo install -m 755 "$EXTRA_DIR/nextspace-autostart" /usr/NextSpace/bin/nextspace-autostart
   sudo install -m 755 "$EXTRA_DIR/nextspace-logout" /usr/NextSpace/bin/nextspace-logout

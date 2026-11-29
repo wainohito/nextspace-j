@@ -152,3 +152,10 @@
 - (void)ringBell;
 
 @end
+
+// Controller+SystemUpdate.m: Info > System Update..., the updates badge
+@interface Controller (SystemUpdate)
+- (void)setupSystemUpdate;
+- (void)showSystemUpdate:(id)sender;
+@end
+

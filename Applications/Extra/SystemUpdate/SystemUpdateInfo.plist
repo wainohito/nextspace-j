@@ -1,0 +1,8 @@
+{
+  ApplicationName = "SystemUpdate";
+  ApplicationDescription = "NEXTSPACE-J System Update";
+  ApplicationRelease = "0.1";
+  NSIcon = "SystemUpdate.png";
+  NSPrincipalClass = "NSApplication";
+  NSRole = "Application";
+}

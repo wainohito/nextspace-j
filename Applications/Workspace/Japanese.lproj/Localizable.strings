@@ -145,3 +145,6 @@
 "You can skip this file, or stop the entire operation" = "このファイルをスキップするか、操作全体を中止できます";
 "Zoom Window" = "ウインドウをズーム";
 "could not launch application %s" = "アプリケーション %s を起動できませんでした";
+"System Update..." = "\U30B7\U30B9\U30C6\U30E0\U66F4\U65B0...";
+"System Update" = "\U30B7\U30B9\U30C6\U30E0\U66F4\U65B0";
+"%@ is not installed." = "%@ \U304C\U30A4\U30F3\U30B9\U30C8\U30FC\U30EB\U3055\U308C\U3066\U3044\U307E\U305B\U3093\U3002";

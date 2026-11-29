@@ -29,6 +29,7 @@ SUBPROJECTS = \
 	ScreenShot \
 	Sketch \
 	SystemManager \
+	SystemUpdate \
 	VolMon \
 	WebBrowser \
 	WhiteGate \
