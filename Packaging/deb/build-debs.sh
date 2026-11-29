@@ -75,7 +75,8 @@ shlib_deps() {
       path=$(readlink -f "$path")
       pkg=$(dpkg -S "$path" 2>/dev/null || dpkg -S "${path#/usr}" 2>/dev/null || true)
       [ -n "$pkg" ] && echo "${pkg%%:*}" | cut -d, -f1
-    done | sed 's/:.*//' | sort -u
+    done | sed 's/:.*//' | grep -v '^nextspace-j' | sort -u
+  # (our own packages, installed on the build system, are given with versions)
 }
 
 # make_deb NAME "DEPENDS" "SHORT DESCRIPTION" "LONG DESCRIPTION"
