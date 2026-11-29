@@ -94,6 +94,12 @@ if os.path.exists("/usr/bin/whitegate") and os.path.exists("/Applications/WhiteG
     wg = _dock_app("WhiteGate.GNUstep", "/Applications/WhiteGate.app/WhiteGate", 9)
     wg["AutoLaunch"] = "Yes"
     DOCK_APPS.append(wg)
+# --dock NAME: only add that Dock entry (if missing), touch nothing else in
+# the Dock (used when an application, e.g. WhiteGate, is installed later)
+ONLY = None
+if len(sys.argv) > 2 and sys.argv[1] == "--dock":
+    ONLY = sys.argv[2]
+    DOCK_APPS = [a for a in DOCK_APPS if a["Name"] == ONLY]
 DOCK_NAMES = {a["Name"] for a in DOCK_APPS}
 
 # Icons of docked applications that are not running yet.
@@ -167,6 +173,8 @@ if isinstance(dock, dict):
             continue
         height = key[len("Applications"):]
         last = (int(height) if height.isdigit() else 768) // 64 - 1  # Recycler slot
+        if ONLY and any(a.get("Name") == ONLY for a in apps):
+            continue  # already in this Dock
         apps = [dict(a) for a in apps if a.get("Name") not in DOCK_NAMES]
         for a in apps:
             if a.get("Name") == "Recycler.GNUstep":

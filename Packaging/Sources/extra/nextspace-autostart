@@ -24,6 +24,14 @@ if [ -e "$pending" ] && [ -x "$here/nextspace-wm-setup" ]; then
   "$here/nextspace-wm-setup" >/dev/null 2>&1 && rm -f "$pending"
 fi
 
+# WhiteGate installed after the user's first login: put WhiteGate.app into
+# the Dock once (only that entry; if the person removes it, it stays out)
+if [ -x /usr/bin/whitegate ] && [ -d /Applications/WhiteGate.app ] &&
+   [ ! -e "$state/whitegate-docked" ] && [ -x "$here/nextspace-wm-setup" ]; then
+  "$here/nextspace-wm-setup" --dock WhiteGate.GNUstep >/dev/null 2>&1 &&
+    touch "$state/whitegate-docked"
+fi
+
 (
   # First login only: a fresh system starts with the sound card muted, and
   # PulseAudio keeps that state.  Unmute the output and set a moderate
