@@ -28,7 +28,7 @@ static NSString *const MODES[] = { @"log", @"normal", @"hard" };
 
 - (void)makeMenu
 {
-  NSMenu *menu = [[[NSMenu alloc] initWithTitle:@"WhiteGate"] autorelease];
+  NSMenu *menu = [[[NSMenu alloc] initWithTitle:@"WG stat"] autorelease];
 
   NSMenu *info = [self submenu:_(@"Info") of:menu];
   [[info addItemWithTitle:_(@"Info Panel...")
