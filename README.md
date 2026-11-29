@@ -27,6 +27,14 @@
   終了はメニューの「終了」か、リサイクラーへのドラッグ (Dock からも外れます) です。
 - **WebBrowser.app**: NeXT 風のウインドウで Chromium を使うブラウザ。
   Firefox.app と Chromium.app も `/Applications` から起動できます。
+- **システム更新**: Workspace の「情報」→「システム更新...」で、NEXTSPACE-J だけ、
+  または Debian も含めてすべてを、パスワードなしで更新できます (sudo グループの
+  ユーザー)。更新があると、Dock の一番上 (Workspace のアイコン) に赤い数字が出ます。
+- **WhiteGate**: パーソナルファイアウォール [WhiteGate](https://github.com/wainohito/whitegate)
+  を入れてあります。Dock の盾 (WG stat) で保護の状態を見て、モードの切り替えや
+  接続の一覧を開けます。
+- **Qt アプリの見た目**: Qt のアプリ (WhiteGate のウインドウなど) も、NEXTSPACE と
+  同じ灰色の画面・立体的な枠・フォントで表示します。
 - **不具合修正**: TIFF 読み込みで Workspace が落ちる問題、Terminal の全角文字幅、
   全画面ウインドウの上にメニューが残る問題など。
 
@@ -67,7 +75,8 @@ sudo apt update
 sudo apt install nextspace-j-desktop
 ```
 
-ISO と apt のどちらで入れた場合も、更新は `sudo apt update && sudo apt upgrade` です。
+ISO と apt のどちらで入れた場合も、更新は Workspace の「情報」→「システム更新...」
+(または `sudo apt update && sudo apt upgrade`) です。
 
 ### 3. ソースからビルド (install.sh)
 
@@ -86,6 +95,15 @@ Debian 12 i386 では `Packaging/Debian13` の代わりに `Packaging/Debian12_x
 `./install.sh --update` です (設定はそのまま残ります)。詳しくは
 [Packaging/Debian13/README.md](Packaging/Debian13/README.md)
 ([Debian 12 i386 版](Packaging/Debian12_x86/README.md)) を見てください。
+
+install.sh で入れた環境は、次のスクリプトで apt のパッケージに移行できます。
+移行すると、システム更新で更新できるようになります (設定はそのまま残ります)。
+実行したら、ログアウトしてログインし直してください。
+
+```
+cd nextspace && git pull
+Packaging/deb/migrate-to-apt.sh
+```
 
 パッケージと ISO の作り方は [Packaging/deb/README.md](Packaging/deb/README.md) に
 あります。

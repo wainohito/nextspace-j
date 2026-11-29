@@ -45,3 +45,36 @@ Packaging/iso/build-iso.sh bookworm DEB12_DIR ~/nextspace-iso   # nextspace-j-YY
 インストーラの設定は `Packaging/iso/profiles/` にあります (`default.preseed`: 日本語・
 日本のミラー・Debian のタスクなし、`nextspace-j.packages`: nextspace-j-desktop、
 `default.downloads`: インストーラ自身が使うパッケージ)。
+
+## 4. install.sh で入れた環境の移行 (migrate-to-apt.sh)
+
+install.sh で入れた NEXTSPACE-J を、apt リポジトリのパッケージに切り替えます。
+NEXTSPACE-J を使う一般ユーザーで実行します (必要なところで sudo を使います)。
+
+```
+Packaging/deb/migrate-to-apt.sh
+```
+
+- apt リポジトリ (鍵と `nextspace-j.sources`) を登録し、`nextspace-j-desktop` を
+  入れます。install.sh が置いたファイルは、パッケージのものに置き換わります。
+- install.sh だけが使っていたファイル (`/usr/local/bin` の nextspace-fonts と
+  dockapp、`/var/lib/nextspace-j`) を消します。
+- 実行したユーザーのセッションを、システムの既定 (`/usr/NextSpace/bin` の
+  スクリプト) に切り替えます。フォントや Dock などの設定はそのまま残ります。
+  ほかのユーザーは、それぞれ `--user-only` を付けて実行します。
+
+終わったら、ログアウトしてログインし直します。以後の更新は「システム更新」です。
+
+## 5. システム更新のしくみ
+
+- `nextspace-update-check` (root 不要): 更新できるパッケージを
+  `nextspace|debian パッケージ 今の版 新しい版` の形で出します。
+- `nextspace-update-helper` (root、`/etc/sudoers.d/nextspace-update` で sudo
+  グループはパスワードなし): `refresh` (apt-get update)、`upgrade-nextspace`
+  (NEXTSPACE-J と WhiteGate だけ)、`upgrade-all` (Debian も)。パッケージを削除せず、
+  変更された設定ファイルは残します。進み具合を `progress 割合 説明` で出します。
+- SystemUpdate.app がこの2つを使い、Workspace は起動の1分後と6時間ごとに確認して、
+  Dock の一番上に更新の数を出します。
+- nextspace-j-core の更新では、GNUstep のサービス (gdomap, gdnc, gpbs) を
+  再起動しません (ログイン中のアプリが固まるため)。NEXTSPACE-J を更新したら、
+  コンピュータを再起動します。
