@@ -300,10 +300,8 @@ if [ -n "$WHITEGATE_SRC" ]; then
          debian/*.debhelper.log debian/*.debhelper debian/debhelper-build-stamp
   sed -i "1s/(\([^)~]*\)[^)]*) [a-z]*;/(\1~deb$DEB) $VERSION_CODENAME;/" debian/changelog
   head -1 debian/changelog
-  deps=$(sed -n '/^Build-Depends:/,/^[A-Z][a-z-]*:/p' debian/control | sed '$d' |
-         sed 's/^Build-Depends://; s/([^)]*)//g' | tr ',\n' '  ')
-  # shellcheck disable=SC2086
-  sudo apt-get install -y -q build-essential $deps >/dev/null || die "whitegate: build deps"
+  sudo apt-get install -y -q build-essential >/dev/null &&
+    sudo apt-get build-dep -y -q ./ >/dev/null || die "whitegate: build deps"
   dpkg-buildpackage -us -uc -b > "$W/build.log" 2>&1 || { tail -30 "$W/build.log"; die "whitegate failed"; }
   cd "$HERE"
   cp "$W"/whitegate_*~deb${DEB}_*.deb "$OUT/"
