@@ -223,6 +223,12 @@ done
 # WhiteGate's first rules for NextSpace-J's apps (read at its first start)
 install -D -m 644 "$EXTRA_DIR/whitegate-50-nextspace-j.json" \
         "$P/usr/share/whitegate/defaults.d/50-nextspace-j.json"
+# Qt applications (WhiteGate's windows) drawn like NEXTSPACE's
+pkg-config --exists Qt6Widgets || sudo apt-get install -y -q qt6-base-dev >/dev/null ||
+  die "qt-style: qt6-base-dev"
+make -s -C "$EXTRA_DIR/qt-style" clean
+make -s -C "$EXTRA_DIR/qt-style" install DESTDIR="$P" CXXFLAGS="-O2 -g0" || die "qt-style failed"
+make -s -C "$EXTRA_DIR/qt-style" clean
 # The NEXTSPACE-J apt repository (updates with apt upgrade)
 install -D -m 644 "$HERE/nextspace-j-archive-keyring.gpg" \
         "$P/usr/share/keyrings/nextspace-j-archive-keyring.gpg"
@@ -243,9 +249,20 @@ if [ "$1" = configure ]; then
   for kv in XMODIFIERS=@im=fcitx GTK_IM_MODULE=fcitx QT_IM_MODULE=fcitx; do
     grep -q "^${kv%%=*}=" /etc/environment 2>/dev/null || echo "$kv" >> /etc/environment
   done
+  # Qt applications in NEXTSPACE's look (the style plugin of this package)
+  grep -q "^QT_STYLE_OVERRIDE=" /etc/environment 2>/dev/null ||
+    echo "QT_STYLE_OVERRIDE=nextspace" >> /etc/environment
   # NEXTSPACE profile for root (Login.app runs as root)
   [ -d /etc/skel/Library ] && mkdir -p /root/Library && cp -Rn /etc/skel/Library/. /root/Library/ || true
   [ -d /etc/skel/.config ] && cp -Rn /etc/skel/.config /root/ || true
+fi
+EOF
+
+cat > "$STAGE/nextspace-j-ja.debian/postrm" <<'EOF'
+#!/bin/sh
+set -e
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+  sed -i '/^QT_STYLE_OVERRIDE=nextspace$/d' /etc/environment 2>/dev/null || true
 fi
 EOF
 
@@ -339,9 +356,9 @@ make_deb nextspace-j \
   "NEXTSPACE-J desktop: frameworks and applications" \
   "Login window, Workspace (file viewer, Dock and window manager), Preferences, Terminal, TextEdit and the other NEXTSPACE applications, with Japanese localization."
 make_deb nextspace-j-ja \
-  "nextspace-j-core $V, python3, unattended-upgrades, $(echo $JAPANESE_DEPS $TRAY_DEPS | deplist)" \
+  "nextspace-j-core $V, python3, unattended-upgrades, $( (shlib_deps "$STAGE/nextspace-j-ja"; echo $JAPANESE_DEPS $TRAY_DEPS) | deplist)" \
   "NEXTSPACE-J Japanese environment" \
-  "Session scripts and the first login settings of NEXTSPACE-J: Japanese UI and fonts, fcitx5 + Mozc inline input, input mode and volume in the Dock, fontconfig fonts for NEXTSPACE, time zone changes from Preferences, automatic security updates."
+  "Session scripts and the first login settings of NEXTSPACE-J: Japanese UI and fonts, fcitx5 + Mozc inline input, a Qt style in NEXTSPACE's look, input mode and volume in the Dock, fontconfig fonts for NEXTSPACE, time zone changes from Preferences, automatic security updates."
 make_deb nextspace-j-extra \
   "nextspace-j $V, $( (shlib_deps "$STAGE/nextspace-j-extra"; echo $EXTRA_APPS_RUN_DEPS) | deplist)" \
   "NEXTSPACE-J extra applications" \

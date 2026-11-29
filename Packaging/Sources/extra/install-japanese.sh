@@ -164,6 +164,15 @@ stage_system() {
        /etc/sudoers.d/nextspace-update
   sudo visudo -c -f /etc/sudoers.d/nextspace-update
 
+  info "Qt applications (WhiteGate's windows) in NEXTSPACE's look"
+  pkg-config --exists Qt6Widgets || sudo apt-get install -y qt6-base-dev
+  make -s -C "$EXTRA_DIR/qt-style" clean
+  make -s -C "$EXTRA_DIR/qt-style"
+  sudo make -s -C "$EXTRA_DIR/qt-style" install
+  make -s -C "$EXTRA_DIR/qt-style" clean
+  grep -q "^QT_STYLE_OVERRIDE=" /etc/environment ||
+    echo "QT_STYLE_OVERRIDE=nextspace" | sudo tee -a /etc/environment >/dev/null
+
   info "Session scripts for new users (Login.app's default session)"
   sudo install -m 755 "$EXTRA_DIR/nextspace-autostart" /usr/NextSpace/bin/nextspace-autostart
   sudo install -m 755 "$EXTRA_DIR/nextspace-logout" /usr/NextSpace/bin/nextspace-logout
