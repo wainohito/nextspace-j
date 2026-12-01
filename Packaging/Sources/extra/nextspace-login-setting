@@ -1,0 +1,35 @@
+#!/bin/sh
+# NEXTSPACE-J Preferences (Login): changes a setting of the login window.
+# Run with sudo (no password for the sudo group:
+# /etc/sudoers.d/nextspace-login-setting):
+#
+#   nextspace-login-setting DisplayHostName 0|1
+#   nextspace-login-setting RememberLastLoggedInUser 0|1
+#
+# /usr/NextSpace/Preferences/Login also holds the commands Login (root)
+# executes, so it is root's only: this changes just these two values.
+set -u
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+FILE=/usr/NextSpace/Preferences/Login
+PLMERGE=/Library/bin/plmerge
+
+[ "$(id -u)" = 0 ] || { echo "must run as root" >&2; exit 1; }
+[ $# -eq 2 ] || { echo "usage: $0 DisplayHostName|RememberLastLoggedInUser 0|1" >&2; exit 2; }
+case "$1" in
+  DisplayHostName | RememberLastLoggedInUser) ;;
+  *) echo "unknown setting: $1" >&2; exit 2 ;;
+esac
+case "$2" in
+  0 | 1) ;;
+  *) echo "value must be 0 or 1" >&2; exit 2 ;;
+esac
+
+umask 022
+install -d -o root -g root -m 755 "$(dirname "$FILE")"
+tmp=$(mktemp "$FILE.XXXXXX") || exit 1
+change=$(mktemp) || { rm -f "$tmp"; exit 1; }
+trap 'rm -f "$tmp" "$change"' EXIT
+if [ -f "$FILE" ]; then cat "$FILE" > "$tmp"; else echo '{}' > "$tmp"; fi
+printf '{ %s = <*I%s>; }\n' "$1" "$2" > "$change"
+"$PLMERGE" "$tmp" "$change" >/dev/null || exit 1
+chown root:root "$tmp" && chmod 644 "$tmp" && mv -f "$tmp" "$FILE"

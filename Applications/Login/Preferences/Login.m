@@ -118,7 +118,12 @@
   int i = 0;
   BOOL isAdmin = NO;
 
-  grp = getgrnam("wheel");
+  // NEXTSPACE-J: Debian's administrators are the "sudo" group (the
+  // login window settings are changed through sudo: nextspace-login-setting)
+  grp = getgrnam("sudo");
+  if (grp == NULL) {
+    grp = getgrnam("wheel");
+  }
   if (grp == NULL) {
     grp = getgrnam("adm");
   }
@@ -276,13 +281,42 @@
       [[sender window] makeFirstResponder:loginHookField];
   }
 }
+// NEXTSPACE-J: /usr/NextSpace/Preferences/Login is root's (it holds the
+// commands Login executes): its settings are changed by a helper that
+// administrators run with sudo.  On failure the switch goes back.
+- (BOOL)_setLoginSetting:(NSString *)key fromSwitch:(id)sender
+{
+  NSTask *task = [NSTask new];
+  int status = -1;
+
+  [task setLaunchPath:@"/usr/bin/sudo"];
+  [task setArguments:@[ @"-n", @"/usr/NextSpace/bin/nextspace-login-setting", key,
+                        [sender state] == NSOnState ? @"1" : @"0" ]];
+  [task setStandardError:[NSFileHandle fileHandleWithNullDevice]];
+  NS_DURING
+    [task launch];
+    [task waitUntilExit];
+    status = [task terminationStatus];
+  NS_HANDLER
+    status = -1;
+  NS_ENDHANDLER
+  [task release];
+
+  if (status != 0) {
+    [sender setState:([sender state] == NSOnState) ? NSOffState : NSOnState];
+    return NO;
+  }
+  [systemDefaults reload];
+  return YES;
+}
+
 - (IBAction)setLastLoggedIn:(id)sender
 {
   // NSLog(@"[Login] setLastLoggedIn: %@", [sender className]);
 
-  [systemDefaults setObject:[NSNumber numberWithInteger:[sender state]]
-                     forKey:@"RememberLastLoggedInUser"];
-  [systemDefaults synchronize];
+  if ([self _setLoginSetting:@"RememberLastLoggedInUser" fromSwitch:sender] == NO) {
+    return;
+  }
 
   [[NSDistributedNotificationCenter notificationCenterForType:GSPublicNotificationCenterType]
       postNotificationName:@"LoginDefaultsDidChangeNotification"
@@ -294,9 +328,9 @@
 {
   // NSLog(@"[Login] setDisplayHostName: %@", [sender className]);
 
-  [systemDefaults setObject:[NSNumber numberWithInteger:[sender state]]
-                     forKey:@"DisplayHostName"];
-  [systemDefaults synchronize];
+  if ([self _setLoginSetting:@"DisplayHostName" fromSwitch:sender] == NO) {
+    return;
+  }
 
   [[NSDistributedNotificationCenter notificationCenterForType:GSPublicNotificationCenterType]
       postNotificationName:@"LoginDefaultsDidChangeNotification"

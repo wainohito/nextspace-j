@@ -151,6 +151,12 @@ stage_system() {
        /etc/sudoers.d/nextspace-timezone
   sudo visudo -c -f /etc/sudoers.d/nextspace-timezone
 
+  info "Login window settings from Preferences without a password (sudo group)"
+  sudo install -D -m 755 "$EXTRA_DIR/nextspace-login-setting" /usr/NextSpace/bin/nextspace-login-setting
+  sudo install -m 440 -o root -g root "$EXTRA_DIR/nextspace-login-setting.sudoers" \
+       /etc/sudoers.d/nextspace-login-setting
+  sudo visudo -c -f /etc/sudoers.d/nextspace-login-setting
+
   info "systemd: stop timeout 15 s (shutdown no longer waits 1 min 30 s)"
   for d in system user; do
     sudo install -D -m 644 "$EXTRA_DIR/systemd-timeout.conf" \

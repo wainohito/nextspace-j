@@ -1,0 +1,8 @@
+# Install as /etc/sudoers.d/nextspace-login-setting (mode 0440, owner root).
+# NextSpace Preferences (Login): admins change "display host name" and
+# "remember the last user" of the login window without a password.  The
+# helper accepts those two settings with 0 or 1 only.
+%sudo ALL=(root) NOPASSWD: /usr/NextSpace/bin/nextspace-login-setting DisplayHostName 0, \
+                           /usr/NextSpace/bin/nextspace-login-setting DisplayHostName 1, \
+                           /usr/NextSpace/bin/nextspace-login-setting RememberLastLoggedInUser 0, \
+                           /usr/NextSpace/bin/nextspace-login-setting RememberLastLoggedInUser 1

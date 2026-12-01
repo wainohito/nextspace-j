@@ -225,6 +225,8 @@ install -D -m 644 "$EXTRA_DIR/apt-99nextspace-fonts" "$P/etc/apt/apt.conf.d/99ne
 # unattended-upgrades makes 20auto-upgrades itself: a later file wins
 install -D -m 644 "$EXTRA_DIR/apt-20auto-upgrades" "$P/etc/apt/apt.conf.d/21nextspace-auto-upgrades"
 install -D -m 755 "$EXTRA_DIR/nextspace-timezone-helper" "$B/nextspace-timezone-helper"
+install -D -m 755 "$EXTRA_DIR/nextspace-login-setting" "$B/nextspace-login-setting"
+install -D -m 440 "$EXTRA_DIR/nextspace-login-setting.sudoers" "$P/etc/sudoers.d/nextspace-login-setting"
 install -D -m 440 "$EXTRA_DIR/nextspace-timezone.sudoers" "$P/etc/sudoers.d/nextspace-timezone"
 for d in system user; do
   install -D -m 644 "$EXTRA_DIR/systemd-timeout.conf" "$P/etc/systemd/$d.conf.d/nextspace-timeout.conf"
