@@ -196,12 +196,13 @@ static NSString *installedNextSpaceVersion(void)
   [content setAutoresizesSubviews:NO];
   [rows setAutoresizesSubviews:NO];
   NSSize size = [content frame].size;
+  CGFloat boxTop = NSMaxY([box frame]);  // before the box grows
   [infoPanel setContentSize:NSMakeSize(size.width, size.height + step)];
   for (NSView *v in [content subviews]) {
     NSRect f = [v frame];
     if (v == box) {
       f.size.height += step;
-    } else if (NSMinY(f) >= NSMaxY([box frame])) {
+    } else if (NSMinY(f) >= boxTop - 4) {
       f.origin.y += step;
     }
     [v setFrame:f];
