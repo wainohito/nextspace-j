@@ -132,6 +132,112 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
                                     (vendrel / 100000) % 100, (vendrel / 1000) % 100];
 }
 
+// NEXTSPACE-J: the version in use, nextspace-j's package version without
+// the Debian suffix (20261202.0031+gcf1fe85c); nil when NEXTSPACE-J isn't
+// installed as a package (built from source with install.sh).
+static NSString *installedNextSpaceVersion(void)
+{
+  NSTask *task = [NSTask new];
+  NSPipe *pipe = [NSPipe pipe];
+  NSString *version = nil;
+
+  [task setLaunchPath:@"/usr/bin/dpkg-query"];
+  [task setArguments:@[ @"-W", @"-f", @"${db:Status-Abbrev}${Version}", @"nextspace-j" ]];
+  [task setStandardOutput:pipe];
+  [task setStandardError:[NSFileHandle fileHandleWithNullDevice]];
+  NS_DURING
+    [task launch];
+    NSData *d = [[pipe fileHandleForReading] readDataToEndOfFile];
+    [task waitUntilExit];
+    NSString *out = [[[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding] autorelease];
+    if ([task terminationStatus] == 0 && [out hasPrefix:@"ii "]) {
+      version = [[out substringFromIndex:3]
+          stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+      NSRange r = [version rangeOfString:@"~deb"];
+      if (r.location != NSNotFound) {
+        version = [version substringToIndex:r.location];
+      }
+    }
+  NS_HANDLER
+    version = nil;
+  NS_ENDHANDLER
+  [task release];
+  return [version length] > 0 ? version : nil;
+}
+
+// NEXTSPACE-J: one more row under "Application Kit" in the Info panel's box
+// (the panel grows by a row): "NEXTSPACE-J: <version>".
+- (void)_addNextSpaceVersionRow
+{
+  NSView *rows = [guiVersion superview];
+  NSBox *box = (NSBox *)[rows superview];
+  NSView *content = [infoPanel contentView];
+  NSTextField *title = nil, *value;
+  NSRect guiFrame = [guiVersion frame];
+  CGFloat step = 20;
+  NSString *version = installedNextSpaceVersion();
+
+  if (![box isKindOfClass:[NSBox class]]) {
+    return;
+  }
+  // The title on the left of "Application Kit"'s value
+  for (NSView *v in [rows subviews]) {
+    if (v != guiVersion && [v isKindOfClass:[NSTextField class]] &&
+        fabs(NSMidY([v frame]) - NSMidY(guiFrame)) < 4 && NSMaxX([v frame]) <= NSMinX(guiFrame)) {
+      title = (NSTextField *)v;
+    }
+  }
+  if (title == nil) {
+    return;
+  }
+
+  // A row taller: the window, the box (everything above it moves up), and
+  // the rows in the box (they move up, the new one goes at the bottom).
+  [content setAutoresizesSubviews:NO];
+  [rows setAutoresizesSubviews:NO];
+  NSSize size = [content frame].size;
+  [infoPanel setContentSize:NSMakeSize(size.width, size.height + step)];
+  for (NSView *v in [content subviews]) {
+    NSRect f = [v frame];
+    if (v == box) {
+      f.size.height += step;
+    } else if (NSMinY(f) >= NSMaxY([box frame])) {
+      f.origin.y += step;
+    }
+    [v setFrame:f];
+  }
+  [rows setFrameSize:NSMakeSize([rows frame].size.width, [rows frame].size.height + step)];
+  for (NSView *v in [rows subviews]) {
+    [v setFrameOrigin:NSMakePoint(NSMinX([v frame]), NSMinY([v frame]) + step)];
+  }
+
+  NSTextField *newTitle = [[NSTextField alloc] initWithFrame:[title frame]];
+  [newTitle setFont:[title font]];
+  [newTitle setAlignment:[title alignment]];
+  [newTitle setBezeled:NO];
+  [newTitle setDrawsBackground:NO];
+  [newTitle setEditable:NO];
+  [newTitle setSelectable:NO];
+  [newTitle setStringValue:@"NEXTSPACE-J:"];
+  [newTitle setFrameOrigin:NSMakePoint(NSMinX([title frame]), NSMinY([title frame]) - step)];
+  [rows addSubview:newTitle];
+  [newTitle release];
+
+  value = [[NSTextField alloc] initWithFrame:[guiVersion frame]];
+  [value setFont:[guiVersion font]];
+  [value setAlignment:[guiVersion alignment]];
+  [value setBezeled:NO];
+  [value setDrawsBackground:NO];
+  [value setEditable:NO];
+  [value setSelectable:YES];  // to copy it into a question or a report
+  [value setStringValue:version != nil ? version : _(@"built from source")];
+  [value setFrameOrigin:NSMakePoint(NSMinX([guiVersion frame]), NSMinY([guiVersion frame]) - step)];
+  [rows addSubview:value];
+  [value release];
+
+  [content setNeedsDisplay:YES];
+}
+
 - (void)fillInfoPanelWithSystemInfo
 {
   NSString *osVersion;
@@ -165,6 +271,8 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
                                 withString:@""];
   [guiVersion setStringValue:[NSString stringWithFormat:@"%s (%@)", STRINGIFY(GNUSTEP_GUI_VERSION),
                                                         backendContext]];
+
+  [self _addNextSpaceVersionRow];
 }
 
 #define X_WINDOW(win) (Window)[GSCurrentServer() windowDevice:[(win) windowNumber]]

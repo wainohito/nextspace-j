@@ -274,12 +274,48 @@
   ASSIGN(debianUpdates, deb);
 }
 
+// The NEXTSPACE-J in use: nextspace-j's package version without the
+// Debian suffix (20261202.0031+gcf1fe85c), nil if it isn't a package.
+static NSString *installedNextSpaceVersion(void)
+{
+  NSTask *task = [NSTask new];
+  NSPipe *pipe = [NSPipe pipe];
+  NSString *version = nil;
+
+  [task setLaunchPath:@"/usr/bin/dpkg-query"];
+  [task setArguments:@[ @"-W", @"-f", @"${db:Status-Abbrev}${Version}", @"nextspace-j" ]];
+  [task setStandardOutput:pipe];
+  [task setStandardError:[NSFileHandle fileHandleWithNullDevice]];
+  NS_DURING
+    [task launch];
+    NSData *d = [[pipe fileHandleForReading] readDataToEndOfFile];
+    [task waitUntilExit];
+    NSString *out = [[[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding] autorelease];
+    if ([task terminationStatus] == 0 && [out hasPrefix:@"ii "]) {
+      version = [[out substringFromIndex:3]
+          stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+      NSRange r = [version rangeOfString:@"~deb"];
+      if (r.location != NSNotFound) {
+        version = [version substringToIndex:r.location];
+      }
+    }
+  NS_HANDLER
+    version = nil;
+  NS_ENDHANDLER
+  [task release];
+  return [version length] > 0 ? version : nil;
+}
+
 - (void)showUpdates
 {
   [self readUpdates];
   NSUInteger n = [nextspaceUpdates count], m = [debianUpdates count];
   NSMutableString *text = [NSMutableString string];
+  NSString *version = installedNextSpaceVersion();
 
+  if (version != nil) {
+    [text appendFormat:@"%@ %@\n\n", _(@"NEXTSPACE-J in use:"), version];
+  }
   if (n > 0) {
     [text appendFormat:@"%@\n", _(@"NEXTSPACE-J:")];
     for (NSArray *u in nextspaceUpdates) {
@@ -303,7 +339,10 @@
   [scope selectCellAtRow:(n > 0 ? 0 : 1) column:0];
 
   if (n + m == 0) {
-    [summary setStringValue:_(@"The system is up to date.")];
+    [summary setStringValue:version != nil
+                                ? [NSString stringWithFormat:_(@"The system is up to date (NEXTSPACE-J %@)."),
+                                                             version]
+                                : _(@"The system is up to date.")];
     [updateButton setEnabled:NO];
     [scope setEnabled:NO];
   } else {
