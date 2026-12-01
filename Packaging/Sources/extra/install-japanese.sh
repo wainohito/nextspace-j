@@ -146,6 +146,7 @@ stage_system() {
   (cd "$SRC" && sudo -H ./setup_user_home.sh)
 
   info "Time zone changes from Preferences without a password (sudo group)"
+  sudo install -D -m 755 "$EXTRA_DIR/nextspace-timezone-helper" /usr/NextSpace/bin/nextspace-timezone-helper
   sudo install -m 440 -o root -g root "$EXTRA_DIR/nextspace-timezone.sudoers" \
        /etc/sudoers.d/nextspace-timezone
   sudo visudo -c -f /etc/sudoers.d/nextspace-timezone
@@ -156,6 +157,13 @@ stage_system() {
          /etc/systemd/$d.conf.d/nextspace-timeout.conf
   done
   sudo systemctl daemon-reexec
+
+  info "Login's settings: root's only (they hold commands root executes)"
+  if [ -d /usr/NextSpace/Preferences ]; then
+    sudo chown -R root:root /usr/NextSpace/Preferences
+    sudo chmod 755 /usr/NextSpace/Preferences
+    sudo find /usr/NextSpace/Preferences -type f -exec chmod 644 {} +
+  fi
 
   info "System Update (Workspace > Info > System Update): apt without a password (sudo group)"
   sudo install -m 755 "$EXTRA_DIR/nextspace-update-helper" /usr/NextSpace/bin/nextspace-update-helper

@@ -105,7 +105,7 @@ char *ok = "OK\n";
       struct sockaddr_in sockaddr;
 
       memset(&sockaddr, 0, sizeof(struct sockaddr_in));
-      sockaddr.sin_addr.s_addr = GSSwapHostI32ToBig(INADDR_ANY);
+      sockaddr.sin_addr.s_addr = GSSwapHostI32ToBig(INADDR_LOOPBACK);  // NEXTSPACE-J: this computer only
       sockaddr.sin_port = GSSwapHostI16ToBig(port);
 
       if((sock = socket(AF_INET, SOCK_STREAM, PF_UNSPEC)) == -1)

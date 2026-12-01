@@ -229,11 +229,12 @@ static NSString *timeZoneNames[] = {
     return;
   }
 
-  // Try timedated directly (works if polkit allows it), then a passwordless
-  // sudo rule (see Packaging/Sources/extra/nextspace-timezone.sudoers).
+  // Try timedated directly (works if polkit allows it), then the helper a
+  // passwordless sudo rule allows (it accepts an existing zone name only:
+  // Packaging/Sources/extra/nextspace-timezone.sudoers).
   NSArray *attempts = @[
-    @[ @"/usr/bin/timedatectl", @[ @"--no-ask-password", @"set-timezone", name ] ],
-    @[ @"/usr/bin/sudo", @[ @"-n", @"/usr/bin/timedatectl", @"set-timezone", name ] ]
+    @[ @"/usr/bin/timedatectl", @[ @"--no-ask-password", @"set-timezone", @"--", name ] ],
+    @[ @"/usr/bin/sudo", @[ @"-n", @"/usr/NextSpace/bin/nextspace-timezone-helper", name ] ]
   ];
   for (NSArray *cmd in attempts) {
     task = [NSTask new];

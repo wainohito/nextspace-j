@@ -20,6 +20,7 @@
 //
 
 #include <sys/wait.h>
+#include <sys/stat.h>
 #include <dispatch/dispatch.h>
 
 #include <X11/Xlib.h>
@@ -314,6 +315,10 @@ int main(int argc, const char **argv)
   int gpbs_pid = 0;
 
   panelExitCode = 0;
+
+  // NEXTSPACE-J: files Login (root) makes are not writable by any group
+  // (/usr/NextSpace/Preferences/Login holds commands root executes)
+  umask(022);
 
   // SIGQUIT will be received from systemd on `systemctl stop loginwindow`
   signal(SIGQUIT, handleSignal);

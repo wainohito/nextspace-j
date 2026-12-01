@@ -99,8 +99,12 @@ static NSLock     *syncLock;
   defsDir = [filePath stringByDeletingLastPathComponent];
   if (![fileManager fileExistsAtPath:defsDir]) {
     if (isSystem != NO) {
-      attrs = @{NSFileGroupOwnerAccountName:@"wheel",
-                NSFilePosixPermissions:[NSNumber numberWithShort:0775]};
+      // NEXTSPACE-J: root's (Login.app runs as root and executes commands
+      // from these files): no group may write them ("wheel" doesn't exist
+      // on Debian; a random group got write access).
+      attrs = @{NSFileOwnerAccountName:@"root",
+                NSFileGroupOwnerAccountName:@"root",
+                NSFilePosixPermissions:[NSNumber numberWithShort:0755]};
     }
     [fileManager createDirectoryAtPath:defsDir
            withIntermediateDirectories:YES
@@ -221,8 +225,9 @@ static NSLock     *syncLock;
 
   if ([fileManager fileExistsAtPath:filePath] == NO) {
     if (isSystem != NO) {
-      attrs = @{NSFileGroupOwnerAccountName:@"wheel",
-                NSFilePosixPermissions:[NSNumber numberWithShort:0664]};
+      attrs = @{NSFileOwnerAccountName:@"root",
+                NSFileGroupOwnerAccountName:@"root",
+                NSFilePosixPermissions:[NSNumber numberWithShort:0644]};
     }
     [fileManager createFileAtPath:filePath
                          contents:nil

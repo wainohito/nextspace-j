@@ -1,0 +1,29 @@
+#!/bin/sh
+# NEXTSPACE-J Preferences (Date & Time): sets the system time zone.
+# Run with sudo (no password for the sudo group:
+# /etc/sudoers.d/nextspace-timezone):
+#
+#   nextspace-timezone-helper ZONE       e.g. Asia/Tokyo
+#
+# Takes exactly one argument, a time zone name timedatectl knows (a file
+# under /usr/share/zoneinfo), and nothing else: no options reach timedatectl.
+set -u
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+[ "$(id -u)" = 0 ] || { echo "must run as root" >&2; exit 1; }
+[ $# -eq 1 ] || { echo "usage: $0 ZONE" >&2; exit 2; }
+zone=$1
+
+# Letters, digits, _ + - and / between parts only (no options, no "..")
+case "$zone" in
+  "" | -* | /* | */ | *//* | *..* ) echo "invalid time zone" >&2; exit 2 ;;
+esac
+if printf '%s' "$zone" | LC_ALL=C grep -q '[^A-Za-z0-9_+/-]'; then
+  echo "invalid time zone" >&2; exit 2
+fi
+# One of the zones timedatectl lists
+if ! timedatectl list-timezones 2>/dev/null | grep -qxF -- "$zone"; then
+  echo "unknown time zone: $zone" >&2; exit 2
+fi
+
+exec timedatectl set-timezone -- "$zone"

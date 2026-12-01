@@ -1,0 +1,113 @@
+diff -ru a/Source/NSSocketPort.m b/Source/NSSocketPort.m
+--- a/Source/NSSocketPort.m
++++ b/Source/NSSocketPort.m
+@@ -342,6 +342,36 @@
+ /*
+  * Utility functions for encoding and decoding ports.
+  */
++/* NEXTSPACE-J: GNUstep's socket ports are only for programs on this
++ * computer (Distributed Objects, the public notification center): they
++ * listen on the loopback address only, and their sockets are not left open
++ * in child processes (a listening socket inherited by every program of the
++ * session). */
++static void
++gsLocalOnlyCloseOnExec(SOCKET desc)
++{
++#if	defined(F_SETFD) && defined(FD_CLOEXEC)
++  if (desc != INVALID_SOCKET)
++    {
++      int	f = fcntl(desc, F_GETFD, 0);
++
++      if (f >= 0)
++	{
++	  (void) fcntl(desc, F_SETFD, f | FD_CLOEXEC);
++	}
++    }
++#endif
++}
++
++static SOCKET
++gsLocalOnlySocket(int family)
++{
++  SOCKET	desc = socket(family, SOCK_STREAM, PF_UNSPEC);
++
++  gsLocalOnlyCloseOnExec(desc);
++  return desc;
++}
++
+ static NSSocketPort*
+ decodePort(NSData *data, NSString *defaultAddress)
+ {
+@@ -652,6 +682,12 @@
+     {
+       addrs = [NSArray arrayWithObject: [aPort address]];
+     }
++  else if ([[[aPort host] addresses] containsObject: @"127.0.0.1"]
++    || [[aPort host] isEqual: [NSHost currentHost]])
++    {
++      /* NEXTSPACE-J: a port on this computer listens on loopback only */
++      addrs = [NSArray arrayWithObject: @"127.0.0.1"];
++    }
+   else
+     {
+       addrs = [[aPort host] addresses];
+@@ -1793,7 +1829,9 @@
+ 	   * Creating a new port on the local host - so we must create a
+ 	   * listener socket to accept incoming connections.
+ 	   */
+-	  addrOk = GSPrivateSockaddrSetup(addr, number, nil, nil, &sockaddr);
++	  /* NEXTSPACE-J: on the loopback address unless one was given */
++	  addrOk = GSPrivateSockaddrSetup(addr != nil ? addr : @"127.0.0.1",
++	    number, nil, nil, &sockaddr);
+ 
+ 	  /*
+ 	   * Need size of buffer for getsockbyname() later.
+@@ -1805,7 +1843,7 @@
+ 	      NSLog(@"Bad address (%@) specified for listening port", addr);
+ 	      DESTROY(port);
+ 	    }
+-	  else if ((desc = socket(sockaddr.sa_family, SOCK_STREAM, PF_UNSPEC))
++	  else if ((desc = gsLocalOnlySocket(sockaddr.sa_family))
+ 	    == INVALID_SOCKET)
+ 	    {
+ 	      NSLog(@"unable to create socket - %@", [NSError _last]);
+@@ -2203,7 +2241,7 @@
+    * Not found ... create a new handle.
+    */
+   handle = nil;
+-  if ((sock = socket(AF_INET, SOCK_STREAM, PF_UNSPEC)) == INVALID_SOCKET)
++  if ((sock = gsLocalOnlySocket(AF_INET)) == INVALID_SOCKET)
+     {
+       NSLog(@"unable to create socket - %@", [NSError _last]);
+     }
+@@ -2385,6 +2423,7 @@
+       socklen_t size = sizeof(sockAddr);
+ 
+       desc = accept(listener, (struct sockaddr*)&sockAddr, (OPTLEN*)&size);
++      gsLocalOnlyCloseOnExec(desc);
+       if (desc == INVALID_SOCKET)
+         {
+ 	  NSDebugMLLog(@"NSPort", @"accept failed - handled in other thread?");
+diff -ru a/Tools/gdomap.c b/Tools/gdomap.c
+--- a/Tools/gdomap.c
++++ b/Tools/gdomap.c
+@@ -1883,7 +1883,8 @@
+    */
+   memset(&sa, '\0', sizeof(sa));
+   sa.sin_family = AF_INET;
+-  sa.sin_addr.s_addr = htonl(INADDR_ANY);
++  /* NEXTSPACE-J: the name server is for programs on this computer only */
++  sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+   sa.sin_port = my_port;
+   if (bind(udp_desc, (void*)&sa, sizeof(sa)) < 0)
+     {
+@@ -1980,7 +1981,8 @@
+ 
+   memset(&sa, '\0', sizeof(sa));
+   sa.sin_family = AF_INET;
+-  sa.sin_addr.s_addr = htonl(INADDR_ANY);
++  /* NEXTSPACE-J: the name server is for programs on this computer only */
++  sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+   sa.sin_port = my_port;
+   if (bind(tcp_desc, (void*)&sa, sizeof(sa)) < 0)
+     {

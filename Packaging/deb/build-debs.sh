@@ -187,6 +187,13 @@ if [ "$1" = configure ]; then
     systemctl enable /usr/NextSpace/lib/systemd/loginwindow.service >/dev/null 2>&1 || true
     systemctl set-default graphical.target >/dev/null 2>&1 || true
   fi
+  # Login's settings hold commands root executes: root's only (older
+  # versions made them writable by a random group)
+  if [ -d /usr/NextSpace/Preferences ]; then
+    chown -R root:root /usr/NextSpace/Preferences
+    chmod 755 /usr/NextSpace/Preferences
+    find /usr/NextSpace/Preferences -type f -exec chmod 644 {} +
+  fi
   [ -d /run/systemd/system ] && systemctl daemon-reload || true
 fi
 EOF
@@ -217,6 +224,7 @@ install -D -m 644 "$EXTRA_DIR/fcitx5-xim.conf" "$P/etc/xdg/fcitx5/conf/xim.conf"
 install -D -m 644 "$EXTRA_DIR/apt-99nextspace-fonts" "$P/etc/apt/apt.conf.d/99nextspace-fonts"
 # unattended-upgrades makes 20auto-upgrades itself: a later file wins
 install -D -m 644 "$EXTRA_DIR/apt-20auto-upgrades" "$P/etc/apt/apt.conf.d/21nextspace-auto-upgrades"
+install -D -m 755 "$EXTRA_DIR/nextspace-timezone-helper" "$B/nextspace-timezone-helper"
 install -D -m 440 "$EXTRA_DIR/nextspace-timezone.sudoers" "$P/etc/sudoers.d/nextspace-timezone"
 for d in system user; do
   install -D -m 644 "$EXTRA_DIR/systemd-timeout.conf" "$P/etc/systemd/$d.conf.d/nextspace-timeout.conf"

@@ -29,6 +29,13 @@ if [ ! -d ${BUILD_ROOT}/${GIT_PKG_NAME} ]; then
 	tar zxf ${GIT_PKG_NAME}.tar.gz || exit 1
 	cd ..
 fi
+# NEXTSPACE-J: Distributed Objects and gdomap on the loopback address only
+# (also into a source tree extracted by an earlier build)
+if [ ! -e ${BUILD_ROOT}/${GIT_PKG_NAME}/.nextspace-j-local-only ]; then
+	(cd ${BUILD_ROOT}/${GIT_PKG_NAME} &&
+	 patch -p1 < ${PROJECT_DIR}/Libraries/gnustep/libs-base_LocalOnly.patch &&
+	 touch .nextspace-j-local-only) || exit 1
+fi
 
 #----------------------------------------
 # Build
