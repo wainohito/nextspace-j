@@ -287,7 +287,7 @@ static int rgbTo16(int r, int g, int b, BOOL isBackground)
   int max = MAX(r, MAX(g, b)), min = MIN(r, MIN(g, b));
   int t, idx;
 
-  if (max < 40 || (max - min) * 4 < max) {  // black, gray, white
+  if (max < 40 || max - min < 20) {  // black, gray, white
     return -1;
   }
   t = (max + min) / 2;
@@ -295,8 +295,8 @@ static int rgbTo16(int r, int g, int b, BOOL isBackground)
   if (idx == 0 || idx == 7) {
     return -1;
   }
-  if (!isBackground && max > 200) {
-    idx += 8;
+  if (isBackground ? min > 140 : max > 200) {
+    idx += 8;  // light (pastel) backgrounds: the bright ones, drawn light
   }
   return idx;
 }

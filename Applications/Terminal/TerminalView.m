@@ -307,8 +307,11 @@ static void set_background(NSGraphicsContext *gc, unsigned char color, unsigned 
     DPSsethsbcolor(gc, 0, 0, 0.82);
     return;
   }
-  if (bg >= 8)
+  if (bg >= 8) {  // bright: light (pastel) colors, e.g. Claude Code's diff lines
     bg -= 8;
+    DPSsethsbcolor(gc, color_h[bg] / 360.0, color_s[bg] * 0.3, 0.97);
+    return;
+  }
 
   if (bg == 0)
     bb = lightBackground ? 1.0 : 0.0;
