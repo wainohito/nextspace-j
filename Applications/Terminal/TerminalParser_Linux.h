@@ -84,6 +84,10 @@
 
   BOOL alternateAsMeta;
   BOOL sendDoubleEscape;
+
+  // Mouse reporting asked by the program (DECSET 1000/1002/1003, 1006)
+  int mouseTracking;
+  BOOL mouseSGR;
 }
 @end
 

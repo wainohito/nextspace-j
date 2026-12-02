@@ -141,6 +141,8 @@ static const unichar *_set_translate(int charset)
 
   charset = 0;
   //	report_mouse	= 0;
+  mouseTracking = 0;
+  mouseSGR = NO;
   utf = 0;
   utf_count = 0;
 
@@ -501,11 +503,13 @@ static unsigned char color_table[] = {0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 
         case 25: /* Cursor on/off */
           deccm = on_off;
           break;
-        case 1000:
-          NSDebugLLog(@"term", @"ignore _set_mode 1000");
-#if 0
-        report_mouse = on_off ? 2 : 0;
-#endif
+        case 1000: /* Mouse reports: buttons (only the wheel is reported) */
+        case 1002: /* ... and motion with a button down */
+        case 1003: /* ... and any motion */
+          mouseTracking = on_off ? par[i] : 0;
+          break;
+        case 1006: /* Mouse reports as CSI < b ; x ; y M (SGR) */
+          mouseSGR = on_off;
           break;
       }
     else
@@ -1494,6 +1498,43 @@ static unsigned char color_table[] = {0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 
 {
   sendDoubleEscape = doubleEscape;
 }
+- (BOOL)reportMouseWheelUp:(BOOL)up x:(int)mx y:(int)my modifiers:(NSUInteger)mods
+{
+  char buf[64];
+  int b = up ? 64 : 65;
+
+  if (!mouseTracking) {
+    return NO;
+  }
+  if (mods & NSShiftKeyMask)
+    b |= 4;
+  if (mods & (NSAlternateKeyMask | NSCommandKeyMask))
+    b |= 8;
+  if (mods & NSControlKeyMask)
+    b |= 16;
+  mx = mx < 0 ? 0 : (mx >= width ? width - 1 : mx);
+  my = my < 0 ? 0 : (my >= height ? height - 1 : my);
+
+  if (mouseSGR) {
+    snprintf(buf, sizeof(buf), "\033[<%d;%d;%dM", b, mx + 1, my + 1);
+    [ts ts_sendCString:buf];
+  } else {
+    // X10 encoding: a byte for each value, 32 + value (+ 1 for the cell)
+    if (mx > 222)
+      mx = 222;
+    if (my > 222)
+      my = 222;
+    buf[0] = '\033';
+    buf[1] = '[';
+    buf[2] = 'M';
+    buf[3] = 32 + b;
+    buf[4] = 32 + mx + 1;
+    buf[5] = 32 + my + 1;
+    [ts ts_sendCString:buf length:6];
+  }
+  return YES;
+}
+
 - (void)setAlternateAsMeta:(BOOL)altAsMeta
 {
   alternateAsMeta = altAsMeta;

@@ -177,6 +177,22 @@ NSString *TerminalViewSizeDidChangeNotification = @"TerminalViewSizeDidChange";
   float shift;
   int new_scroll;
 
+  // The program in the terminal asked for mouse reports (as Claude Code's,
+  // less's, vim's full screen modes...): the wheel goes to it, as in xterm.
+  // Shift + wheel scrolls the scrollback still.
+  if (delta != 0 && !([e modifierFlags] & NSShiftKeyMask)) {
+    NSPoint p = [self convertPoint:[e locationInWindow] fromView:nil];
+    int cx = floor((p.x - border_x) / fx);
+    int cy = screen_height - 1 - (int)floor((p.y - border_y) / fy);
+
+    if ([terminalParser reportMouseWheelUp:(delta > 0) x:cx y:cy modifiers:[e modifierFlags]]) {
+      if (curr_sb_position != 0) {
+        [self _scrollTo:0 update:YES];  // the program's screen, not the scrollback
+      }
+      return;
+    }
+  }
+
   if ([e modifierFlags] & NSShiftKeyMask)
     shift = delta < 0 ? -1 : 1;  // one line
   else if ([e modifierFlags] & NSControlKeyMask)

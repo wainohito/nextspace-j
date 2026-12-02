@@ -72,6 +72,11 @@ complete. (TODO check this) */
 - (void)setDoubleEscape:(BOOL)doubleEscape;
 - (void)setAlternateAsMeta:(BOOL)altAsMeta;
 
+/* The mouse wheel at the cell (x, y), counted from 0 at the top left:
+   reported to the program if it asked for mouse reports (as xterm does).
+   Returns NO if it didn't ask: the wheel scrolls the scrollback then. */
+- (BOOL)reportMouseWheelUp:(BOOL)up x:(int)x y:(int)y modifiers:(NSUInteger)mods;
+
 @end
 
 #endif
