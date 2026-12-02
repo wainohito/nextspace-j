@@ -303,6 +303,10 @@ static void set_background(NSGraphicsContext *gc, unsigned char color, unsigned 
 
   // fprintf(stderr, "set_background: %i >>4 %i\n", color, bg);
 
+  if (bg == 8) {  // bright black: gray (Claude Code's message backgrounds...)
+    DPSsethsbcolor(gc, 0, 0, 0.82);
+    return;
+  }
   if (bg >= 8)
     bg -= 8;
 
@@ -325,6 +329,10 @@ static void set_foreground(NSGraphicsContext *gc, unsigned char color, unsigned 
   // fprintf(stderr, "set_foreground: %i intensity: %i invert:%s \n",
   //         color, intensity, blackOnWhite ? "YES" : "NO");
 
+  if (fg == 8) {  // bright black: gray, not black
+    DPSsethsbcolor(gc, 0, 0, intensity == 0 ? 0.6 : 0.45);
+    return;
+  }
   if (fg >= 8) {
     fg -= 8;
   }

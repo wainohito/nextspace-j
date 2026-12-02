@@ -309,7 +309,7 @@ static int color256to16(int n, BOOL isBackground)
     return -1;
   }
   if (n < 16) {  // the ANSI colors themselves
-    return isBackground ? (n & 7) : n;
+    return n;
   }
   if (n >= 232) {  // grays
     return -1;
@@ -395,7 +395,7 @@ static int color256to16(int n, BOOL isBackground)
         if (which == 38) {
           color = (c16 < 0 ? (def_color & 0x0f) : color_table[c16]) | background;
         } else if (which == 48) {
-          color = ((c16 < 0 ? def_color & 0xf0 : color_table[c16 & 7] << 4)) | foreground;
+          color = ((c16 < 0 ? def_color & 0xf0 : color_table[c16] << 4)) | foreground;
         }
       } break;
       case 39:  // set default foreground color
@@ -414,7 +414,7 @@ static int color256to16(int n, BOOL isBackground)
         } else if (par[i] >= 90 && par[i] <= 97) {  // bright foreground
           color = color_table[par[i] - 90 + 8] | background;
         } else if (par[i] >= 100 && par[i] <= 107) {  // bright background
-          color = (color_table[par[i] - 100] << 4) | foreground;
+          color = (color_table[par[i] - 100 + 8] << 4) | foreground;
         }
         break;
     }
