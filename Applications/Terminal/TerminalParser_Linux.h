@@ -55,12 +55,14 @@
     EStitle_semi,
     EStitle_buf,
     ESosc_num,
+    ESosc_query,
     ESosc_ignore
   } ESstate;
   int vc_state;
 
   unsigned char decscnm, decom, decawm, deccm, decim;
   unsigned char ques;
+  int osc_query;  // OSC 10/11 (text/background color) asked
   unsigned char csi_ignore;  // CSI with <, =, > or intermediate bytes: unknown
   unsigned char charset, utf, disp_ctrl, toggle_meta;
   int G0_charset, G1_charset;

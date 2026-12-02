@@ -715,7 +715,10 @@ static int color256to16(int n, BOOL isBackground)
 
         return;
       }
-      if (vc_state == ESosc_ignore || vc_state == ESosc_num) {
+      if (vc_state == ESosc_query) {
+        [self _replyColorQuery:"\007"];
+      }
+      if (vc_state == ESosc_ignore || vc_state == ESosc_num || vc_state == ESosc_query) {
         vc_state = ESnormal;
         return;
       }
@@ -760,6 +763,9 @@ static int color256to16(int n, BOOL isBackground)
       vc_state = ESnormal;
       return;
     case 27:
+      if (vc_state == ESosc_query) {
+        [self _replyColorQuery:"\033\\"];
+      }
       if (vc_state == EStitle_buf) {  // the title ends with ESC \ (ST)
         title_buf[title_len] = 0;
         [ts ts_setTitle:[NSString stringWithCString:title_buf] type:title_type];
@@ -885,7 +891,19 @@ static int color256to16(int n, BOOL isBackground)
         vc_state = EStitle_buf;
         title_type = par[0];
         title_len = 0;
+      } else if (c == ';' && (par[0] == 10 || par[0] == 11)) {
+        vc_state = ESosc_query;
+        osc_query = 0;
+        par[1] = par[0];
       } else {
+        vc_state = ESosc_ignore;
+      }
+      return;
+    case ESosc_query:  // OSC 10;? or 11;? : the query; other values are ignored
+      if (c == '?' && osc_query == 0) {
+        osc_query = par[1];
+      } else {
+        osc_query = 0;
         vc_state = ESosc_ignore;
       }
       return;
@@ -1611,6 +1629,33 @@ static int color256to16(int n, BOOL isBackground)
 {
   sendDoubleEscape = doubleEscape;
 }
+// The answer to OSC 10;? / OSC 11;? (as xterm's): programs choose their
+// colors for a light or a dark background with it (Claude Code's "auto"
+// theme: without an answer, its dark theme drew black text on black).
+- (void)_replyColorQuery:(const char *)terminator
+{
+  NSColor *c;
+  CGFloat r, g, b, a;
+  char buf[64];
+
+  if (osc_query == 10) {
+    c = [[ts preferences] textNormalColor];
+  } else if (osc_query == 11) {
+    c = [[ts preferences] windowBackgroundColor];
+  } else {
+    return;
+  }
+  osc_query = 0;
+  c = [c colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+  if (c == nil) {
+    return;
+  }
+  [c getRed:&r green:&g blue:&b alpha:&a];
+  snprintf(buf, sizeof(buf), "\033]%d;rgb:%04x/%04x/%04x%s", par[1], (int)(r * 65535 + 0.5),
+           (int)(g * 65535 + 0.5), (int)(b * 65535 + 0.5), terminator);
+  [ts ts_sendCString:buf];
+}
+
 - (BOOL)reportMouseWheelUp:(BOOL)up x:(int)mx y:(int)my modifiers:(NSUInteger)mods
 {
   char buf[64];
