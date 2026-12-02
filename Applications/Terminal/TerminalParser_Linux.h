@@ -53,12 +53,15 @@
     ESnonstd,
     ESpalette,
     EStitle_semi,
-    EStitle_buf
+    EStitle_buf,
+    ESosc_num,
+    ESosc_ignore
   } ESstate;
   int vc_state;
 
   unsigned char decscnm, decom, decawm, deccm, decim;
   unsigned char ques;
+  unsigned char csi_ignore;  // CSI with <, =, > or intermediate bytes: unknown
   unsigned char charset, utf, disp_ctrl, toggle_meta;
   int G0_charset, G1_charset;
 

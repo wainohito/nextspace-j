@@ -277,6 +277,47 @@ static const unichar *_set_translate(int charset)
 
 static unsigned char color_table[] = {0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 13, 11, 15};
 
+// Terminal has the 8 ANSI colors (and bright ones for text), so 256 and 24
+// bit colors are shown with the nearest of them: an ANSI color index (0-15),
+// or -1 for the default color. Grays are shown in the default colors: a gray
+// background behind the default text could make it unreadable (black text
+// on black), and a gray text on the default background as well.
+static int rgbTo16(int r, int g, int b, BOOL isBackground)
+{
+  int max = MAX(r, MAX(g, b)), min = MIN(r, MIN(g, b));
+  int t, idx;
+
+  if (max < 40 || (max - min) * 4 < max) {  // black, gray, white
+    return -1;
+  }
+  t = (max + min) / 2;
+  idx = (r > t ? 1 : 0) | (g > t ? 2 : 0) | (b > t ? 4 : 0);
+  if (idx == 0 || idx == 7) {
+    return -1;
+  }
+  if (!isBackground && max > 200) {
+    idx += 8;
+  }
+  return idx;
+}
+
+static int color256to16(int n, BOOL isBackground)
+{
+  static const int level[6] = {0, 95, 135, 175, 215, 255};
+
+  if (n < 0 || n > 255) {
+    return -1;
+  }
+  if (n < 16) {  // the ANSI colors themselves
+    return isBackground ? (n & 7) : n;
+  }
+  if (n >= 232) {  // grays
+    return -1;
+  }
+  n -= 16;
+  return rgbTo16(level[n / 36], level[(n / 6) % 6], level[n % 6], isBackground);
+}
+
 - (void)_csi_m
 {
   int i;
@@ -335,13 +376,30 @@ static unsigned char color_table[] = {0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 
       case 27:  // reverse video off
         reverse = 0;
         break;
-      case 38:  // set underscore on, set default foreground color
-        color = (def_color & 0x0f) | foreground;
-        underline = 1;
-        break;
-      case 39:  // set underscore off, set default foreground color
+      case 38:  // foreground: 38;5;N (256 colors) or 38;2;R;G;B (24 bit)
+      case 48:  // background: the same
+      case 58:  // underline color: not shown
+      {
+        int which = par[i], c16;
+
+        if (i + 2 <= npar && par[i + 1] == 5) {
+          c16 = color256to16(par[i + 2], which == 48);
+          i += 2;
+        } else if (i + 4 <= npar && par[i + 1] == 2) {
+          c16 = rgbTo16(par[i + 2], par[i + 3], par[i + 4], which == 48);
+          i += 4;
+        } else {
+          i = npar;  // malformed: the rest can't be read
+          break;
+        }
+        if (which == 38) {
+          color = (c16 < 0 ? (def_color & 0x0f) : color_table[c16]) | background;
+        } else if (which == 48) {
+          color = ((c16 < 0 ? def_color & 0xf0 : color_table[c16 & 7] << 4)) | foreground;
+        }
+      } break;
+      case 39:  // set default foreground color
         color = (def_color & 0x0f) | background;
-        underline = 0;
         break;
       case 49:  // set default background color
         color = (def_color & 0xf0) | foreground;
@@ -353,6 +411,10 @@ static unsigned char color_table[] = {0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 
         } else if (par[i] >= 40 && par[i] <= 47) {
           // fprintf(stderr, "TParser: background color: %i\n", par[i]);
           color = (color_table[par[i] - 40] << 4) | foreground;
+        } else if (par[i] >= 90 && par[i] <= 97) {  // bright foreground
+          color = color_table[par[i] - 90 + 8] | background;
+        } else if (par[i] >= 100 && par[i] <= 107) {  // bright background
+          color = (color_table[par[i] - 100] << 4) | foreground;
         }
         break;
     }
@@ -653,6 +715,10 @@ static unsigned char color_table[] = {0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 
 
         return;
       }
+      if (vc_state == ESosc_ignore || vc_state == ESosc_num) {
+        vc_state = ESnormal;
+        return;
+      }
       NSBeep();
       return;
     case 8:
@@ -694,6 +760,10 @@ static unsigned char color_table[] = {0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 
       vc_state = ESnormal;
       return;
     case 27:
+      if (vc_state == EStitle_buf) {  // the title ends with ESC \ (ST)
+        title_buf[title_len] = 0;
+        [ts ts_setTitle:[NSString stringWithCString:title_buf] type:title_type];
+      }
       vc_state = ESesc;
       return;
     case 127:
@@ -718,6 +788,13 @@ static unsigned char color_table[] = {0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 
           return;
         case ']':
           vc_state = ESnonstd;
+          return;
+        case 'P':  // DCS (xterm's XTGETTCAP, DECRQSS queries...)
+        case 'X':  // SOS
+        case '^':  // PM
+        case '_':  // APC (kitty's graphics...)
+          // read to ESC \ and ignore
+          vc_state = ESosc_ignore;
           return;
         case '%':
           vc_state = ESpercent;
@@ -775,8 +852,11 @@ static unsigned char color_table[] = {0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 
         case '0':
         case '1':
         case '2':
-          vc_state = EStitle_semi;
-          title_type = c - '0';
+        case '3' ... '9':
+          // OSC N ; ... BEL or ESC \ : the window title for N = 0, 1, 2; others
+          // (colors, hyperlinks, the clipboard...) are read and ignored
+          par[0] = c - '0';
+          vc_state = ESosc_num;
           return;
 
         case 'P':
@@ -796,6 +876,20 @@ static unsigned char color_table[] = {0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 
           vc_state = ESnormal;
       }
       vc_state = ESnormal;
+      return;
+    case ESosc_num:
+      if (c >= '0' && c <= '9') {
+        if (par[0] < 100000)
+          par[0] = par[0] * 10 + (c - '0');
+      } else if (c == ';' && par[0] <= 2) {
+        vc_state = EStitle_buf;
+        title_type = par[0];
+        title_len = 0;
+      } else {
+        vc_state = ESosc_ignore;
+      }
+      return;
+    case ESosc_ignore:  // to BEL or ESC (\)
       return;
     case EStitle_semi:
       if (c == ';') {
@@ -837,6 +931,7 @@ static unsigned char color_table[] = {0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 
         par[npar] = 0;
       }
       npar = 0;
+      csi_ignore = 0;
       vc_state = ESgetpars;
       if (c == '[') { /* Function key */
         vc_state = ESfunckey;
@@ -846,9 +941,22 @@ static unsigned char color_table[] = {0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 
       if (ques) {
         return;
       }
+      // Private sequences of other terminals (queries of xterm's, kitty's
+      // keyboard...): read to their end and ignore them, so that their
+      // characters aren't shown.
+      if (c == '<' || c == '=' || c == '>') {
+        csi_ignore = 1;
+        return;
+      }
     case ESgetpars:
       if (c == ';' && npar < NPAR - 1) {
         npar++;
+        return;
+      } else if (c == ':' || (c >= 0x20 && c <= 0x2f)) {
+        // sub-parameters (38:2::R:G:B) or intermediate bytes (CSI ? 2026 $ p)
+        csi_ignore = 1;
+        return;
+      } else if (c == ';') {
         return;
       } else if (c >= '0' && c <= '9') {
         par[npar] *= 10;
@@ -859,6 +967,11 @@ static unsigned char color_table[] = {0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 
       }
     case ESgotpars:
       vc_state = ESnormal;
+      if (csi_ignore) {
+        csi_ignore = 0;
+        ques = 0;
+        return;
+      }
       switch (c) {
         case 'h':
           set_mode(currcons, 1);
