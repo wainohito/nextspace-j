@@ -11,5 +11,6 @@
   NSDictionary *status;   // last GetStatus, nil: whitegated not running
   NSTimer *timer;
 }
+- (void)refresh:(NSTimer *)t;
 - (void)showApps:(id)sender;
 @end

@@ -1,13 +1,11 @@
 #import "WGBus.h"
 #include <gio/gio.h>
+#include <string.h>
 
 #define WG_NAME "org.whitegate.Daemon1"
 #define WG_PATH "/org/whitegate/Daemon1"
 
 @implementation WGBus
-{
-  GDBusConnection *bus;
-}
 
 + (WGBus *)shared
 {
@@ -43,8 +41,11 @@
     }
     return NULL;
   }
+  // Reading the state is quick; a change (turning protection on rebuilds
+  // the firewall) can take longer on a slow computer.
+  int timeout = strcmp(method, "GetStatus") == 0 ? 3000 : 30000;
   GVariant *r = g_dbus_connection_call_sync(c, WG_NAME, WG_PATH, WG_NAME, method, params, type,
-                                            G_DBUS_CALL_FLAGS_NO_AUTO_START, 3000, NULL, &err);
+                                            G_DBUS_CALL_FLAGS_NO_AUTO_START, timeout, NULL, &err);
   if (r == NULL && message) {
     gchar *remote = err ? g_dbus_error_get_remote_error(err) : NULL;
     if (err) {

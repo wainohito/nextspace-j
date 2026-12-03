@@ -3,6 +3,9 @@
 #import <Foundation/Foundation.h>
 
 @interface WGBus : NSObject
+{
+  struct _GDBusConnection *bus;   // GDBusConnection (gio)
+}
 + (WGBus *)shared;
 // GetStatus as a dictionary; nil when whitegated isn't running.
 - (NSDictionary *)status;

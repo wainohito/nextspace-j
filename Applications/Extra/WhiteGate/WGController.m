@@ -207,7 +207,7 @@ static NSString *const MODES[] = { @"log", @"normal", @"hard" };
                     WHITEGATE);
     return;
   }
-  [NSTask launchedTaskWithLaunchPath:WHITEGATE arguments:@[ @"--show", page ]];
+  [NSTask launchedTaskWithLaunchPath:WHITEGATE arguments:[NSArray arrayWithObjects:@"--show", page, nil]];
 }
 
 - (void)show:(NSString *)page from:(id)sender

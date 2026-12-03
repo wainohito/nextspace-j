@@ -1,9 +1,6 @@
 #import "WGShieldView.h"
 
 @implementation WGShieldView
-{
-  NSImage *tile;
-}
 
 @synthesize fill, label, check;
 
@@ -84,10 +81,9 @@
   }
 
   if ([label length] > 0) {
-    NSDictionary *a = @{
-      NSFontAttributeName : [NSFont systemFontOfSize:9],
-      NSForegroundColorAttributeName : [NSColor blackColor]
-    };
+    NSDictionary *a = [NSDictionary dictionaryWithObjectsAndKeys:
+      [NSFont systemFontOfSize:9], NSFontAttributeName,
+      [NSColor blackColor], NSForegroundColorAttributeName, nil];
     NSSize size = [label sizeWithAttributes:a];
     [label drawAtPoint:NSMakePoint((64 - size.width) / 2, 6) withAttributes:a];
   }
