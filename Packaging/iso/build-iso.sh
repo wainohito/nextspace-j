@@ -6,7 +6,7 @@
 #   Packaging/iso/build-iso.sh bookworm|trixie DEB_DIR [OUTPUT_DIR]
 #
 #   bookworm -> i386  (Debian 12; Debian 13 has no i386 installer)
-#   trixie   -> amd64 (Debian 13)
+#   trixie   -> amd64 (Debian 13), or arm64 with ISO_ARCH=arm64
 #
 # DEB_DIR holds the nextspace-j*.deb of that Debian release and architecture
 # (Packaging/deb/build-debs.sh).  Needs: sudo apt install simple-cdd
@@ -22,8 +22,12 @@ DEBS=$2
 HERE=$(cd "$(dirname "$0")" && pwd)
 case "$DIST" in
   bookworm) ARCH=i386;  DEBVER=12 ;;
-  trixie)   ARCH=amd64; DEBVER=13 ;;
-  *) echo "usage: $0 bookworm|trixie DEB_DIR [OUTPUT_DIR]" >&2; exit 1 ;;
+  trixie)   ARCH=${ISO_ARCH:-amd64}; DEBVER=13 ;;
+  *) echo "usage: [ISO_ARCH=arm64] $0 bookworm|trixie DEB_DIR [OUTPUT_DIR]" >&2; exit 1 ;;
+esac
+case "$DIST-$ARCH" in
+  bookworm-i386 | trixie-amd64 | trixie-arm64) ;;
+  *) echo "no ISO for $DIST $ARCH (bookworm: i386; trixie: amd64, arm64)" >&2; exit 1 ;;
 esac
 [ -d "$DEBS" ] || { echo "no directory: $DEBS" >&2; exit 1; }
 DEBS=$(cd "$DEBS" && pwd)
@@ -81,6 +85,12 @@ fi
 
 rm -rf "$WORK/profiles"
 cp -r "$HERE/profiles" "$WORK/profiles"
+# arm64 boots with UEFI only: its GRUB instead of the x86 boot loaders
+if [ "$ARCH" = arm64 ]; then
+  sed -i -e '/^\(grub-pc\|syslinux\|grub-efi-amd64-signed\|grub-efi-ia32\)$/d' \
+         "$WORK/profiles/default.downloads"
+  printf 'grub-efi-arm64\ngrub-efi-arm64-signed\n' >> "$WORK/profiles/default.downloads"
+fi
 cat > "$WORK/nextspace-j.conf" <<EOF
 profiles="nextspace-j"
 auto_profiles="nextspace-j"
