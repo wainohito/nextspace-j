@@ -44,6 +44,11 @@ SRC="$ROOT/Packaging/Sources"
 # The commit the core stage was last built from (decides whether --update
 # rebuilds the core libraries)
 CORE_COMMIT_FILE=/var/lib/nextspace-j/core-commit
+# WhiteGate, built from source by the system stage when it is not installed
+# (WHITEGATE_SRC: a checkout to use instead of ~/src/whitegate)
+WHITEGATE_REPO=https://github.com/wainohito/whitegate.git
+WHITEGATE_SRC_DIR=${WHITEGATE_SRC:-$HOME/src/whitegate}
+WHITEGATE_COMMIT_FILE=/var/lib/nextspace-j/whitegate-commit
 # Sources of the core stage
 CORE_PATHS="Libraries OS Packaging/Sources/0_* Packaging/Sources/1_* Packaging/Sources/2_*
             Packaging/Sources/3_* Packaging/Sources/4_* Packaging/Sources/5_*
@@ -92,7 +97,8 @@ stage_deps() {
        $WRASTER_DEPS $WRASTER_RUN_DEPS $GNUSTEP_BASE_DEPS $GNUSTEP_BASE_RUN_DEPS \
        $GNUSTEP_GUI_DEPS $GNUSTEP_GUI_RUN_DEPS $BACK_ART_DEPS $BACK_ART_RUN_DEPS \
        $FRAMEWORKS_BUILD_DEPS $FRAMEWORKS_RUN_DEPS $APPS_BUILD_DEPS $APPS_RUN_DEPS \
-       $JAPANESE_DEPS $TRAY_DEPS $EXTRA_APPS_BUILD_DEPS $EXTRA_APPS_RUN_DEPS
+       $JAPANESE_DEPS $TRAY_DEPS $EXTRA_APPS_BUILD_DEPS $EXTRA_APPS_RUN_DEPS \
+       $WHITEGATE_BUILD_DEPS $WHITEGATE_RUN_DEPS
 
   info "Window Maker dockapps (Applications/Extra/Dockapps/dockapps.list)"
   # shellcheck disable=SC2046
@@ -141,7 +147,58 @@ stage_extra() {
   "$ROOT/Applications/Extra/build.sh"
 }
 
+# WhiteGate from its newest release tag, when no package has it: the
+# daemon, whitegatectl and the Qt windows, at the paths of the whitegate
+# package (migrate-to-apt.sh's package takes them over).  Rebuilt by
+# --update when there is a new tag.
+install_whitegate() {
+  local src=$WHITEGATE_SRC_DIR tag commit build
+  if dpkg -s whitegate >/dev/null 2>&1; then
+    echo "WhiteGate: the whitegate package is installed (apt updates it)."
+    return
+  fi
+  if [ -z "$WHITEGATE_BUILD_DEPS" ]; then
+    echo "WhiteGate: not built by install.sh on Debian $NS_DEBIAN."
+    return
+  fi
+  if [ -x /usr/bin/whitegate ] && [ ! -f "$WHITEGATE_COMMIT_FILE" ]; then
+    echo "WhiteGate: installed in another way (left as it is)."
+    return
+  fi
+  info "WhiteGate: personal firewall ($WHITEGATE_REPO)"
+  if [ -d "$src/.git" ]; then
+    git -C "$src" fetch -q --tags || echo "WhiteGate: no new tags (fetch failed)"
+  else
+    mkdir -p "$(dirname "$src")"
+    git clone -q "$WHITEGATE_REPO" "$src"
+  fi
+  tag=$(git -C "$src" tag -l 'v*' --sort=-v:refname | head -1)
+  [ -n "$tag" ] || die "WhiteGate: no release tag in $src"
+  commit=$(git -C "$src" rev-parse "$tag^{commit}")
+  if [ -x /usr/bin/whitegate ] && [ "$(cat "$WHITEGATE_COMMIT_FILE" 2>/dev/null)" = "$commit" ]; then
+    echo "WhiteGate $tag: up to date."
+    return
+  fi
+  # Built from the tag's files (the checkout itself is left as it is)
+  build=$(mktemp -d)
+  git -C "$src" archive "$tag" | tar -x -C "$build"
+  meson setup "$build/_build" "$build" --prefix=/usr --buildtype=release -Dui=true >/dev/null ||
+    die "WhiteGate: meson setup failed"
+  meson compile -C "$build/_build" >/dev/null || die "WhiteGate: build failed"
+  sudo meson install -C "$build/_build" --no-rebuild --quiet || die "WhiteGate: install failed"
+  rm -rf "$build"
+  sudo mkdir -p "$(dirname "$WHITEGATE_COMMIT_FILE")"
+  echo "$commit" | sudo tee "$WHITEGATE_COMMIT_FILE" >/dev/null
+  sudo systemctl daemon-reload
+  sudo systemctl reload dbus 2>/dev/null || true
+  sudo systemctl enable whitegated
+  sudo systemctl restart whitegated
+  echo "WhiteGate $tag installed: $(whitegatectl status 2>/dev/null | head -1)"
+}
+
 stage_system() {
+  install_whitegate
+
   info "NEXTSPACE profile for root (Login.app runs as root)"
   (cd "$SRC" && sudo -H ./setup_user_home.sh)
 

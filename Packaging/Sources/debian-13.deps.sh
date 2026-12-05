@@ -218,6 +218,27 @@ EXTRA_APPS_RUN_DEPS="
 "
 # Applications/Extra/Dockapps: building the dockapps of src/ (the Debian
 # dockapps themselves are listed in Applications/Extra/Dockapps/dockapps.list)
+# WhiteGate (personal firewall): install.sh builds it from source when it is
+# not installed (only its main part: the Window Maker kit needs Debian's GNUstep)
+WHITEGATE_BUILD_DEPS="
+    meson
+    ninja-build
+    pkgconf
+    libglib2.0-dev
+    libjson-glib-dev
+    libmnl-dev
+    libnetfilter-log-dev
+    libnetfilter-queue-dev
+    libpsl-dev
+    libsoup-3.0-dev
+    qt6-base-dev
+"
+WHITEGATE_RUN_DEPS="
+    nftables
+    dbus
+    glib-networking
+    ca-certificates
+"
 DOCKAPPS_BUILD_DEPS="
     gcc
     autoconf
