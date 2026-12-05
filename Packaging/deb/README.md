@@ -1,6 +1,6 @@
 # NEXTSPACE-J のパッケージ、apt リポジトリ、インストーラ ISO の作り方
 
-Debian 12 i386 用と Debian 13 amd64 用を、それぞれの Debian の上で作ります。
+Debian 12 i386 用と Debian 13 amd64 / arm64 用を、それぞれの Debian の上で作ります。
 
 ## 1. パッケージ (build-debs.sh)
 

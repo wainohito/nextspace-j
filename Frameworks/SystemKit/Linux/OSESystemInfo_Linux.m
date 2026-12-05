@@ -97,7 +97,16 @@
       }
     }
   }
-  
+
+  // ARM (aarch64) has no "cpu MHz" in /proc/cpuinfo: use cpufreq (kHz)
+  if ([result isEqualToString:@"0.0"]) {
+    NSString *khz = [NSString stringWithContentsOfFile:
+                       @"/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq"];
+    if (khz && [khz doubleValue] > 0) {
+      result = [NSString stringWithFormat:@"%.3f", [khz doubleValue] / 1000.0];
+    }
+  }
+
   return result;
 }
 
@@ -137,9 +146,50 @@
         result = [[modelName componentsSeparatedByString:@":"] objectAtIndex:1];
       }
     }
+    else {
+      result = [self _armCPUName:cpuInfo];
+    }
   }
-  
+
   return result;
+}
+
+// ARM (aarch64) /proc/cpuinfo has no "model name": name the vendor from
+// "CPU implementer" (e.g. "Apple ARM64"), else the machine name.
++ (NSString *)_armCPUName:(NSString *)cpuInfo
+{
+  NSDictionary *vendors = @{@"0x41" : @"ARM",       @"0x42" : @"Broadcom",
+                            @"0x43" : @"Cavium",    @"0x46" : @"Fujitsu",
+                            @"0x48" : @"HiSilicon", @"0x4e" : @"NVIDIA",
+                            @"0x50" : @"Ampere",    @"0x51" : @"Qualcomm",
+                            @"0x53" : @"Samsung",   @"0x61" : @"Apple",
+                            @"0x69" : @"Intel",     @"0x6d" : @"Microsoft",
+                            @"0xc0" : @"Ampere"};
+  struct utsname buf;
+  NSString *machine = @"Unknown";
+  NSString *vendor = nil;
+  NSRange range;
+
+  if (uname(&buf) == 0) {
+    machine = [NSString stringWithUTF8String:buf.machine];
+    if ([machine isEqualToString:@"aarch64"]) {
+      machine = @"ARM64";
+    }
+  }
+  range = [cpuInfo rangeOfString:@"CPU implementer"];
+  if (range.location != NSNotFound) {
+    NSString *line = [cpuInfo substringWithRange:[cpuInfo lineRangeForRange:range]];
+    NSArray *comps = [line componentsSeparatedByString:@":"];
+    if ([comps count] > 1) {
+      NSString *code = [[comps objectAtIndex:1]
+          stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+      vendor = [vendors objectForKey:[code lowercaseString]];
+    }
+  }
+  if (vendor && ![vendor isEqualToString:@"ARM"]) {
+    return [NSString stringWithFormat:@"%@ %@", vendor, machine];
+  }
+  return machine;
 }
 
 + (NSString *)_releaseFileValueForField:(NSString *)fieldName

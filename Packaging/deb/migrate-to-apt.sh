@@ -31,8 +31,8 @@ die()  { printf '\033[1;31m%s\033[0m\n' "$*" >&2; exit 1; }
 [ "$(id -u)" != 0 ] || die "Run this script as a normal user, not as root (it uses sudo)."
 . /etc/os-release
 case "${VERSION_ID%%.*}-$(dpkg --print-architecture)" in
-  12-i386 | 13-amd64) ;;
-  *) die "NEXTSPACE-J packages are made for Debian 12 i386 and Debian 13 amd64 (found $PRETTY_NAME, $(dpkg --print-architecture))." ;;
+  12-i386 | 13-amd64 | 13-arm64) ;;
+  *) die "NEXTSPACE-J packages are made for Debian 12 i386 and Debian 13 amd64/arm64 (found $PRETTY_NAME, $(dpkg --print-architecture))." ;;
 esac
 
 user_only=""
@@ -46,6 +46,8 @@ if [ -z "$user_only" ]; then
   printf 'Types: deb\nURIs: %s\nSuites: %s\nComponents: main\nSigned-By: %s\n' \
     "$URL" "$VERSION_CODENAME" "$KEYRING" | sudo tee /etc/apt/sources.list.d/nextspace-j.sources >/dev/null
   sudo apt-get update -q
+  LC_ALL=C apt-cache policy nextspace-j-desktop | grep -q 'Candidate: [0-9]' ||
+    die "The repository has no nextspace-j-desktop for $(dpkg --print-architecture) yet: keep using install.sh --update."
 
   info "2. NEXTSPACE-J packages (they take over install.sh's files)"
   # install.sh made the same configuration files: take the packages' ones

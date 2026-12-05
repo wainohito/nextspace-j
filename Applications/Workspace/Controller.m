@@ -251,8 +251,13 @@ static NSString *installedNextSpaceVersion(void)
   [hostName setStringValue:[OSESystemInfo hostName]];
 
   // Processor:
-  processorType = [NSString stringWithFormat:@"%@ @ %@", [OSESystemInfo tidyCPUName],
-                                             [OSESystemInfo humanReadableCPUSpeed]];
+  // (no clock speed on some ARM systems and virtual machines: name only)
+  if ([OSESystemInfo cpuMHzSpeed] > 0) {
+    processorType = [NSString stringWithFormat:@"%@ @ %@", [OSESystemInfo tidyCPUName],
+                                               [OSESystemInfo humanReadableCPUSpeed]];
+  } else {
+    processorType = [OSESystemInfo tidyCPUName];
+  }
   [cpuType setStringValue:processorType];
 
   // Memory:

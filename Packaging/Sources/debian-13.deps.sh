@@ -154,11 +154,17 @@ APPS_RUN_DEPS="
     xserver-xorg-input-synaptics
     xfonts-100dpi
     xfonts-base
-    xserver-xorg-video-vmware
-    xserver-xorg-video-intel
     x11-xkb-utils
     x11-xserver-utils
 "
+# X drivers for x86 only (arm64 and others use modesetting in xserver-xorg-core)
+case "$(dpkg --print-architecture)" in
+  amd64 | i386)
+    APPS_RUN_DEPS="$APPS_RUN_DEPS
+    xserver-xorg-video-vmware
+    xserver-xorg-video-intel
+" ;;
+esac
 #    libpam0g 
 #xserver-xorg-input-kbd
 #xserver-xorg-input-mouse

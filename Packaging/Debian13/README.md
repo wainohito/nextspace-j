@@ -1,7 +1,8 @@
 # NEXTSPACE 日本語環境 for Debian 13 (trixie)
 
 このブランチ (`japanese`) の NEXTSPACE を、Debian 13 に依存パッケージから
-まとめてビルド・インストールするためのスクリプトです。
+まとめてビルド・インストールするためのスクリプトです。amd64 と arm64 (aarch64) の
+どちらでも使えます。
 
 ## 使い方
 

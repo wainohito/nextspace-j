@@ -32,7 +32,7 @@ cat > README.md <<EOF
 
 Packages of [NEXTSPACE-J](https://github.com/wainohito/nextspace-j), the
 Japanese fork of the NEXTSPACE desktop, for Debian 12 "bookworm" (i386)
-and Debian 13 "trixie" (amd64).
+and Debian 13 "trixie" (amd64, arm64).
 
 ## 使い方
 

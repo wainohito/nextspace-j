@@ -49,7 +49,7 @@ done
 cd "$REPO"
 for c in bookworm trixie; do
   [ -d "pool/$c" ] || continue
-  for arch in amd64 i386; do
+  for arch in amd64 arm64 i386; do
     d="dists/$c/main/binary-$arch"
     mkdir -p "$d"
     apt-ftparchive --arch "$arch" packages "pool/$c" > "$d/Packages"
@@ -60,7 +60,7 @@ for c in bookworm trixie; do
     -o APT::FTPArchive::Release::Label="NEXTSPACE-J" \
     -o APT::FTPArchive::Release::Suite="$c" \
     -o APT::FTPArchive::Release::Codename="$c" \
-    -o APT::FTPArchive::Release::Architectures="amd64 i386" \
+    -o APT::FTPArchive::Release::Architectures="amd64 arm64 i386" \
     -o APT::FTPArchive::Release::Components="main" \
     -o APT::FTPArchive::Release::Description="NEXTSPACE-J (Japanese NEXTSPACE desktop) for Debian $c" \
     release "dists/$c" > "dists/$c/Release"

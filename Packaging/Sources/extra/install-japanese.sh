@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # NEXTSPACE (japanese branch): one-step build & install for Debian.
-# Called by Packaging/Debian13/install.sh (trixie, amd64) and
+# Called by Packaging/Debian13/install.sh (trixie, amd64 or arm64) and
 # Packaging/Debian12_x86/install.sh (bookworm, i386) with NS_DEBIAN set to
 # the Debian major version; the package list is Packaging/Sources/debian-$NS_DEBIAN.deps.sh.
 #
