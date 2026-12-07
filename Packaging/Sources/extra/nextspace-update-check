@@ -9,6 +9,6 @@ apt-get -s -q --with-new-pkgs upgrade 2>/dev/null |
          pkg = $2; old = "-"; new = ""
          if ($3 ~ /^\[/) { old = $3; gsub(/[][]/, "", old); new = $4 } else { new = $3 }
          gsub(/^\(/, "", new)
-         kind = (pkg ~ /^nextspace-j/ || pkg == "whitegate") ? "nextspace" : "debian"
+         kind = (pkg ~ /^nextspace-j/ || pkg == "whitegate" || pkg == "inspectan" || pkg == "inspectan-gnustep") ? "nextspace" : "debian"
          print kind, pkg, old, new
        }'
