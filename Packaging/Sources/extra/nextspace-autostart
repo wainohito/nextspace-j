@@ -65,5 +65,15 @@ fi
     sleep 2
     whitegate --first-run &
   fi
+
+  # Inspectan (tamper detection): NEXTSPACE does not read /etc/xdg/autostart
+  # nor WindowMaker's autostart, so its login step runs here.  It hands
+  # DISPLAY etc. to systemd --user (scheduled scans show their progress),
+  # offers the first scan (Inspectan.app) until a baseline exists, and
+  # reports the result of the installer's first-boot scan once.
+  if [ -x /usr/bin/inspectan-agent ]; then
+    sleep 2
+    inspectan-agent login &
+  fi
 ) >/dev/null 2>&1 </dev/null &
 exit 0
