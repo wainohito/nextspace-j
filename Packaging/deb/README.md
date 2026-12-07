@@ -67,23 +67,14 @@ ISO_ARCH=arm64 Packaging/iso/build-iso.sh trixie DEB13_ARM64_DIR ~/nextspace-iso
 arm64 版は UEFI だけで起動します (x86 用の grub-pc・syslinux などの代わりに
 grub-efi-arm64 を入れます)。
 
-### arm64 の WhiteGate
+### WhiteGate
 
-`nextspace-j-desktop` は `whitegate` に依存するので、arm64 版の `whitegate` の deb も
-要ります。WhiteGate のビルドには Debian の GNUstep (Window Maker Live 用の
-`whitegate-wmaker` のため) が要りますが、NEXTSPACE-J の環境では apt の pin で入れられ
-ません。まっさらな Debian 13 arm64 の chroot で作ります (`whitegate` 自体は GNUstep を
-使いません。NEXTSPACE の WhiteGate.app は `nextspace-j-extra` に入っています)。
-
-```
-sudo debootstrap --variant=buildd trixie /var/tmp/whitegate-chroot
-sudo cp -a ~/src/whitegate /var/tmp/whitegate-chroot/build/whitegate   # .git は除く
-# debian/changelog の版に ~deb13 を付け (build-debs.sh と同じ)、chroot の中で
-#   apt-get install build-essential && apt-get build-dep ./ && dpkg-buildpackage -us -uc -b
-```
-
-できた `whitegate_*~deb13_arm64.deb` を DEB13_ARM64_DIR に入れます
-(`whitegate-wmaker` は NEXTSPACE-J では使いません)。
+`nextspace-j-desktop` は `whitegate` に依存するので、どのアーキテクチャでも `whitegate`
+の deb が要ります。`WHITEGATE_SRC` を付けると、WhiteGate のビルドプロファイル
+`pkg.whitegate.nowmaker` で `whitegate` だけを作ります (WhiteGate 0.2.2 以降)。
+Window Maker 用の `whitegate-wmaker` は Debian の GNUstep が要り、NEXTSPACE-J の環境では
+apt の pin で入れられないためです (NEXTSPACE の WhiteGate.app は `nextspace-j-extra`
+に入っています)。WhiteGate 0.2.1 までは、まっさらな Debian の chroot で作っていました。
 
 インストーラの設定は `Packaging/iso/profiles/` にあります (`default.preseed`: 日本語・
 日本のミラー・Debian のタスクなし、`nextspace-j.packages`: nextspace-j-desktop、

@@ -330,7 +330,10 @@ DOCKAPP_PKGS=$(awk -F'|' '!/^#/ && $4 ~ /deb:/ {sub(/.*deb:/, "", $4); gsub(/ /,
 #================================================================ whitegate
 # WhiteGate (the personal firewall, its own repository): built with its
 # debian/ directory when WHITEGATE_SRC names a checkout of it; the version
-# gets ~debNN like ours (the apt repository files it by that).
+# gets ~debNN like ours (the apt repository files it by that).  Only the
+# whitegate package, with WhiteGate's build profile pkg.whitegate.nowmaker
+# (0.2.2 and later): its Window Maker kit needs Debian's GNUstep, which the
+# apt pin keeps away here (NEXTSPACE's WhiteGate.app is in nextspace-j-extra).
 if [ -n "$WHITEGATE_SRC" ]; then
   info "whitegate ($WHITEGATE_SRC)"
   W="$STAGE/whitegate-build"
@@ -341,9 +344,12 @@ if [ -n "$WHITEGATE_SRC" ]; then
          debian/*.debhelper.log debian/*.debhelper debian/debhelper-build-stamp
   sed -i "1s/(\([^)~]*\)[^)]*) [a-z]*;/(\1~deb$DEB) $VERSION_CODENAME;/" debian/changelog
   head -1 debian/changelog
+  grep -q 'pkg\.whitegate\.nowmaker' debian/control ||
+    die "whitegate: WhiteGate 0.2.2 or later is needed (build profile pkg.whitegate.nowmaker)"
   sudo apt-get install -y -q build-essential >/dev/null &&
-    sudo apt-get build-dep -y -q ./ >/dev/null || die "whitegate: build deps"
-  dpkg-buildpackage -us -uc -b > "$W/build.log" 2>&1 || { tail -30 "$W/build.log"; die "whitegate failed"; }
+    sudo apt-get build-dep -y -q -P pkg.whitegate.nowmaker ./ >/dev/null || die "whitegate: build deps"
+  dpkg-buildpackage --build-profiles=pkg.whitegate.nowmaker -us -uc -b > "$W/build.log" 2>&1 ||
+    { tail -30 "$W/build.log"; die "whitegate failed"; }
   cd "$HERE"
   cp "$W"/whitegate_*~deb${DEB}_*.deb "$OUT/"
   echo "  $(ls "$OUT"/whitegate_*~deb${DEB}_*.deb)"
