@@ -23,6 +23,9 @@
 #   nextspace-j-dockapps  /Applications/Dockapps
 #   nextspace-j-desktop   all of the above with Firefox, Chromium and WhiteGate
 #   whitegate             with WHITEGATE_SRC=DIR (a checkout of WhiteGate)
+#   inspectan, inspectan-gnustep
+#                         with INSPECTAN_SRC=DIR (a checkout of Inspectan;
+#                         Debian 13 and later): build-inspectan.sh
 set -e
 
 if [ "$1" = --clean ]; then clean=1; shift; fi
@@ -81,6 +84,7 @@ shlib_deps() {
 
 # make_deb NAME "DEPENDS" "SHORT DESCRIPTION" "LONG DESCRIPTION"
 # The tree is $STAGE/NAME; optional maintainer scripts in $STAGE/NAME.debian/
+# (PROVIDES=..., when set: the package's Provides)
 make_deb() {
   local name=$1 depends=$2 short=$3 long=$4 dir="$STAGE/$1" size
   rm -rf "$dir/DEBIAN"
@@ -109,6 +113,7 @@ Homepage: https://github.com/wainohito/nextspace-j
 Description: $short
 $(echo "$long" | fold -s -w 72 | sed 's/^/ /')
 EOF
+  [ -z "$PROVIDES" ] || sed -i "/^Depends:/a Provides: $PROVIDES" "$dir/DEBIAN/control"
   dpkg-deb --root-owner-group -Zxz --build "$dir" "$OUT/${name}_${VERSION}_${ARCH}.deb" >/dev/null
   echo "  $OUT/${name}_${VERSION}_${ARCH}.deb ($(du -h "$OUT/${name}_${VERSION}_${ARCH}.deb" | cut -f1))"
 }
@@ -344,6 +349,27 @@ if [ -n "$WHITEGATE_SRC" ]; then
   echo "  $(ls "$OUT"/whitegate_*~deb${DEB}_*.deb)"
 fi
 
+#================================================================ inspectan
+# The GNUstep ABI of nextspace-j-core (the libgnustep-base soname version,
+# e.g. 1.31): nextspace-j-core provides nextspace-j-gnustep-base-ABI, and
+# applications built outside this script against it (inspectan-gnustep)
+# depend on that, so a GNUstep with another ABI does not break them.
+GS_ABI=$(find "$STAGE/nextspace-j-core" -name 'libgnustep-base.so.*' -printf '%f\n' |
+         sed -n 's/^libgnustep-base\.so\.\([0-9]*\.[0-9]*\)$/\1/p' | head -1)
+[ -n "$GS_ABI" ] || die "nextspace-j-core: no libgnustep-base.so.X.Y staged"
+
+# Inspectan (tamper detection, its own repository): built with its debian/
+# directories when INSPECTAN_SRC names a checkout of it (Debian 13 and
+# later: it needs rustc >= 1.85).  Its GNUstep application is linked
+# against the installed NEXTSPACE-J (the same commit as these packages).
+if [ -n "$INSPECTAN_SRC" ]; then
+  [ "$DEB" -ge 13 ] || die "Inspectan: Debian 13 and later only"
+  info "inspectan ($INSPECTAN_SRC)"
+  GS_ABI=$GS_ABI \
+  NSJ_GNUSTEP_DEPENDS="nextspace-j-core (>= $VERSION), nextspace-j-gnustep-base-$GS_ABI" \
+    "$HERE/build-inspectan.sh" "$INSPECTAN_SRC" "$OUT" || die "inspectan failed"
+fi
+
 #================================================================ check
 info "Files in more than one package?"
 dups=$(for p in core "" ja extra dockapps; do
@@ -357,6 +383,7 @@ echo "none"
 #================================================================ build
 info "Packages ($VERSION, $ARCH)"
 V="(= $VERSION)"
+PROVIDES="nextspace-j-gnustep-base-$GS_ABI" \
 make_deb nextspace-j-core \
   "$( (shlib_deps "$STAGE/nextspace-j-core"; echo $RUNTIME_RUN_DEPS $WRASTER_RUN_DEPS \
       $GNUSTEP_BASE_RUN_DEPS $GNUSTEP_GUI_RUN_DEPS $BACK_ART_RUN_DEPS) | deplist)" \
@@ -379,8 +406,14 @@ make_deb nextspace-j-dockapps \
   "NEXTSPACE-J dockapps" \
   "Window Maker dockapps as /Applications/Dockapps/*.app for the NEXTSPACE Dock."
 rm -rf "$STAGE/nextspace-j-desktop"; mkdir -p "$STAGE/nextspace-j-desktop"
+# Inspectan (Debian 13 and later; see INSPECTAN_SRC above)
+INSPECTAN_DEPS="" INSPECTAN_DESC=""
+if [ "$DEB" -ge 13 ]; then
+  INSPECTAN_DEPS=", inspectan, inspectan-gnustep"
+  INSPECTAN_DESC=" and the Inspectan tamper detection"
+fi
 make_deb nextspace-j-desktop \
-  "nextspace-j $V, nextspace-j-ja $V, nextspace-j-extra $V, nextspace-j-dockapps $V, firefox-esr, chromium, whitegate" \
+  "nextspace-j $V, nextspace-j-ja $V, nextspace-j-extra $V, nextspace-j-dockapps $V, firefox-esr, chromium, whitegate$INSPECTAN_DEPS" \
   "NEXTSPACE-J desktop (all packages)" \
-  "Installs the whole NEXTSPACE-J desktop: NEXTSPACE with Japanese localization and input, extra applications, dockapps, Firefox and Chromium, and the WhiteGate personal firewall."
+  "Installs the whole NEXTSPACE-J desktop: NEXTSPACE with Japanese localization and input, extra applications, dockapps, Firefox and Chromium, the WhiteGate personal firewall$INSPECTAN_DESC."
 info "Done: $OUT"

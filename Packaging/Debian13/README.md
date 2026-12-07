@@ -47,7 +47,7 @@ cd nextspace/Packaging/Debian13
 | core | libdispatch, CoreFoundation, libobjc2, gnustep-make, libwraster, libs-base, libs-gui (日本語訳・インライン入力パッチ込み), libs-back |
 | nextspace | Frameworks と NEXTSPACE のアプリ (Login, Workspace, Preferences など) |
 | extra | Applications/Extra: gs-desktop 由来のアプリ、WebBrowser、Firefox/Chromium の .app、Dock アプリ (`/Applications/Dockapps`) |
-| system | WhiteGate (入っていなければ [WhiteGate](https://github.com/wainohito/whitegate) の最新のリリースをソースからビルドして入れる。`~/src/whitegate` に clone)、root 用の NEXTSPACE 初期設定 (Login.app 用)、フォントの自動登録 (nextspace-fonts と apt フック)、環境設定からのタイムゾーン変更 (sudoers)、systemd の停止待ち時間 15 秒、fcitx5 用の環境変数 |
+| system | WhiteGate (入っていなければ [WhiteGate](https://github.com/wainohito/whitegate) の最新のリリースをソースからビルドして入れる。`~/src/whitegate` に clone)、Inspectan (入っていなければ [Inspectan](https://github.com/wainohito/inspectan) の最新のリリースから `Packaging/deb/build-inspectan.sh` で deb を作り、ClamAV と一緒に入れる。`~/src/inspectan` に clone)、root 用の NEXTSPACE 初期設定 (Login.app 用)、フォントの自動登録 (nextspace-fonts と apt フック)、環境設定からのタイムゾーン変更 (sudoers)、systemd の停止待ち時間 15 秒、fcitx5 用の環境変数 |
 | user | 実行したユーザーのホーム: NEXTSPACE の初期設定、日本語 UI・フォント (スムージング、ウインドウタイトルなど WM の日本語フォント)、Dock に Firefox・Chromium・WebBrowser・トレイ、インライン入力、fcitx5 の XIM 設定、トレイ (wmsystemtray/pasystray) の自動起動 |
 | userfiles | user のうち、セッション用スクリプト (nextspace-autostart, nextspace-logout, nextspace-wm-setup) の入れ替えとフォントの登録だけ (設定は変えない。`--update` で使う) |
 
@@ -76,6 +76,8 @@ clone したディレクトリを消してしまった場合は、上の「使�
 します (この仕組みより前にインストールした環境では、最初の 1 回は実行します)。
 install.sh が入れた WhiteGate は、新しいリリースが出ていればビルドし直します
 (apt やパッケージで入れた WhiteGate はそのままにし、apt で更新されます)。
+Inspectan も同じで、新しいリリースが出たときと、NEXTSPACE-J の GNUstep の版
+(libgnustep-base の soname) が変わったときにビルドし直します。
 
 アプリを終了してから実行し、終わったらログアウトしてログインし直してください
 (新しい Workspace はログインし直すと使われます)。

@@ -17,6 +17,27 @@ Packaging/deb/build-debs.sh --clean ~/debs-out
 バージョンはコミットの日時とハッシュに `~deb12` / `~deb13` を付けたものです。
 途中で止まったときは `--clean` なしで実行すると、終わった部分を飛ばして続けます。
 
+WhiteGate と Inspectan は別のリポジトリなので、その checkout を渡したときだけ作ります
+(`nextspace-j-desktop` はどちらにも依存するので、リポジトリに無ければ作ってください):
+
+```
+WHITEGATE_SRC=~/src/whitegate INSPECTAN_SRC=~/src/inspectan \
+  Packaging/deb/build-debs.sh --clean ~/debs-out
+```
+
+Inspectan (Debian 13 のみ。rustc 1.85 以降と crates.io への接続が要ります) は
+`build-inspectan.sh` で次の 2 つを作ります。
+
+- `inspectan` (版 `X~deb13`): 検査サービス・エージェント・CLI。Recommends の GTK 版
+  GUI を `inspectan-gnustep | inspectan-gui` に変えてあり、GTK 版は入りません。
+- `inspectan-gnustep` (版 `X+gsABI~deb13`): `/Applications/Inspectan.app`。インストール
+  されている NEXTSPACE-J の GNUstep にリンクします。ABI は libgnustep-base の soname
+  の版 (例 `1.31`) で、`nextspace-j-core` が `nextspace-j-gnustep-base-ABI` を Provides
+  し、`inspectan-gnustep` はそれに依存します。**NEXTSPACE-J の GNUstep の ABI が
+  変わったら、`INSPECTAN_SRC` を付けて作り直してください** (版の ABI の部分が上がる
+  ので apt で更新されます。作り直さないと、古い `inspectan-gnustep` は新しい
+  `nextspace-j-core` と両立しないため、apt は `nextspace-j-core` の更新を保留します)。
+
 ## 2. apt リポジトリ (make-repo.sh, publish-repo.sh)
 
 ```

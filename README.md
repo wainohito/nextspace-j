@@ -33,6 +33,10 @@
 - **WhiteGate**: パーソナルファイアウォール [WhiteGate](https://github.com/wainohito/whitegate)
   を入れてあります。Dock の盾 (WG stat) で保護の状態を見て、モードの切り替えや
   接続の一覧を開けます。
+- **Inspectan** (Debian 13): 改ざん検知 [Inspectan](https://github.com/wainohito/inspectan)
+  を入れてあります。apt を通さずに書き換わったファイルやパッケージ外のファイル
+  (ClamAV で検査) を見つけます。初めてログインしたときに初回検査の案内が出ます。
+  結果の確認と対処は `/Applications/Inspectan.app` で行います。
 - **Qt アプリの見た目**: Qt のアプリ (WhiteGate のウインドウなど) も、NEXTSPACE と
   同じ灰色の画面・立体的な枠・フォントで表示します。
 - **不具合修正**: TIFF 読み込みで Workspace が落ちる問題、Terminal の全角文字幅、
@@ -151,6 +155,7 @@ Packaging/deb/migrate-to-apt.sh
 ログインすると、パッケージ版の NEXTSPACE-J になっています。Workspace のメニューの
 「情報」に「システム更新...」があれば移行できています。
 WhiteGate (Dock の盾) も入ります。最初は「普通モード」で、通信を記録するだけです。
+Debian 13 では Inspectan (改ざん検知) も入り、次のログインで初回検査の案内が出ます。
 
 **ほかのユーザーがいる場合**
 

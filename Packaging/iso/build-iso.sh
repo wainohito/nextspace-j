@@ -9,7 +9,7 @@
 #   trixie   -> amd64 (Debian 13), or arm64 with ISO_ARCH=arm64
 #
 # DEB_DIR holds the nextspace-j*.deb of that Debian release and architecture
-# (Packaging/deb/build-debs.sh).  Needs: sudo apt install simple-cdd
+# (Packaging/deb/build-debs.sh), with whitegate and (Debian 13) inspectan.  Needs: sudo apt install simple-cdd
 # Work files go to $ISO_WORK (default ~/nextspace-iso-work/DIST); a few GB.
 #
 # The installer is Japanese (language, keyboard, time zone are preset) and
@@ -39,7 +39,8 @@ command -v build-simple-cdd >/dev/null || { echo "simple-cdd is not installed" >
 mkdir -p "$WORK/local"
 rm -f "$WORK/local"/*.deb
 n=0
-for deb in "$DEBS"/nextspace-j*_*~deb${DEBVER}_${ARCH}.deb "$DEBS"/whitegate_*~deb${DEBVER}_${ARCH}.deb; do
+for deb in "$DEBS"/nextspace-j*_*~deb${DEBVER}_${ARCH}.deb "$DEBS"/whitegate_*~deb${DEBVER}_${ARCH}.deb \
+           "$DEBS"/inspectan_*~deb${DEBVER}_${ARCH}.deb "$DEBS"/inspectan-gnustep_*~deb${DEBVER}_${ARCH}.deb; do
   [ -e "$deb" ] || continue
   cp "$deb" "$WORK/local/"; n=$((n + 1))
 done
@@ -90,6 +91,11 @@ if [ "$ARCH" = arm64 ]; then
   sed -i -e '/^\(grub-pc\|syslinux\|grub-efi-amd64-signed\|grub-efi-ia32\)$/d' \
          "$WORK/profiles/default.downloads"
   printf 'grub-efi-arm64\ngrub-efi-arm64-signed\n' >> "$WORK/profiles/default.downloads"
+fi
+# Inspectan scans the files outside the packages with ClamAV (a Recommends
+# of inspectan: installed and on the image for sure)
+if ls "$WORK"/local/inspectan_*.deb >/dev/null 2>&1; then
+  printf 'clamav\nclamav-freshclam\n' >> "$WORK/profiles/nextspace-j.packages"
 fi
 cat > "$WORK/nextspace-j.conf" <<EOF
 profiles="nextspace-j"

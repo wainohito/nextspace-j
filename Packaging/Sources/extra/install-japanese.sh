@@ -49,6 +49,11 @@ CORE_COMMIT_FILE=/var/lib/nextspace-j/core-commit
 WHITEGATE_REPO=https://github.com/wainohito/whitegate.git
 WHITEGATE_SRC_DIR=${WHITEGATE_SRC:-$HOME/src/whitegate}
 WHITEGATE_COMMIT_FILE=/var/lib/nextspace-j/whitegate-commit
+# Inspectan (tamper detection), likewise (Debian 13 and later; INSPECTAN_SRC:
+# a checkout to use instead of ~/src/inspectan)
+INSPECTAN_REPO=https://github.com/wainohito/inspectan.git
+INSPECTAN_SRC_DIR=${INSPECTAN_SRC:-$HOME/src/inspectan}
+INSPECTAN_COMMIT_FILE=/var/lib/nextspace-j/inspectan-commit
 # Sources of the core stage
 CORE_PATHS="Libraries OS Packaging/Sources/0_* Packaging/Sources/1_* Packaging/Sources/2_*
             Packaging/Sources/3_* Packaging/Sources/4_* Packaging/Sources/5_*
@@ -196,8 +201,52 @@ install_whitegate() {
   echo "WhiteGate $tag installed: $(whitegatectl status 2>/dev/null | head -1)"
 }
 
+# Inspectan from its newest release tag, when no package from apt has it:
+# packages made by Packaging/deb/build-inspectan.sh (inspectan and
+# Inspectan.app linked against this NEXTSPACE-J's GNUstep), installed with
+# apt (ClamAV comes as their Recommends).  Rebuilt by --update when there
+# is a new tag or NEXTSPACE-J's GNUstep has another ABI.
+install_inspectan() {
+  local src=$INSPECTAN_SRC_DIR tag commit abi build
+  if [ "$NS_DEBIAN" -lt 13 ]; then
+    echo "Inspectan: Debian 13 and later only."
+    return
+  fi
+  if dpkg -s inspectan >/dev/null 2>&1 && [ ! -f "$INSPECTAN_COMMIT_FILE" ]; then
+    echo "Inspectan: the inspectan package is installed (apt updates it)."
+    return
+  fi
+  info "Inspectan: tamper detection ($INSPECTAN_REPO)"
+  if [ -d "$src/.git" ]; then
+    git -C "$src" fetch -q --tags || echo "Inspectan: no new tags (fetch failed)"
+  else
+    mkdir -p "$(dirname "$src")"
+    git clone -q "$INSPECTAN_REPO" "$src"
+  fi
+  tag=$(git -C "$src" tag -l 'v*' --sort=-v:refname | head -1)
+  [ -n "$tag" ] || die "Inspectan: no release tag in $src"
+  commit=$(git -C "$src" rev-parse "$tag^{commit}")
+  abi=$(/sbin/ldconfig -p | sed -n 's/^[[:space:]]*libgnustep-base\.so\.\([0-9][0-9.]*\) .*/\1/p' | head -1)
+  if dpkg -s inspectan-gnustep >/dev/null 2>&1 &&
+     [ "$(cat "$INSPECTAN_COMMIT_FILE" 2>/dev/null)" = "$commit $abi" ]; then
+    echo "Inspectan $tag: up to date."
+    return
+  fi
+  # Built from the tag's files (the checkout itself is left as it is)
+  build=$(mktemp -d)
+  git -C "$src" archive --prefix=src/ "$tag" | tar -x -C "$build"
+  "$ROOT/Packaging/deb/build-inspectan.sh" "$build/src" "$build/out" || die "Inspectan: build failed"
+  sudo apt-get install -y "$build"/out/inspectan_*.deb "$build"/out/inspectan-gnustep_*.deb ||
+    die "Inspectan: install failed"
+  rm -rf "$build"
+  sudo mkdir -p "$(dirname "$INSPECTAN_COMMIT_FILE")"
+  echo "$commit $abi" | sudo tee "$INSPECTAN_COMMIT_FILE" >/dev/null
+  echo "Inspectan $tag installed (the first scan is offered at the next login)."
+}
+
 stage_system() {
   install_whitegate
+  install_inspectan
 
   info "NEXTSPACE profile for root (Login.app runs as root)"
   (cd "$SRC" && sudo -H ./setup_user_home.sh)
