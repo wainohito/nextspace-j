@@ -3,6 +3,15 @@
 # GNUstep runtime has the same library sonames (libgnustep-base.so.1.31) and
 # service units (gdomap, gdnc, gpbs), so never let apt install it, not even as
 # a dependency of another package.
+#
+# Inspectan's GNUstep app is NEXTSPACE-J's own package (built against this
+# GNUstep): the first record that matches a package wins, so it comes before
+# the "*-gnustep*" below, which would otherwise keep it from being upgraded.
+Explanation: Inspectan.app from the NEXTSPACE-J repository
+Package: inspectan-gnustep
+Pin: release o=NEXTSPACE-J
+Pin-Priority: 500
+
 Explanation: keep Debian GNUstep away from NextSpace
 Package: gnustep* libgnustep* *-gnustep* libobjc2* libwraster* libdispatch-dev libdispatch0
 Pin: release *

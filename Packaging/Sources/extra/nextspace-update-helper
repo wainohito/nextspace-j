@@ -64,9 +64,11 @@ case "${1:-}" in
     [ -n "$pkgs" ] || { echo "error no NEXTSPACE-J packages installed"; exit 1; }
     # shellcheck disable=SC2086
     apt_progress install --only-upgrade $pkgs
-    # what was asked for is now the candidate version?
+    # what was asked for is now the candidate version?  (apt refusing the
+    # request prints no Inst lines either: its E: line is the reason)
     # shellcheck disable=SC2086
-    if apt-get -s install --only-upgrade $pkgs 2>/dev/null | grep -q '^Inst '; then
+    if grep -q '^E: ' "$log" ||
+       apt-get -s install --only-upgrade $pkgs 2>/dev/null | grep -q '^Inst '; then
       failed "not everything was updated"
     else
       echo done
@@ -74,7 +76,8 @@ case "${1:-}" in
     ;;
   upgrade-all)
     apt_progress upgrade --with-new-pkgs
-    if apt-get -s upgrade --with-new-pkgs 2>/dev/null | grep -q '^Inst '; then
+    if grep -q '^E: ' "$log" ||
+       apt-get -s upgrade --with-new-pkgs 2>/dev/null | grep -q '^Inst '; then
       failed "not everything was updated"
     else
       echo done
