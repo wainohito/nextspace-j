@@ -44,10 +44,9 @@
 
 ## インストール
 
-方法は 3 通りあります。どれも Debian 13 (amd64) と Debian 12 (i386, 32 ビット x86) に
-対応しています。Debian 13 の arm64 (Apple Silicon Mac の仮想マシン、ARM サーバ
-など) では、3 の「ソースからビルド」でインストールできます (ISO と apt の
-パッケージは arm64 版をまだ用意していません)。
+方法は 3 通りあります。どれも Debian 13 (amd64、arm64) と Debian 12 (i386, 32 ビット
+x86) に対応しています。arm64 は Apple Silicon Mac の仮想マシンや ARM の PC・サーバ
+向けで、ISO はまだ試験版です。
 
 ### 1. インストーラ ISO (おすすめ)
 
@@ -58,6 +57,7 @@ Debian と NEXTSPACE-J をまとめてインストールする ISO です。
 
 - `nextspace-j-YYYYMMDD-amd64.iso`: Debian 13、64 ビット PC
 - `nextspace-j-YYYYMMDD-i386.iso`: Debian 12、32 ビット PC
+- `nextspace-j-YYYYMMDD-arm64.iso`: Debian 13、arm64 (UEFI で起動。試験版)
 
 インストーラは Debian 公式のもの (debian-installer) をそのまま使っているので、画面は
 通常の Debian のインストールと同じです。NEXTSPACE-J はその途中で Debian と一緒に
@@ -70,7 +70,7 @@ Debian のデスクトップ環境の代わりに NEXTSPACE-J が入り、再起
 
 ### 2. apt でインストール
 
-Debian 13 amd64 / Debian 12 i386 をデスクトップ環境なしでインストール済みなら、
+Debian 13 amd64 / arm64、Debian 12 i386 をデスクトップ環境なしでインストール済みなら、
 [apt リポジトリ](https://wainohito.github.io/nextspace-j-apt/) から入れられます。
 
 ```
