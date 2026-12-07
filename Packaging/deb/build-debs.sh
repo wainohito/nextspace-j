@@ -27,6 +27,11 @@
 #                         with INSPECTAN_SRC=DIR (a checkout of Inspectan;
 #                         Debian 13 and later): build-inspectan.sh
 set -e
+# Files are staged (and the parts installed with sudo) with the umask of
+# the caller: with 077 (a shell that kept a secret file private, say),
+# nextspace-j-core 20261207.0917 for amd64 shipped headers and gnustep-base's
+# resources readable by root only.  Packages get their modes from here.
+umask 022
 
 if [ "$1" = --clean ]; then clean=1; shift; fi
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -96,6 +101,12 @@ make_deb() {
   # Staged with the user's umask (002): nothing may be writable by others
   # (GNUstep ignores a group-writable GlobalDefaults.plist, for one)
   find "$dir" ! -type l ! -path "$dir/DEBIAN*" -exec chmod go-w {} +
+  # ...and everything must be readable by everyone (but the sudoers rules)
+  local private
+  private=$(find "$dir" ! -type l ! -path "$dir/DEBIAN*" ! -path "$dir/etc/sudoers.d/*" \
+                 ! -perm -o+r -printf '  /%P\n' | head -20)
+  [ -z "$private" ] || die "$name: files not readable by everyone (umask?):
+$private"
   if [ -d "$dir/etc" ]; then
     (cd "$dir" && find etc -type f | sed 's|^|/|') > "$dir/DEBIAN/conffiles"
   fi
