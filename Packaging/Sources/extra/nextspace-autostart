@@ -6,6 +6,17 @@
 here=$(cd "$(dirname "$0")" && pwd)
 state="$HOME/.local/state/nextspace"
 
+# Scale factor (Preferences > Scale, GSScaleFactor of NSGlobalDomain;
+# GNUstep and Workspace read it themselves): the X resources for the other
+# programs (Xft.dpi: GTK, Qt, Firefox, xterm...) and the cursor size.
+# Login merges Xresources.nextspace (96 dpi) once, so 1.0 is set too.
+scale=$(/Library/bin/defaults read NSGlobalDomain GSScaleFactor 2>/dev/null | awk '{print $3}')
+case "$scale" in ''|*[!0-9.]*) scale=1 ;; esac
+awk -v s="$scale" 'BEGIN {
+  if (s < 1) s = 1; if (s > 3) s = 3
+  printf "Xft.dpi: %d\nXcursor.size: %d\n", 96 * s + 0.5, 24 * s + 0.5
+}' | xrdb -merge 2>/dev/null
+
 # First login with the packages: the user's NEXTSPACE-J settings
 if [ ! -e "$state/user-setup-done" ] && [ -x "$here/nextspace-user-setup" ]; then
   "$here/nextspace-user-setup" >/dev/null 2>&1

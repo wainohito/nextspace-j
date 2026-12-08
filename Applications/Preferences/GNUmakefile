@@ -18,6 +18,7 @@ SUBPROJECTS = \
 	Modules/Date \
 	Modules/Font \
 	Modules/Display \
+	Modules/Scale \
 	Modules/Screen \
 	Modules/Keyboard \
 	Modules/Mouse \
@@ -36,6 +37,7 @@ $(APP_NAME)_RESOURCE_FILES = \
 	Modules/Date/Date.preferences \
 	Modules/Font/Font.preferences \
 	Modules/Display/Display.preferences \
+	Modules/Scale/Scale.preferences \
 	Modules/Screen/Screen.preferences \
 	Modules/Keyboard/Keyboard.preferences \
 	Modules/Mouse/Mouse.preferences \

@@ -1,0 +1,6 @@
+{
+  type = Preferences;
+  mode = Scale;
+  class = ScalePrefs;
+  priority = 8;
+}
