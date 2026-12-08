@@ -114,6 +114,7 @@ struct _WDefaultEntry {
 /* type converters */
 static WDECallbackConvert getBool;
 static WDECallbackConvert getInt;
+static WDECallbackConvert getScaledInt;
 static WDECallbackConvert getCoord;
 static WDECallbackConvert getPathList;
 static WDECallbackConvert getEnum;
@@ -335,7 +336,7 @@ static WOptionEnumeration seDragMaximizedWindow[] = {
 WDefaultEntry staticOptionList[] = {
   {"ColormapSize", "4", NULL, &wPreferences.cmap_size, getInt, NULL, NULL, NULL},
   {"DisableDithering", "NO", NULL, &wPreferences.no_dithering, getBool, NULL, NULL, NULL},
-  {"IconSize", "64", NULL, &wPreferences.icon_size, getInt, NULL, NULL, NULL},
+  {"IconSize", "64", NULL, &wPreferences.icon_size, getScaledInt, NULL, NULL, NULL},
   {"TitlebarStyle", "old", seTitlebarStyles, &wPreferences.titlebar_style, getEnum, NULL, NULL, NULL},
   {"DisableDock", "NO", (void *)WM_DOCK, NULL, getBool, setIfDockPresent, NULL, NULL},
   {"DisableClip", "YES", (void *)WM_CLIP, NULL, getBool, setIfDockPresent, NULL, NULL},
@@ -393,7 +394,7 @@ WDefaultEntry optionList[] = {
     {"DontLinkWorkspaces", "NO", NULL, &wPreferences.no_autowrap, getBool, NULL, NULL, NULL},
     {"WindowSnapping", "NO", NULL, &wPreferences.window_snapping, getBool, NULL, NULL, NULL},
     {"SnapEdgeDetect", "1", NULL, &wPreferences.snap_edge_detect, getInt, NULL, NULL, NULL},
-    {"SnapCornerDetect", "10", NULL, &wPreferences.snap_corner_detect, getInt, NULL, NULL, NULL},
+    {"SnapCornerDetect", "10", NULL, &wPreferences.snap_corner_detect, getScaledInt, NULL, NULL, NULL},
     {"DragMaximizedWindow", "Move", seDragMaximizedWindow, &wPreferences.drag_maximized_window,
      getEnum, NULL, NULL, NULL},
     {"AutoArrangeIcons", "NO", NULL, &wPreferences.auto_arrange_icons, getBool, NULL, NULL, NULL},
@@ -415,13 +416,13 @@ WDefaultEntry optionList[] = {
      NULL, NULL},
     {"AppIconBalloons", "NO", NULL, &wPreferences.appicon_balloon, getBool, NULL, NULL, NULL},
     {"HelpBalloons", "NO", NULL, &wPreferences.help_balloon, getBool, NULL, NULL, NULL},
-    {"EdgeResistance", "30", NULL, &wPreferences.edge_resistance, getInt, NULL, NULL, NULL},
+    {"EdgeResistance", "30", NULL, &wPreferences.edge_resistance, getScaledInt, NULL, NULL, NULL},
     {"ResizeIncrement", "0", NULL, &wPreferences.resize_increment, getInt, NULL, NULL, NULL},
     {"Attraction", "NO", NULL, &wPreferences.attract, getBool, NULL, NULL, NULL},
     {"DisableBlinking", "NO", NULL, &wPreferences.dont_blink, getBool, NULL, NULL, NULL},
     {"SingleClickLaunch", "NO", NULL, &wPreferences.single_click, getBool, NULL, NULL, NULL},
     {"SwitchPanelOnlyOpen", "NO", NULL, &wPreferences.panel_only_open, getBool, NULL, NULL, NULL},
-    {"MiniPreviewSize", "128", NULL, &wPreferences.minipreview_size, getInt, NULL, NULL, NULL},
+    {"MiniPreviewSize", "128", NULL, &wPreferences.minipreview_size, getScaledInt, NULL, NULL, NULL},
     {"IgnoreGtkHints", "NO", NULL, &wPreferences.ignore_gtk_decoration_hints, getBool, NULL, NULL,
      NULL},
 
@@ -481,19 +482,19 @@ WDefaultEntry optionList[] = {
      setJustify, NULL, NULL},
     {"WindowTitleFont", DEF_TITLE_FONT, NULL, NULL, getFont, setWinTitleFont, NULL, NULL},
     {"WindowTitleExtendSpace", DEF_WINDOW_TITLE_EXTEND_SPACE, NULL,
-     &wPreferences.window_title_clearance, getInt, setClearance, NULL, NULL},
-    {"WindowTitleMinHeight", "22", NULL, &wPreferences.window_title_min_height, getInt,
+     &wPreferences.window_title_clearance, getScaledInt, setClearance, NULL, NULL},
+    {"WindowTitleMinHeight", "22", NULL, &wPreferences.window_title_min_height, getScaledInt,
      setClearance, NULL, NULL},
-    {"WindowTitleMaxHeight", "22", NULL, &wPreferences.window_title_max_height, getInt,
+    {"WindowTitleMaxHeight", "22", NULL, &wPreferences.window_title_max_height, getScaledInt,
      setClearance, NULL, NULL},
     {"MenuTitleExtendSpace", DEF_MENU_TITLE_EXTEND_SPACE, NULL, &wPreferences.menu_title_clearance,
-     getInt, setClearance, NULL, NULL},
-    {"MenuTitleMinHeight", "22", NULL, &wPreferences.menu_title_min_height, getInt, setClearance,
+     getScaledInt, setClearance, NULL, NULL},
+    {"MenuTitleMinHeight", "22", NULL, &wPreferences.menu_title_min_height, getScaledInt, setClearance,
      NULL, NULL},
-    {"MenuTitleMaxHeight", "22", NULL, &wPreferences.menu_title_max_height, getInt, setClearance,
+    {"MenuTitleMaxHeight", "22", NULL, &wPreferences.menu_title_max_height, getScaledInt, setClearance,
      NULL, NULL},
     {"MenuTextExtendSpace", DEF_MENU_TEXT_EXTEND_SPACE, NULL, &wPreferences.menu_text_clearance,
-     getInt, setClearance, NULL, NULL},
+     getScaledInt, setClearance, NULL, NULL},
     {"MenuTitleFont", DEF_MENU_TITLE_FONT, NULL, NULL, getFont, setMenuTitleFont, NULL, NULL},
     {"MenuTextFont", DEF_MENU_ENTRY_FONT, NULL, NULL, getFont, setMenuTextFont, NULL, NULL},
     {"IconTitleFont", DEF_ICON_TITLE_FONT, NULL, NULL, getFont, setIconTitleFont, NULL, NULL},
@@ -526,7 +527,7 @@ WDefaultEntry optionList[] = {
     {"ModifierKeyLabels",
      "(\"Shift+\", \"Control+\", \"Alt+\", \"Mod2+\", \"Mod3+\", \"Super+\", \"Mod5+\")",
      &wPreferences, NULL, getPropList, setModifierKeyLabels, NULL, NULL},
-    {"FrameBorderWidth", "1", NULL, NULL, getInt, setFrameBorderWidth, NULL, NULL},
+    {"FrameBorderWidth", "1", NULL, NULL, getScaledInt, setFrameBorderWidth, NULL, NULL},
     {"FrameBorderColor", "black", NULL, NULL, getColor, setFrameBorderColor, NULL, NULL},
     {"FrameFocusedBorderColor", "black", NULL, NULL, getColor, setFrameFocusedBorderColor, NULL,
      NULL},
@@ -1283,6 +1284,21 @@ static int getBool(WScreen *scr, WDefaultEntry *entry, CFTypeRef value, void *ad
   if (addr)
     *(char *)addr = data;
 
+  return True;
+}
+
+/* NEXTSPACE-J: an integer in pixels, at the scale factor */
+static int getScaledInt(WScreen *scr, WDefaultEntry *entry, CFTypeRef value, void *addr, void **ret)
+{
+  int *data;
+
+  if (!getInt(scr, entry, value, NULL, (void **)&data))
+    return False;
+  *data = WMScaleInt(*data);
+  if (ret)
+    *ret = data;
+  if (addr)
+    *(int *)addr = *data;
   return True;
 }
 

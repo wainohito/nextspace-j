@@ -47,7 +47,7 @@
 #define WS_UNFOCUSED 1
 #define WS_PFOCUSED 2
 
-#define TITLEBAR_EXTEND_SPACE 4
+#define TITLEBAR_EXTEND_SPACE WMScaleInt(4)
 
 typedef struct WFrameWindow {
   WScreen *screen_ptr; /* pointer to the screen structure */

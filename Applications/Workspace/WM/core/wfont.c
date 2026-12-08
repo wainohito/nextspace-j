@@ -178,6 +178,24 @@ WMFont *WMCreateFont(WMScreen *scrPtr, const char *fontName)
     fname = wstrappend(fname, ":antialias=false");
   }
 
+  /* NEXTSPACE-J: pixel sizes at the scale factor */
+  if (WMScaleFactor != 1.0f) {
+    FcPattern *pat = FcNameParse((const FcChar8 *)fname);
+    double px;
+    if (pat && FcPatternGetDouble(pat, FC_PIXEL_SIZE, 0, &px) == FcResultMatch) {
+      FcPatternDel(pat, FC_PIXEL_SIZE);
+      FcPatternAddDouble(pat, FC_PIXEL_SIZE, (double)(int)(px * WMScaleFactor + 0.5));
+      wfree(fname);
+      {
+        char *scaled = (char *)FcNameUnparse(pat);
+        fname = wstrdup(scaled);
+        free(scaled);
+      }
+    }
+    if (pat)
+      FcPatternDestroy(pat);
+  }
+
   font = WMHashGet(scrPtr->fontCache, fname);
   if (font) {
     WMRetainFont(font);

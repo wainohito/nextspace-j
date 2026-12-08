@@ -21,6 +21,7 @@
  */
 
 #include "WM.h"
+#include "pixmap.h"
 
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -351,7 +352,8 @@ static RImage *get_texture_image(WScreen *scr, const char *pixmap_file)
   }
   wfree(file);
 
-  return image;
+  /* NEXTSPACE-J: texture images (the Dock's tile...) are made for 1.0 */
+  return wScaleImageToScaleFactor(image);
 }
 
 RImage *wTextureRenderImage(WTexture *texture, int width, int height, int relief)

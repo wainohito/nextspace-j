@@ -39,6 +39,12 @@ WPixmap *wPixmapCreate(Pixmap image, Pixmap mask);
 
 WPixmap *wPixmapCreateFromXPMData(WScreen *scr, char **data);
 
+/* NEXTSPACE-J: `image` at the scale factor (smoothly; an image of two
+   states side by side, twice as wide as high, keeps its halves apart).
+   Returns `image` itself at 1.0, else a new image and releases `image`. */
+RImage *wScaleImageToScaleFactor(RImage *image);
+RImage *wScaleImageFileToScaleFactor(RContext *context, const char *file, RImage *image);
+
 WPixmap *wPixmapCreateFromXBMData(WScreen *scr, char *data, char *mask, int width, int height,
                                   unsigned long fg, unsigned long bg);
 void wPixmapDestroy(WPixmap *pix);

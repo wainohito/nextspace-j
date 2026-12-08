@@ -57,6 +57,8 @@ static void defaultHandler(int bla)
 
 static waborthandler *aborthandler = defaultHandler;
 
+float WMScaleFactor = 1.0f;
+
 static inline noreturn void wAbort(int bla)
 {
   (*aborthandler)(bla);

@@ -66,6 +66,10 @@ typedef struct WDock {
   unsigned int lowered : 1;
   unsigned int attract_icons : 1;       /* If clip should attract app-icons */
 
+  /* NEXTSPACE-J: some saved icons did not fit (a smaller screen, a larger
+     scale factor): the full list in "Applications" is kept as it was */
+  unsigned int dropped_icons : 1;
+
   unsigned int lclip_button_pushed : 1;
   unsigned int rclip_button_pushed : 1;
 

@@ -22,6 +22,7 @@
  */
 
 #include "WM.h"
+#include "pixmap.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -445,6 +446,9 @@ RImage *get_rimage_from_file(WScreen *scr, const char *file_name, int max_size)
     WMLogWarning("error loading image file \"%s\": %s", file_name, RMessageForError(RErrorCode));
   }
 
+  /* NEXTSPACE-J: icon images are made for 64 pixel tiles; a 2x page of a
+     TIFF is used when there is one */
+  image = wScaleImageFileToScaleFactor(scr->rcontext, file_name, image);
   image = wIconValidateIconSize(image, max_size);
 
   return image;

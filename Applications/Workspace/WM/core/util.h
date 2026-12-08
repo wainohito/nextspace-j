@@ -40,4 +40,18 @@ void wfree(void *ptr);
 
 void wusleep(unsigned int usec);
 
+/* ---[ NEXTSPACE-J: scaling for high resolution screens ]---------------- */
+
+/* The user's scale factor (GSScaleFactor of NSGlobalDomain, 1.0 to 3.0),
+   set by Workspace before the window manager starts and constant for the
+   session.  Sizes in pixels of the defaults, fonts, images and the
+   constants below are multiplied by it. */
+extern float WMScaleFactor;
+
+/* `v` pixels at the scale factor, rounded */
+static inline int WMScaleInt(int v)
+{
+  return (int)(v * WMScaleFactor + (v < 0 ? -0.5f : 0.5f));
+}
+
 #endif /* __WORKSPACE_WM_CORE_UTIL__ */

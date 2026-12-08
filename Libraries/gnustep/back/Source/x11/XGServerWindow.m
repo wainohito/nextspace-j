@@ -4125,13 +4125,21 @@ static NSSize _screenSize(Display *dpy, int screen) {
   status =
       XGetIconSizes(dpy, DefaultRootWindow(dpy), &xiconsize, &count_return);
   if (status) {
+    /* NEXTSPACE-J: the window manager gives the size in pixels, at the scale
+       factor (GSScaleFactor); applications draw in points. */
+    CGFloat scale = [[NSUserDefaults standardUserDefaults] floatForKey:@"GSScaleFactor"];
+    CGFloat w = xiconsize[0].max_width, h = xiconsize[0].max_height;
+
+    if (scale > 0 && scale != 1.0) {
+      w = floor(w / scale + 0.5);
+      h = floor(h / scale + 0.5);
+    }
     if ((generic.wm & XGWM_WINDOWMAKER) != 0) {
       /* must add 4 pixels for the border which windowmaker leaves out
          but gnustep draws over. */
-      iconSize =
-          NSMakeSize(xiconsize[0].max_width + 4, xiconsize[0].max_height + 4);
+      iconSize = NSMakeSize(w + 4, h + 4);
     } else {
-      iconSize = NSMakeSize(xiconsize[0].max_width, xiconsize[0].max_height);
+      iconSize = NSMakeSize(w, h);
     }
 
     XFree(xiconsize);

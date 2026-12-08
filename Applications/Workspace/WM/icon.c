@@ -74,7 +74,7 @@
 /* Icon cache path */
 #define CACHE_ICON_PATH "/Workspace/CachedPixmaps"
 
-#define ICON_BORDER 3
+#define ICON_BORDER WMScaleInt(3)
 
 static void miniwindowExpose(WObjDescriptor *desc, XEvent *event);
 static void miniwindowMouseDown(WObjDescriptor *desc, XEvent *event);

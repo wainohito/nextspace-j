@@ -30,6 +30,7 @@
 #import "Workspace+WM.h"
 
 #include "WM/wmcomposer.h"
+#include "WM/core/util.h"
 
 // Global - set in WM/event.c - WMRunLoop()
 CFRunLoopRef wm_runloop = NULL;
@@ -140,6 +141,19 @@ int main(int argc, const char **argv)
   }
 
   fprintf(stderr, "=== Starting Workspace ===\n");
+  {
+    // NEXTSPACE-J: the scale factor for high resolution screens.  GNUstep
+    // applications (and Workspace's own windows) read GSScaleFactor
+    // themselves; the window manager draws titlebars, icons and the Dock at
+    // the same scale.  Set before it starts, it stays for the session.
+    NSAutoreleasePool *pool = [NSAutoreleasePool new];
+    float scale = [[NSUserDefaults standardUserDefaults] floatForKey:@"GSScaleFactor"];
+    if (scale >= 1.0 && scale <= 3.0) {
+      WMScaleFactor = scale;
+    }
+    fprintf(stderr, "=== Scale factor: %.2f ===\n", WMScaleFactor);
+    [pool release];
+  }
   defs = [[OSEDefaults alloc] initDefaultsWithPath:NSUserDomainMask domain:@"Workspace"];
   workspace_q = dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0);
   if ([defs boolForKey:@"RestoreDisplayLayout"] != NO) {

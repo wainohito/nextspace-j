@@ -88,23 +88,23 @@
 #define MAX_WINDOW_SHORTCUTS 10
 //#define MIN_TITLEFONT_HEIGHT(h)   ((h)>14 ? (h) : 14)
 /* window's titlebar height */
-#define TITLEBAR_HEIGHT 18
+#define TITLEBAR_HEIGHT WMScaleInt(18)
 /* height of the resizebar */
-#define RESIZEBAR_HEIGHT 8
+#define RESIZEBAR_HEIGHT WMScaleInt(8)
 /* min width of handles-corner_width */
-#define RESIZEBAR_MIN_WIDTH 20
+#define RESIZEBAR_MIN_WIDTH WMScaleInt(20)
 /* width of the corner of resizebars */
-#define RESIZEBAR_CORNER_WIDTH 28
-#define MENU_INDICATOR_SPACE 12
+#define RESIZEBAR_CORNER_WIDTH WMScaleInt(28)
+#define MENU_INDICATOR_SPACE WMScaleInt(12)
 /* minimum size for windows */
 #define MIN_WINDOW_SIZE 5
 /* size of the icon window */
-#define ICON_WIDTH 64
-#define ICON_HEIGHT 64
+#define ICON_WIDTH WMScaleInt(64)
+#define ICON_HEIGHT WMScaleInt(64)
 #define ICON_BORDER_WIDTH 2
 /* size of the icon pixmap */
-#define MAX_ICON_WIDTH 60
-#define MAX_ICON_HEIGHT 48
+#define MAX_ICON_WIDTH WMScaleInt(60)
+#define MAX_ICON_HEIGHT WMScaleInt(48)
 #define MAX_DESKTOPS 100
 #define MAX_MENU_TEXT_LENGTH 512
 #define MAX_RESTART_ARGS 16

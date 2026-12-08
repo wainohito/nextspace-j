@@ -50,6 +50,129 @@
  * 	DEF_XPM_CLOSENESS specifies the XpmCloseness
  *----------------------------------------------------------------------
  */
+/* `src` resampled to `w` x `h` (area average, alpha premultiplied): RGBA.
+   wraster's RSmoothScaleImage returns a broken image for RGBA sources. */
+static RImage *scaleImageArea(RImage *src, int w, int h)
+{
+  RImage *dst;
+  int sc = (src->format == RRGBAFormat) ? 4 : 3;
+  double fx = (double)src->width / w, fy = (double)src->height / h;
+  int x, y, sx, sy;
+
+  if (w < 1 || h < 1)
+    return NULL;
+  dst = RCreateImage(w, h, True);
+  if (!dst)
+    return NULL;
+
+  for (y = 0; y < h; y++) {
+    double y0 = y * fy, y1 = (y + 1) * fy;
+    for (x = 0; x < w; x++) {
+      double x0 = x * fx, x1 = (x + 1) * fx;
+      double r = 0, g = 0, b = 0, a = 0, area = 0;
+      unsigned char *d = dst->data + (y * w + x) * 4;
+
+      for (sy = (int)y0; sy < src->height && sy < y1; sy++) {
+        double wy = (sy + 1 < y1 ? sy + 1 : y1) - (sy > y0 ? sy : y0);
+        for (sx = (int)x0; sx < src->width && sx < x1; sx++) {
+          double wx = (sx + 1 < x1 ? sx + 1 : x1) - (sx > x0 ? sx : x0);
+          unsigned char *p = src->data + (sy * src->width + sx) * sc;
+          double wa = wx * wy, pa = (sc == 4) ? p[3] / 255.0 : 1.0;
+          r += p[0] * pa * wa;
+          g += p[1] * pa * wa;
+          b += p[2] * pa * wa;
+          a += pa * wa;
+          area += wa;
+        }
+      }
+      if (a > 0) {
+        d[0] = (unsigned char)(r / a + 0.5);
+        d[1] = (unsigned char)(g / a + 0.5);
+        d[2] = (unsigned char)(b / a + 0.5);
+      } else {
+        d[0] = d[1] = d[2] = 0;
+      }
+      d[3] = area > 0 ? (unsigned char)(255.0 * a / area + 0.5) : 0;
+    }
+  }
+  return dst;
+}
+
+RImage *wScaleImageToScaleFactor(RImage *image)
+{
+  RImage *scaled, *half, *half_scaled;
+  int w, h, i;
+
+  if (!image || WMScaleFactor == 1.0f)
+    return image;
+
+  if (image->width == image->height * 2) {
+    h = WMScaleInt(image->height);
+    w = h;
+    scaled = RCreateImage(w * 2, h, True);
+    if (!scaled)
+      return image;
+    RClearImage(scaled, &(RColor){0, 0, 0, 0});
+    for (i = 0; i < 2; i++) {
+      half = RGetSubImage(image, i * image->height, 0, image->height, image->height);
+      half_scaled = half ? scaleImageArea(half, w, h) : NULL;
+      if (half_scaled)
+        RCopyArea(scaled, half_scaled, 0, 0, w, h, i * w, 0);
+      if (half)
+        RReleaseImage(half);
+      if (half_scaled)
+        RReleaseImage(half_scaled);
+    }
+  } else {
+    scaled = scaleImageArea(image, WMScaleInt(image->width), WMScaleInt(image->height));
+    if (!scaled)
+      return image;
+  }
+  RReleaseImage(image);
+  return scaled;
+}
+
+/* NEXTSPACE-J: `image` (page 0 of `file`) at the scale factor. Above 1 a
+   larger page of the same shape in a TIFF file (icons with a 2x page) is
+   scaled down instead of scaling `image` up. */
+RImage *wScaleImageFileToScaleFactor(RContext *context, const char *file, RImage *image)
+{
+  RImage *page, *best = NULL, *scaled;
+  char *format;
+  int i;
+
+  if (!image || WMScaleFactor == 1.0f)
+    return image;
+
+  if (WMScaleFactor > 1.0f && file && (format = RGetImageFileFormat(file)) != NULL &&
+      strcmp(format, "TIFF") == 0) {
+    for (i = 1; i < 8; i++) {
+      page = RLoadImage(context, file, i);
+      if (!page)
+        break;
+      if (page->width > image->width && page->height > image->height &&
+          page->width * image->height == page->height * image->width &&
+          (!best || page->width > best->width)) {
+        if (best)
+          RReleaseImage(best);
+        best = page;
+      } else {
+        RReleaseImage(page);
+      }
+    }
+  }
+
+  if (best) {
+    scaled = scaleImageArea(best, WMScaleInt(image->width), WMScaleInt(image->height));
+    RReleaseImage(best);
+    if (scaled) {
+      RReleaseImage(image);
+      return scaled;
+    }
+  }
+  return wScaleImageToScaleFactor(image);
+}
+
 WPixmap *wPixmapCreateFromXPMData(WScreen *scr, char **data)
 {
   RImage *image;
@@ -58,6 +181,7 @@ WPixmap *wPixmapCreateFromXPMData(WScreen *scr, char **data)
   image = RGetImageFromXPMData(scr->rcontext, data);
   if (!image)
     return NULL;
+  image = wScaleImageToScaleFactor(image);
 
   pix = wmalloc(sizeof(WPixmap));
 
@@ -87,6 +211,32 @@ WPixmap *wPixmapCreateFromXBMData(WScreen *scr, char *data, char *mask, int widt
                                   unsigned long fg, unsigned long bg)
 {
   WPixmap *pix;
+
+  /* NEXTSPACE-J: at another scale factor, the bitmap (drawn in black where
+     its mask is set) becomes a smoothly scaled image */
+  if (WMScaleFactor != 1.0f && mask == data && fg == scr->black_pixel) {
+    RImage *image = RCreateImage(width, height, True);
+    int x, y, bpl = (width + 7) / 8;
+
+    if (image) {
+      for (y = 0; y < height; y++) {
+        for (x = 0; x < width; x++) {
+          unsigned char *p = image->data + (y * width + x) * 4;
+          int set = (((unsigned char *)data)[y * bpl + x / 8] >> (x % 8)) & 1;
+          p[0] = p[1] = p[2] = 0;
+          p[3] = set ? 255 : 0;
+        }
+      }
+      image = wScaleImageToScaleFactor(image);
+      pix = wmalloc(sizeof(WPixmap));
+      RConvertImageMask(scr->rcontext, image, &pix->image, &pix->mask, 128);
+      pix->width = image->width;
+      pix->height = image->height;
+      pix->depth = scr->w_depth;
+      RReleaseImage(image);
+      return pix;
+    }
+  }
 
   pix = wmalloc(sizeof(WPixmap));
   pix->image =

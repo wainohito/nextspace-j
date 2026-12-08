@@ -23,6 +23,7 @@
  */
 
 #include "WM.h"
+#include "pixmap.h"
 
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -1282,6 +1283,7 @@ static Window _createIconForSliding(WScreen *scr, int x, int y, const char *imag
     rimage = WSCreateRasterImage(image_path, scr);
   }
   if (rimage) {
+    rimage = wScaleImageToScaleFactor(rimage);
     RConvertImageMask(scr->rcontext, rimage, &pixmap, &mask, 158);
     RReleaseImage(rimage);
     if (pixmap && mask) {

@@ -1257,6 +1257,17 @@ static CFMutableDictionaryRef _dockCreateIconState(WAppIcon *btn)
   return node;
 }
 
+/* NEXTSPACE-J: the key of the dock state for this screen height and, at
+   another scale factor than 1.0, this icon size ("Applications1200" or
+   "Applications1200x96") */
+static CFStringRef _dockStateKeyForScreen(WScreen *scr)
+{
+  if (WMScaleFactor == 1.0f)
+    return CFStringCreateWithFormat(kCFAllocatorDefault, 0, CFSTR("Applications%i"), scr->height);
+  return CFStringCreateWithFormat(kCFAllocatorDefault, 0, CFSTR("Applications%ix%i"), scr->height,
+                                  wPreferences.icon_size);
+}
+
 static CFMutableDictionaryRef _dockCreateState(WDock *dock)
 {
   int i;
@@ -1282,11 +1293,13 @@ static CFMutableDictionaryRef _dockCreateState(WDock *dock)
 
   dock_state = CFDictionaryCreateMutable(kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks,
                                          &kCFTypeDictionaryValueCallBacks);
-  CFDictionaryAddValue(dock_state, dApplications, list);
+  /* NEXTSPACE-J: a dock that could not show all its saved icons keeps the
+     saved full list (wDockSaveState copies it from the old state) */
+  if (!(dock->type == WM_DOCK && dock->dropped_icons))
+    CFDictionaryAddValue(dock_state, dApplications, list);
 
   if (dock->type == WM_DOCK) {
-    key = CFStringCreateWithFormat(kCFAllocatorDefault, 0, CFSTR("Applications%i"),
-                                   dock->screen_ptr->height);
+    key = _dockStateKeyForScreen(dock->screen_ptr);
     CFDictionarySetValue(dock_state, key, list);
     CFRelease(key);
 
@@ -1654,7 +1667,7 @@ WDock *wDockRestoreState(WScreen *scr, CFDictionaryRef dock_state, int type)
      * If it does not exist, use Applications as default.
      */
 
-    tmp = CFStringCreateWithFormat(kCFAllocatorDefault, 0, CFSTR("Applications%i"), scr->height);
+    tmp = _dockStateKeyForScreen(scr);
     apps = CFDictionaryGetValue(dock_state, tmp);
     CFRelease(tmp);
 
@@ -1682,6 +1695,8 @@ WDock *wDockRestoreState(WScreen *scr, CFDictionaryRef dock_state, int type)
   for (i = 0; i < count; i++) {
     if (dock->icon_count >= dock->max_icons) {
       WMLogWarning("there are too many icons stored in dock. Ignoring what doesn't fit");
+      if (type == WM_DOCK)
+        dock->dropped_icons = 1;
       break;
     }
 
