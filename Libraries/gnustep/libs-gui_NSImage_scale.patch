@@ -1,0 +1,37 @@
+--- a/Source/NSImage.m	2025-02-12 03:44:11.000000000 +0900
++++ b/Source/NSImage.m	2026-12-09 01:42:27.087894511 +0900
+@@ -426,6 +426,20 @@
+ - (NSCachedImageRep*) _doImageCache: (NSImageRep *)rep;
+ @end
+ 
++/* NEXTSPACE-J: no drawing cache at a scale factor other than 1 */
++static BOOL GSImageCacheAllowed(void)
++{
++  static int allowed = -1;
++
++  if (allowed < 0)
++    {
++      CGFloat scale = [[NSUserDefaults standardUserDefaults]
++                        floatForKey: @"GSScaleFactor"];
++      allowed = (scale == 0.0 || scale == 1.0) ? 1 : 0;
++    }
++  return allowed ? YES : NO;
++}
++
+ @implementation NSImage
+ 
+ + (void) initialize
+@@ -1170,8 +1184,12 @@
+    * We only use caching on backends that can efficiently draw a rect from the cache
+    * onto the current graphics context respecting the CTM, which is currently cairo.
+    */
++  /* NEXTSPACE-J: the cache is an unscaled window of the image size in
++     points: at a scale factor (GSScaleFactor) it would be drawn enlarged
++     (blurred) and would hide the hi-res representations. */
+   if (_cacheMode != NSImageCacheNever &&
+-      [ctxt supportsDrawGState])
++      [ctxt supportsDrawGState] &&
++      GSImageCacheAllowed())
+     {
+       NSCachedImageRep *cache = [self _doImageCache: rep];
+       if (cache != nil)
