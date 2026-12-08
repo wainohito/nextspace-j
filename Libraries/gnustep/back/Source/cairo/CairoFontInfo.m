@@ -212,6 +212,22 @@ void set_font_options(cairo_font_options_t *options)
   return self;
 }
 
+- (void)setFontForCurrentMatrixOf:(cairo_t *)ct
+{
+  cairo_matrix_t font_matrix;
+  cairo_font_options_t *options;
+
+  /* the matrix of the scaled font (setupAttributes) */
+  cairo_matrix_init(&font_matrix, matrix[0], matrix[1], -matrix[2], matrix[3], matrix[4],
+                    matrix[5]);
+  cairo_set_font_face(ct, [_faceInfo fontFace]);
+  cairo_set_font_matrix(ct, &font_matrix);
+  options = cairo_font_options_create();
+  cairo_scaled_font_get_font_options(_scaled, options);
+  cairo_set_font_options(ct, options);
+  cairo_font_options_destroy(options);
+}
+
 - (void)dealloc
 {
   if (_scaled) {

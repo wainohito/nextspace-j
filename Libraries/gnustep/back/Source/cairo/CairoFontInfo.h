@@ -39,6 +39,9 @@
 }
 
 - (void)drawGlyphs:(const NSGlyph *)glyphs length:(int)length on:(cairo_t *)ct;
+/* NEXTSPACE-J: the font as the current font of `ct` for its current CTM
+   (cairo_set_scaled_font keeps the scaled font's CTM: the identity) */
+- (void)setFontForCurrentMatrixOf:(cairo_t *)ct;
 @end
 
 #endif

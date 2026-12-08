@@ -440,6 +440,11 @@ static inline cairo_filter_t cairoFilterFromNSImageInterpolation(NSImageInterpol
       cairo_matrix_translate(&local_matrix, 0,  -[_surface size].height);
       cairo_transform(_ct, &local_matrix);
 
+      /* NEXTSPACE-J: at a scale factor (GSScaleFactor) the CTM is not the
+         identity of the scaled font: the glyphs were drawn at 1.0 */
+      if (font != nil && (fabs(matrix.m11) != 1.0 || fabs(matrix.m22) != 1.0))
+        [(CairoFontInfo *)font setFontForCurrentMatrixOf:_ct];
+
       cairo_show_text(_ct, s);
 
       cairo_restore(_ct);
