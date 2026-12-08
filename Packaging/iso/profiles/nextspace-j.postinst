@@ -1,0 +1,14 @@
+#!/bin/sh
+# NEXTSPACE-J installer: the end of the installation (simple-cdd runs the
+# profile's postinst in debian-installer's finish-install).
+
+# Boot menu: wait 2 seconds instead of 5 when Debian is the only system on
+# the disks (os-prober found nothing).  Changed in /etc/default/grub.
+if [ -d /target/etc ]; then R=/target; IN=in-target; else R=; IN=; fi
+g=$R/etc/default/grub
+if [ -f "$g" ] && grep -q '^GRUB_TIMEOUT=5$' "$g" &&
+   ! grep -q osprober "$R/boot/grub/grub.cfg" 2>/dev/null; then
+  sed -i 's/^GRUB_TIMEOUT=5$/GRUB_TIMEOUT=2/' "$g"
+  $IN update-grub || true
+fi
+exit 0
