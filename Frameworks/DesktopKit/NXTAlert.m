@@ -30,7 +30,7 @@
 
 #define BUTTONS_SPACING 5
 #define BUTTONS_OFFSET 8
-#define ICON_YARD_HEIGHT 64;
+#define ICON_YARD_HEIGHT 64
 
 @implementation NXTAlert
 
@@ -309,7 +309,9 @@
     button = [buttons objectAtIndex:i];
       
     aFrame = [button frame];
-    aFrame.origin.x = panel.frame.size.width - (maxWidth + maxWidth * i);
+    // NEXTSPACE-J: the content view's width (points); the window frame is in
+    // screen pixels, larger at a scale factor (GSScaleFactor)
+    aFrame.origin.x = NSWidth([[panel contentView] frame]) - (maxWidth + maxWidth * i);
     aFrame.origin.x -= (BUTTONS_SPACING * i) + BUTTONS_OFFSET;
     aFrame.size.width = maxWidth;
     [button setFrame:aFrame];
@@ -323,31 +325,65 @@
 
 - (void)sizeToFitScreenSize:(NSSize)screenSize
 {
-  NSRect  panelFrame = [panel frame];
+  // NEXTSPACE-J: sizes in the content view's points; the window frame and
+  // the screen are in pixels (larger at a scale factor, GSScaleFactor)
+  NSRect  panelFrame;
+  NSSize  contentSize = [[panel contentView] frame].size;
   NSRect  messageFrame = [messageView frame];
   NSFont  *font = [messageView font];
+  CGFloat scale = [panel userSpaceScaleFactor];
   CGFloat emptyPanelHeight;
-  CGFloat maxPanelHeight = screenSize.height - ICON_YARD_HEIGHT;
+  CGFloat maxPanelHeight;
   NSRect textRect;
 
+  if (scale <= 0)
+    scale = 1.0;
+  maxPanelHeight = (screenSize.height - ICON_YARD_HEIGHT * scale) / scale;
+
   // Panel without message view
-  emptyPanelHeight = panelFrame.size.height - messageFrame.size.height;
+  emptyPanelHeight = contentSize.height - messageFrame.size.height;
   
   textRect = [self rectForView:messageView];
 
   if (textRect.size.height >= messageFrame.size.height) {
     [messageView setAlignment:NSLeftTextAlignment];
-    panelFrame.size.height = emptyPanelHeight + textRect.size.height;
-    while (panelFrame.size.height >= maxPanelHeight && [font pointSize] >= 11.0) {
+    contentSize.height = emptyPanelHeight + textRect.size.height;
+    while (contentSize.height >= maxPanelHeight && [font pointSize] >= 11.0) {
       font = [NSFont systemFontOfSize:[font pointSize] - 1.0];
       [messageView setFont:font];
       textRect = [self rectForView:messageView];
-      panelFrame.size.height = emptyPanelHeight + textRect.size.height;
+      contentSize.height = emptyPanelHeight + textRect.size.height;
     }
   }
   else {
     [messageView setAlignment:NSCenterTextAlignment];
   }
+
+  // Accessory view
+  if (accessoryView) {
+    NSRect avFrame, mvFrame;
+    NSButton *button = buttons[0];
+    CGFloat additionalHeight;
+
+    // Setup accessory view frame
+    avFrame = accessoryView.frame;
+    avFrame.size.width = contentSize.width + 4;
+    avFrame.origin.x = -2;
+    avFrame.origin.y = button.frame.origin.y + button.frame.size.height + 10;
+    [accessoryView setFrame:avFrame];
+
+    // Enlarge panel height
+    additionalHeight = avFrame.size.height + 10;
+    contentSize.height += additionalHeight;
+
+    // Move message view up
+    mvFrame = messageView.frame;
+    mvFrame.origin.y += additionalHeight;
+    [messageView setFrame:mvFrame];
+  }
+
+  [panel setContentSize:contentSize];
+  panelFrame = [panel frame];
   
   // TODO: GNUstep back XGServer should be fixed to get real screen dimensions.
   // Screen size possibly was changed after application start.
@@ -370,31 +406,7 @@
     panelFrame.origin.x = (screenSize.width - panelFrame.size.width)/2;
   }
 
-  // Accessory view
-  if (accessoryView) {
-    NSRect avFrame, mvFrame;
-    NSButton *button = buttons[0];
-    CGFloat additionalHeight;
-
-    // Setup accessory view frame
-    avFrame = accessoryView.frame;
-    avFrame.size.width = panelFrame.size.width + 4;
-    avFrame.origin.x = -2;
-    avFrame.origin.y = button.frame.origin.y + button.frame.size.height + 10;
-    [accessoryView setFrame:avFrame];
-
-    // Enlarge panel height
-    additionalHeight = avFrame.size.height + 10;
-    panelFrame.size.height += additionalHeight;
-    panelFrame.origin.y -= additionalHeight;
-
-    // Move message view up
-    mvFrame = messageView.frame;
-    mvFrame.origin.y += additionalHeight;
-    [messageView setFrame:mvFrame];
-  }
-
-  [panel setFrame:panelFrame display:NO];
+  [panel setFrameOrigin:panelFrame.origin];
 
   // Buttons
   [self arrangeButtons];
