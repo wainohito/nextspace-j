@@ -499,7 +499,17 @@ static BOOL _cairo_extents_for_NSGlyph(cairo_scaled_font_t *scaled_font, NSGlyph
     return;
   }
 
-  cairo_set_scaled_font(ct, _scaled);
+  /* NEXTSPACE-J: the scaled font has the identity CTM; at a scale factor
+     (GSScaleFactor) the glyphs and their advances would be drawn at 1.0 */
+  {
+    cairo_matrix_t m;
+
+    cairo_get_matrix(ct, &m);
+    if (fabs(hypot(m.xx, m.yx) - 1.0) > 0.001 || fabs(hypot(m.xy, m.yy) - 1.0) > 0.001)
+      [self setFontForCurrentMatrixOf:ct];
+    else
+      cairo_set_scaled_font(ct, _scaled);
+  }
   if (cairo_status(ct) != CAIRO_STATUS_SUCCESS) {
     NSLog(@"Error while setting scaled font: %s", cairo_status_to_string(cairo_status(ct)));
     return;
