@@ -446,6 +446,12 @@ static void set_foreground(NSGraphicsContext *gc, unsigned char color, unsigned 
   NSDebugLLog(@"draw", @"drawRect: (%g %g)+(%g %g) %i\n", r.origin.x, r.origin.y, r.size.width,
               r.size.height, draw_all);
 
+  /* NEXTSPACE-J: cells at a scale factor have fractional sizes in pixels.
+     Rectangles filled with antialiasing leave the old color in the pixels
+     shared by two cells (lines where the cursor was); filled without it they
+     cover each pixel exactly once. (Text is antialiased by its font options.) */
+  [cur setShouldAntialias:NO];
+
   if (pending_scroll) {
     [self _handlePendingScroll:NO];
   }
@@ -477,9 +483,12 @@ static void set_foreground(NSGraphicsContext *gc, unsigned char color, unsigned 
   }
 
   /* draw vertical black line next after scrollbar */
-  if ((alloc_sb_depth > 0) && (r.origin.x < border_x)) {
+  /* NEXTSPACE-J: at x 0 and 1 point wide (the width was r.origin.x + 1: a
+     wide bar over the first column when the dirty rect doesn't start at 0,
+     as at a scale factor) */
+  if ((alloc_sb_depth > 0) && (r.origin.x < 1)) {
     DPSsetgray(cur, 0.0);
-    DPSrectfill(cur, r.origin.x, r.origin.y, r.origin.x + 1, r.size.height);
+    DPSrectfill(cur, 0, r.origin.y, 1, r.size.height);
   }
 
   /* figure out what character cells might need redrawing */
@@ -643,6 +652,11 @@ static void set_foreground(NSGraphicsContext *gc, unsigned char color, unsigned 
       }
     }
     //------------------- CHARACTERS ------------------------------------------------
+    CGFloat scale = [[self window] userSpaceScaleFactor];
+    BOOL clipRows = (scale != 1.0);
+    /* ...and glyphs rasterized at the scaled size reach a pixel lower than
+       the font's bounding box says: the baseline goes one pixel up */
+    float baseline_y = clipRows ? fy0 + 1.0 / scale : fy0;
     last_color = -1;
     last_attr = 0;
     /* Now draw any dirty characters */
@@ -655,6 +669,16 @@ static void set_foreground(NSGraphicsContext *gc, unsigned char color, unsigned 
       }
 
       scr_y = (screen_height - 1 - iy) * fy + border_y;
+
+      /* NEXTSPACE-J: at a scale factor glyphs may reach a pixel past their
+         row, which is left on the screen when the row below isn't redrawn */
+      if (clipRows) {
+        DPSgsave(cur);
+        DPSrectclip(cur, border_x, scr_y, screen_width * fx, fy);
+        last_color = -1;
+        last_attr = 0;
+        current_font = nil;
+      }
 
       for (ix = x0; ix < x1; ix++, ch++) {
         /* no need to draw && not dirty */
@@ -786,7 +810,7 @@ static void set_foreground(NSGraphicsContext *gc, unsigned char color, unsigned 
             }
           }
           /* ~580 cycles */
-          DPSmoveto(cur, scr_x + fx0, scr_y + fy0);
+          DPSmoveto(cur, scr_x + fx0, scr_y + baseline_y);
           /* baseline here for mc-case 0.65 */
           /* ~3800 cycles */
           DPSshow(cur, buf);
@@ -810,6 +834,12 @@ static void set_foreground(NSGraphicsContext *gc, unsigned char color, unsigned 
         if (ch->attr & 0x4) {
           DPSrectfill(cur, scr_x, scr_y, fx, 1);
         }
+      }
+      if (clipRows) {
+        DPSgrestore(cur);
+        last_color = -1;
+        last_attr = 0;
+        current_font = nil;
       }
     }
   }
