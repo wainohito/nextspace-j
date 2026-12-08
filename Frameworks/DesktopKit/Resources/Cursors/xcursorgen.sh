@@ -4,20 +4,38 @@ CURSORS_DIR="cursors"
 
 rm ./cursors/*
 
+# NEXTSPACE-J: each line of a config with the larger sizes of its image
+# (images/<size>/, made by make-hidpi-cursors.py) added, hot spot scaled.
+# Xcursor.size (24 x the scale factor, set at login) chooses the size.
+with_sizes()
+{
+    awk '!/^#/ && NF >= 4 {
+        print
+        n = split($4, p, "/")
+        for (s = 30; s <= 48; s += 6) {
+            f = "images/" s "/" p[n]
+            if ((getline line < f) >= 0) {
+                close(f)
+                printf "%d %d %d %s%s\n", s, int($2 * s / $1 + 0.5), int($3 * s / $1 + 0.5), f, (NF > 4 ? " " $5 : "")
+            }
+        }
+    }' "$@"
+}
+
 echo "Generating cursor files in ./cursors directory..."
 IFS=$'\n'
 set -f
-for i in $(cat < xcursorgen.conf); 
+for i in $(grep -v '^#' xcursorgen.conf);
 do
     IMAGE_FILE=`echo $i | awk '{print $4}'`
     CURSOR_FILE=`echo $IMAGE_FILE | awk -F/ '{print $2}'`
     CURSOR_FILE=`echo $CURSOR_FILE | awk -F. '{print $1}'`
     echo "$IMAGE_FILE -> $CURSORS_DIR/$CURSOR_FILE"
-    echo $i | xcursorgen - $CURSORS_DIR/$CURSOR_FILE
+    echo "$i" | with_sizes | xcursorgen - $CURSORS_DIR/$CURSOR_FILE
 done
 
 echo "Generating animated cursors"
-xcursorgen xanimcursor.conf $CURSORS_DIR/watch
+with_sizes xanimcursor.conf | xcursorgen - $CURSORS_DIR/watch
 
 echo "Creating links..."
 cd $CURSORS_DIR
