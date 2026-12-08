@@ -1,4 +1,4 @@
-# destination (from the source root)           NeXTSpirit icon        author's 48x48 (1x)            gamma
+# destination (from the source root)           NeXTSpirit icon        author's 48x48 (1x)            gamma  [size]
 Applications/Workspace/Resources/common_Folder.tiff              Folder-Original      Folder-Original-48x48.tiff   1.30
 Applications/Workspace/Resources/openFolder.tiff                 Folder-Original-Open -                            1.30
 Applications/Workspace/Resources/common_HomeDirectory.tiff       Home01               Home01-48x48.tif             1.30
@@ -11,8 +11,12 @@ Applications/Workspace/Resources/common_LibraryFolder.tiff       Library        
 Applications/Workspace/Resources/Kill.tiff                       Kill-App             -                            1.30
 Applications/Workspace/Resources/CDROM.fs.tiff                   Disk04-CDROM         -                            1.30
 Applications/Workspace/Resources/HDD.fs.tiff                     Disk02               -                            1.30
-Applications/Workspace/Resources/recycler.tiff                   Recycler             -                            1.35
-Applications/Workspace/Resources/recyclerFull.tiff               Recycler-Full        -                            1.35
+Applications/Workspace/Resources/recycler.tiff                   Recycler             -                            1.35   50
+Applications/Workspace/Resources/recyclerFull.tiff               Recycler-Full        -                            1.35   50
+Applications/Workspace/Resources/recycler-1.tiff                Recycler@0           -                            1.35   50
+Applications/Workspace/Resources/recycler-2.tiff                Recycler@30          -                            1.35   50
+Applications/Workspace/Resources/recycler-3.tiff                Recycler@60          -                            1.35   50
+Applications/Workspace/Resources/recycler-4.tiff                Recycler@90          -                            1.35   50
 Libraries/gnustep/nextspace-theme/Resources/ThemeImages/common_Folder.tiff             Folder-Original      Folder-Original-48x48.tiff    1.30
 Libraries/gnustep/nextspace-theme/Resources/ThemeImages/common_HomeDirectory.tiff      Home01               Home01-48x48.tif              1.30
 Libraries/gnustep/nextspace-theme/Resources/ThemeImages/common_UnknownApplication.tiff DefaultApp           -                             1.30
@@ -23,8 +27,8 @@ Libraries/gnustep/nextspace-theme/Resources/ThemeImages/common_ImageFolder.tiff 
 Libraries/gnustep/nextspace-theme/Resources/ThemeImages/common_MusicFolder.tiff        Folder-Music         Folder-Music-48x48.tif        1.30
 Libraries/gnustep/nextspace-theme/Resources/ThemeImages/common_VideoFolder.tiff        Folder-Movies        Folder-Movies-48x48.tif       1.30
 Libraries/gnustep/nextspace-theme/Resources/ThemeImages/common_LibraryFolder.tiff      Library              Library-48x48.tif             1.05
-Libraries/gnustep/nextspace-theme/Resources/ThemeImages/common_RecyclerEmpty.tiff      Recycler             -                             1.35
-Libraries/gnustep/nextspace-theme/Resources/ThemeImages/common_RecyclerFull.tiff       Recycler-Full        -                             1.35
+Libraries/gnustep/nextspace-theme/Resources/ThemeImages/common_RecyclerEmpty.tiff      Recycler             -                             1.35   50
+Libraries/gnustep/nextspace-theme/Resources/ThemeImages/common_RecyclerFull.tiff       Recycler-Full        -                             1.35   50
 Frameworks/DesktopKit/Resources/Images/NXFolder.tiff                Folder-Original  Folder-Original-48x48.tiff  1.30
 Frameworks/DesktopKit/Resources/Images/NXHomeDirectory.tiff         Home01           Home01-48x48.tif            1.30
 Frameworks/DesktopKit/Resources/Images/NXUnknownApplication.tiff    DefaultApp       -                           1.30
