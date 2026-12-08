@@ -10,6 +10,25 @@ state="$HOME/.local/state/nextspace"
 # GNUstep and Workspace read it themselves): the X resources for the other
 # programs (Xft.dpi: GTK, Qt, Firefox, xterm...) and the cursor size.
 # Login merges Xresources.nextspace (96 dpi) once, so 1.0 is set too.
+# Once, when it isn't set: the factor for the primary screen's resolution
+# (96 dpi is 1.0; from 1.25 up to 2.0 in quarters), so a high resolution
+# screen starts at a readable size. It can be changed in Preferences.
+if [ ! -e "$state/scale-checked" ] && command -v xrandr >/dev/null; then
+  if ! /Library/bin/defaults read NSGlobalDomain GSScaleFactor >/dev/null 2>&1; then
+    s=$(xrandr --query 2>/dev/null | awk '
+      / connected/ && (!found || / primary /) {
+        w = 0; mm = 0
+        for (i = 1; i <= NF; i++) {
+          if ($i ~ /^[0-9]+x[0-9]+\+/) { split($i, a, "x"); w = a[1] }
+          if ($i ~ /^[0-9]+mm$/ && $(i + 1) == "x") mm = $i + 0
+        }
+        if (w > 0 && mm >= 100) { found = 1; s = int(w / (mm / 25.4) / 96 * 4 + 0.5) / 4 }
+      }
+      END { if (s > 2) s = 2; if (s > 1) print s }')
+    [ -n "$s" ] && /Library/bin/defaults write NSGlobalDomain GSScaleFactor "$s"
+  fi
+  mkdir -p "$state" && touch "$state/scale-checked"
+fi
 scale=$(/Library/bin/defaults read NSGlobalDomain GSScaleFactor 2>/dev/null | awk '{print $3}')
 case "$scale" in ''|*[!0-9.]*) scale=1 ;; esac
 awk -v s="$scale" 'BEGIN {
