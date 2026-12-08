@@ -268,7 +268,16 @@ stage_system() {
     sudo install -D -m 644 "$EXTRA_DIR/systemd-timeout.conf" \
          /etc/systemd/$d.conf.d/nextspace-timeout.conf
   done
+  if [ "$NS_DEBIAN" -ge 13 ]; then
+    info "ClamAV (Inspectan): database updates once at boot and daily, not also the daemon"
+    for u in clamav-freshclam clamav-freshclam-once inspectan-firstboot; do
+      sudo install -D -m 644 "$EXTRA_DIR/$u-nextspace-j.conf" \
+           /etc/systemd/system/$u.service.d/nextspace-j.conf
+    done
+  fi
   sudo systemctl daemon-reexec
+  sudo systemctl try-restart clamav-freshclam.service 2>/dev/null || true
+  sudo systemctl reset-failed clamav-freshclam.service 2>/dev/null || true
 
   info "Login's settings: root's only (they hold commands root executes)"
   if [ -d /usr/NextSpace/Preferences ]; then

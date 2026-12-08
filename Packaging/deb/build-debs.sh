@@ -247,6 +247,14 @@ install -D -m 440 "$EXTRA_DIR/nextspace-timezone.sudoers" "$P/etc/sudoers.d/next
 for d in system user; do
   install -D -m 644 "$EXTRA_DIR/systemd-timeout.conf" "$P/etc/systemd/$d.conf.d/nextspace-timeout.conf"
 done
+# ClamAV's database updates for Inspectan (Debian 13 and later): once at boot
+# and daily, not also the daemon (see the files)
+if [ "$DEB" -ge 13 ]; then
+  for u in clamav-freshclam clamav-freshclam-once inspectan-firstboot; do
+    install -D -m 644 "$EXTRA_DIR/$u-nextspace-j.conf" \
+            "$P/etc/systemd/system/$u.service.d/nextspace-j.conf"
+  done
+fi
 # WhiteGate's first rules for NextSpace-J's apps (read at its first start)
 install -D -m 644 "$EXTRA_DIR/whitegate-50-nextspace-j.json" \
         "$P/usr/share/whitegate/defaults.d/50-nextspace-j.json"
@@ -282,6 +290,13 @@ if [ "$1" = configure ]; then
   # NEXTSPACE profile for root (Login.app runs as root)
   [ -d /etc/skel/Library ] && mkdir -p /root/Library && cp -Rn /etc/skel/Library/. /root/Library/ || true
   [ -d /etc/skel/.config ] && cp -Rn /etc/skel/.config /root/ || true
+  # the systemd drop-ins: the freshclam daemon stops (its condition is no
+  # longer met) and its failure from the last boot is forgotten
+  if [ -d /run/systemd/system ] && [ -e /etc/systemd/system/clamav-freshclam.service.d/nextspace-j.conf ]; then
+    systemctl daemon-reload || true
+    systemctl try-restart clamav-freshclam.service >/dev/null 2>&1 || true
+    systemctl reset-failed clamav-freshclam.service >/dev/null 2>&1 || true
+  fi
 fi
 EOF
 
