@@ -1653,28 +1653,52 @@ Bool _get_next_prop_new_event(Display *display, XEvent *event, char *arg) {
  * Code to build up a NET WM icon from our application icon
  */
 
+// NEXTSPACE-J: every bitmap size of the image (smallest first), so that the
+// window manager can choose the one for its icon size (scale factor).
 - (BOOL)_createNetIcon:(NSImage *)image
                 result:(long **)pixeldata
                   size:(int *)size {
+  NSMutableArray *reps = [NSMutableArray array];
+  NSEnumerator *e;
+  NSImageRep *r;
   NSBitmapImageRep *rep;
-  int i, j, w, h, samples;
+  int i, j, k, w, h, samples;
   unsigned char *data;
   int index;
   long *iconPropertyData;
-  int iconSize;
+  int iconSize = 0;
 
-  rep = getStandardBitmap(image);
-  if (rep == nil) {
-    NSLog(@"Wrong image type for WM icon");
-    return NO;
+  e = [[image representations] objectEnumerator];
+  while ((r = [e nextObject]) != nil) {
+    if ([r isKindOfClass:[NSBitmapImageRep class]] && [r pixelsWide] > 0 && [r pixelsHigh] > 0) {
+      rep = [(NSBitmapImageRep *)r _convertToFormatBitsPerSample:8
+                                                 samplesPerPixel:[r hasAlpha] ? 4 : 3
+                                                        hasAlpha:[r hasAlpha]
+                                                        isPlanar:NO
+                                                  colorSpaceName:NSCalibratedRGBColorSpace
+                                                    bitmapFormat:[(NSBitmapImageRep *)r bitmapFormat]
+                                                     bytesPerRow:0
+                                                    bitsPerPixel:0];
+      if (rep == nil)
+        continue;
+      for (k = 0; k < (int)[reps count]; k++) {
+        if ([[reps objectAtIndex:k] pixelsWide] > [rep pixelsWide])
+          break;
+      }
+      [reps insertObject:rep atIndex:k];
+      iconSize += 2 + [rep pixelsWide] * [rep pixelsHigh];
+    }
+  }
+  if ([reps count] == 0) {
+    rep = getStandardBitmap(image);
+    if (rep == nil) {
+      NSLog(@"Wrong image type for WM icon");
+      return NO;
+    }
+    [reps addObject:rep];
+    iconSize = 2 + [rep pixelsWide] * [rep pixelsHigh];
   }
 
-  h = [rep pixelsHigh];
-  w = [rep pixelsWide];
-  samples = [rep samplesPerPixel];
-  data = [rep bitmapData];
-
-  iconSize = 2 + w * h;
   iconPropertyData = (long *)malloc(sizeof(long) * iconSize);
   if (iconPropertyData == NULL) {
     NSLog(@"No memory for WM icon");
@@ -1683,32 +1707,32 @@ Bool _get_next_prop_new_event(Display *display, XEvent *event, char *arg) {
 
   memset(iconPropertyData, 0, sizeof(long) * iconSize);
   index = 0;
-  iconPropertyData[index++] = w;
-  iconPropertyData[index++] = h;
+  for (k = 0; k < (int)[reps count]; k++) {
+    rep = [reps objectAtIndex:k];
+    h = [rep pixelsHigh];
+    w = [rep pixelsWide];
+    samples = [rep samplesPerPixel];
+    data = [rep bitmapData];
 
-  for (i = 0; i < h; i++) {
-    unsigned char *d = data;
+    iconPropertyData[index++] = w;
+    iconPropertyData[index++] = h;
 
-    for (j = 0; j < w; j++) {
-      unsigned char A, R, G, B;
+    for (i = 0; i < h; i++) {
+      unsigned char *d = data;
 
-      // red
-      R = d[0];
-      // green
-      G = d[1];
-      // blue
-      B = d[2];
-      // alpha
-      if (samples == 4) {
-        A = d[3];
-      } else {
-        A = 255;
+      for (j = 0; j < w; j++) {
+        unsigned char A, R, G, B;
+
+        R = d[0];
+        G = d[1];
+        B = d[2];
+        A = (samples == 4) ? d[3] : 255;
+
+        iconPropertyData[index++] = A << 24 | R << 16 | G << 8 | B;
+        d += samples;
       }
-
-      iconPropertyData[index++] = A << 24 | R << 16 | G << 8 | B;
-      d += samples;
+      data += [rep bytesPerRow];
     }
-    data += [rep bytesPerRow];
   }
 
   *pixeldata = iconPropertyData;

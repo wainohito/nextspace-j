@@ -50,7 +50,7 @@
  * 	DEF_XPM_CLOSENESS specifies the XpmCloseness
  *----------------------------------------------------------------------
  */
-/* `src` resampled to `w` x `h` (area average, alpha premultiplied): RGBA.
+/* `src` resampled to `w` x `h` (bilinear when enlarging, else area average; alpha premultiplied): RGBA.
    wraster's RSmoothScaleImage returns a broken image for RGBA sources. */
 static RImage *scaleImageArea(RImage *src, int w, int h)
 {
@@ -64,6 +64,42 @@ static RImage *scaleImageArea(RImage *src, int w, int h)
   dst = RCreateImage(w, h, True);
   if (!dst)
     return NULL;
+
+  /* Enlarging: bilinear, so that pixels do not become uneven blocks */
+  if (w > src->width && h > src->height) {
+    for (y = 0; y < h; y++) {
+      double py = (y + 0.5) * fy - 0.5;
+      int y0i = py < 0 ? 0 : (int)py, y1i = y0i + 1 < src->height ? y0i + 1 : y0i;
+      double ty = py < 0 ? 0 : py - y0i;
+      for (x = 0; x < w; x++) {
+        double px = (x + 0.5) * fx - 0.5;
+        int x0i = px < 0 ? 0 : (int)px, x1i = x0i + 1 < src->width ? x0i + 1 : x0i;
+        double tx = px < 0 ? 0 : px - x0i;
+        int xs[4] = {x0i, x1i, x0i, x1i}, ys[4] = {y0i, y0i, y1i, y1i}, k;
+        double ws[4] = {(1 - tx) * (1 - ty), tx * (1 - ty), (1 - tx) * ty, tx * ty};
+        double r = 0, g = 0, b = 0, a = 0;
+        unsigned char *d = dst->data + (y * w + x) * 4;
+
+        for (k = 0; k < 4; k++) {
+          unsigned char *p = src->data + (ys[k] * src->width + xs[k]) * sc;
+          double pa = ((sc == 4) ? p[3] / 255.0 : 1.0) * ws[k];
+          r += p[0] * pa;
+          g += p[1] * pa;
+          b += p[2] * pa;
+          a += pa;
+        }
+        if (a > 0) {
+          d[0] = (unsigned char)(r / a + 0.5);
+          d[1] = (unsigned char)(g / a + 0.5);
+          d[2] = (unsigned char)(b / a + 0.5);
+        } else {
+          d[0] = d[1] = d[2] = 0;
+        }
+        d[3] = (unsigned char)(255.0 * a + 0.5);
+      }
+    }
+    return dst;
+  }
 
   for (y = 0; y < h; y++) {
     double y0 = y * fy, y1 = (y + 1) * fy;
@@ -96,6 +132,11 @@ static RImage *scaleImageArea(RImage *src, int w, int h)
     }
   }
   return dst;
+}
+
+RImage *wScaleImage(RImage *image, int w, int h)
+{
+  return image ? scaleImageArea(image, w, h) : NULL;
 }
 
 RImage *wScaleImageToScaleFactor(RImage *image)

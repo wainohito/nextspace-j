@@ -73,6 +73,9 @@ NSImage *WSImageForRasterImage(RImage *r_image);
 
 RImage *WSCreateRasterImage(const char *file_path, WScreen *scr);
 char *WSSaveRasterImageAsTIFF(RImage *r_image, char *file_path);
+// NEXTSPACE-J: `points` (72 dpi) and `pixels`, the same image at the scale
+// factor (at its resolution), as the pages of one TIFF file
+char *WSSaveRasterImagesAsTIFF(RImage *points, RImage *pixels, char *file_path);
 
 // --- XRandR
 void WSUpdateScreenInfo(WScreen *scr);

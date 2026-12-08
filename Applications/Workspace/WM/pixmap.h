@@ -43,6 +43,8 @@ WPixmap *wPixmapCreateFromXPMData(WScreen *scr, char **data);
    states side by side, twice as wide as high, keeps its halves apart).
    Returns `image` itself at 1.0, else a new image and releases `image`. */
 RImage *wScaleImageToScaleFactor(RImage *image);
+/* NEXTSPACE-J: a new image of `image` resampled smoothly to w x h */
+RImage *wScaleImage(RImage *image, int w, int h);
 RImage *wScaleImageFileToScaleFactor(RContext *context, const char *file, RImage *image);
 
 WPixmap *wPixmapCreateFromXBMData(WScreen *scr, char *data, char *mask, int width, int height,

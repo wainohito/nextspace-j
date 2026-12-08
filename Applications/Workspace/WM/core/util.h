@@ -54,4 +54,10 @@ static inline int WMScaleInt(int v)
   return (int)(v * WMScaleFactor + (v < 0 ? -0.5f : 0.5f));
 }
 
+/* `v` pixels at the scale factor in pixels at 1.0 (points), rounded */
+static inline int WMUnscaleInt(int v)
+{
+  return (int)(v / WMScaleFactor + (v < 0 ? -0.5f : 0.5f));
+}
+
 #endif /* __WORKSPACE_WM_CORE_UTIL__ */

@@ -39,6 +39,7 @@
 #include <core/wevent.h>
 
 #include "WM.h"
+#include "pixmap.h"
 #include "actions.h"
 #include "stacking.h"
 #include "event.h"
@@ -83,11 +84,11 @@ struct SwitchPanel {
   WMColor *white;
 };
 
-#define BORDER_SPACE 10
-#define ICON_SIZE 48
-#define ICON_TILE_SIZE 64
-#define LABEL_HEIGHT 25
-#define SCREEN_BORDER_SPACING 2 * 20
+#define BORDER_SPACE WMScaleInt(10)
+#define ICON_SIZE WMScaleInt(48)
+#define ICON_TILE_SIZE WMScaleInt(64)
+#define LABEL_HEIGHT WMScaleInt(25)
+#define SCREEN_BORDER_SPACING (2 * WMScaleInt(20))
 
 #define ICON_SELECTED (1 << 1)
 #define ICON_DIM (1 << 2)
@@ -318,7 +319,7 @@ static RImage *getTile(void)
   if (!wPreferences.swtileImage)
     return NULL;
 
-  stile = RScaleImage(wPreferences.swtileImage, ICON_TILE_SIZE, ICON_TILE_SIZE);
+  stile = wScaleImage(wPreferences.swtileImage, ICON_TILE_SIZE, ICON_TILE_SIZE);
   if (!stile)
     return wPreferences.swtileImage;
 

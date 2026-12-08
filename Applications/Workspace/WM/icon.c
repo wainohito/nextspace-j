@@ -21,6 +21,7 @@
  */
 
 #include "WM.h"
+#include "pixmap.h"
 
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -382,9 +383,9 @@ RImage *wIconValidateIconSize(RImage *icon, int max_size)
 
   if ((icon->width > (max_size + ICON_BORDER)) || (icon->height > (max_size + ICON_BORDER))) {
     if (icon->width > icon->height) {
-      scaled_image = RScaleImage(icon, max_icon_size, (icon->height * max_icon_size / icon->width));
+      scaled_image = wScaleImage(icon, max_icon_size, (icon->height * max_icon_size / icon->width));
     } else {
-      scaled_image = RScaleImage(icon, (icon->width * max_icon_size / icon->height), max_icon_size);
+      scaled_image = wScaleImage(icon, (icon->width * max_icon_size / icon->height), max_icon_size);
     }
     RReleaseImage(icon);
     icon = scaled_image;
@@ -532,8 +533,14 @@ char *wIconStore(WIcon *icon)
   CFStringGetCString(iconPath, path, len, kCFStringEncodingUTF8);
 
   /* If icon exists, exit */
+  /* NEXTSPACE-J: unless it was stored at 1x and the scale factor is larger */
   if (access(path, F_OK) == 0) {
-    return path;
+    RImage *page = NULL;
+    if (WMScaleFactor <= 1.0f || (page = RLoadImage(icon->core->screen_ptr->rcontext, path, 1))) {
+      if (page)
+        RReleaseImage(page);
+      return path;
+    }
   }
   if (wwin->net_icon_image) {
     image = RRetainImage(wwin->net_icon_image);
@@ -545,6 +552,17 @@ char *wIconStore(WIcon *icon)
     return NULL;
   }
 
+  /* NEXTSPACE-J: at a scale factor, the image (device pixels) is the second
+     page and the first one is its size in points, as in icons with a 2x page */
+  if (WMScaleFactor != 1.0f) {
+    RImage *points = wScaleImage(image, WMUnscaleInt(image->width), WMUnscaleInt(image->height));
+    if (points) {
+      path = WSSaveRasterImagesAsTIFF(points, image, path);
+      RReleaseImage(points);
+      RReleaseImage(image);
+      return path;
+    }
+  }
   path = WSSaveRasterImageAsTIFF(image, path);  // NEXTSPACE
   RReleaseImage(image);
 

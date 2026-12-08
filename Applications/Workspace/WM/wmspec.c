@@ -30,6 +30,7 @@
  */
 
 #include "WM.h"
+#include "pixmap.h"
 
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
@@ -730,6 +731,30 @@ RImage *wNETWMImageFromWindow(Window window)
   image = _makeRImageFromARGBData(data);
 
   XFree(property);
+
+  /* NEXTSPACE-J: at a scale factor, an icon smaller than the wanted size
+     (the client has none at the scaled size) is enlarged like the rest */
+  if (image && WMScaleFactor > 1.0f) {
+    int wanted = wPreferences.icon_size * 0.75;
+    int w = WMScaleInt(image->width), h = WMScaleInt(image->height);
+    if (image->width < wanted && image->height < wanted) {
+      RImage *scaled;
+      if (w > wanted || h > wanted) {
+        if (w > h) {
+          h = h * wanted / w;
+          w = wanted;
+        } else {
+          w = w * wanted / h;
+          h = wanted;
+        }
+      }
+      scaled = wScaleImage(image, w, h);
+      if (scaled) {
+        RReleaseImage(image);
+        image = scaled;
+      }
+    }
+  }
 
   /* Resize the image to the correct value */
   image = wIconValidateIconSize(image, wPreferences.icon_size * 0.75);

@@ -203,6 +203,29 @@ NSImage *WSImageForRasterImage(RImage *r_image)
   return [image autorelease];
 }
 
+char *WSSaveRasterImagesAsTIFF(RImage *points, RImage *pixels, char *file_path)
+{
+  NSImage *pointsImage = WSImageForRasterImage(points);
+  NSImage *pixelsImage = WSImageForRasterImage(pixels);
+  NSBitmapImageRep *pointsRep = [[pointsImage representations] lastObject];
+  NSBitmapImageRep *pixelsRep = [[pixelsImage representations] lastObject];
+  NSData *tiffRep;
+  NSString *filePath;
+
+  // the size in points makes the resolution of the page (dpi)
+  [pixelsRep setSize:NSMakeSize(points->width, points->height)];
+  tiffRep = [NSBitmapImageRep TIFFRepresentationOfImageRepsInArray:[NSArray arrayWithObjects:pointsRep, pixelsRep, nil]];
+
+  filePath = [NSString stringWithCString:file_path];
+  wfree(file_path);
+  if (![[filePath pathExtension] isEqualToString:@"tiff"]) {
+    filePath = [[filePath stringByDeletingPathExtension] stringByAppendingPathExtension:@"tiff"];
+  }
+  [tiffRep writeToFile:filePath atomically:YES];
+
+  return wstrdup([filePath cString]);
+}
+
 char *WSSaveRasterImageAsTIFF(RImage *r_image, char *file_path)
 {
   NSImage *image = WSImageForRasterImage(r_image);
