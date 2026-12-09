@@ -22,6 +22,11 @@
 
 static NSString *const kNmcli = @"/usr/bin/nmcli";
 
+// nmcli runs on the main thread (inMain) now: -[NSTask waitUntilExit] runs
+// the run loop while it waits, and the timer must not replace the lists
+// under the code waiting for it
+static int inMain = 0;
+
 #pragma mark - nmcli
 
 // Runs nmcli; returns its output (stdout, and stderr when it fails).  With
@@ -63,7 +68,11 @@ static NSString *runNmcli(NSArray *args, NSString *input, BOOL parse, int *statu
   [[inPipe fileHandleForWriting] closeFile];
   outData = [[outPipe fileHandleForReading] readDataToEndOfFile];
   errData = [[errPipe fileHandleForReading] readDataToEndOfFile];
+  if ([NSThread isMainThread])
+    inMain++;
   [task waitUntilExit];
+  if ([NSThread isMainThread])
+    inMain--;
   if (status)
     *status = [task terminationStatus];
   out = [[[NSString alloc] initWithData:outData encoding:NSUTF8StringEncoding] autorelease];
@@ -571,7 +580,7 @@ static NSString *firstLine(NSString *s)
 // Updates the state of the selected device; with all, its settings too
 - (void)showDevice:(BOOL)all
 {
-  NSDictionary *d = [self selectedDevice];
+  NSDictionary *d = [[[self selectedDevice] retain] autorelease];
   NSString *state = [d objectForKey:@"state"];
   NSView *box;
   NSColor *color;
@@ -655,7 +664,7 @@ static NSString *firstLine(NSString *s)
   int st;
   NSString *out;
 
-  if (busy || [[view window] isVisible] == NO || [view superview] == nil ||
+  if (busy || inMain > 0 || [[view window] isVisible] == NO || [view superview] == nil ||
       [NSApp modalWindow] != nil)
     return;
   // devices come and go (USB adapters, rfkill)
@@ -709,6 +718,10 @@ static NSString *firstLine(NSString *s)
 
 - (void)showDeviceAll
 {
+  if (inMain > 0) {  // (in the middle of another nmcli: later)
+    [self performSelector:@selector(showDeviceAll) withObject:nil afterDelay:0.2];
+    return;
+  }
   [view displayIfNeeded];
   [self showDevice:YES];
 }
@@ -769,7 +782,7 @@ static NSString *firstLine(NSString *s)
 
 - (void)toggleConnection:(id)sender
 {
-  NSDictionary *d = [self selectedDevice];
+  NSDictionary *d = [[[self selectedDevice] retain] autorelease];
   NSString *state = [d objectForKey:@"state"];
   NSString *dev = [d objectForKey:@"device"];
 
@@ -904,7 +917,7 @@ static BOOL validIPv4(NSString *s)
 
 - (void)applyWired:(id)sender
 {
-  NSDictionary *d = [self selectedDevice];
+  NSDictionary *d = [[[self selectedDevice] retain] autorelease];
   NSString *dev = [d objectForKey:@"device"];
   NSMutableArray *args;
   NSString *uuid = wiredUUID;
@@ -1007,7 +1020,7 @@ static NSInteger compareNetworks(id a, id b, void *context)
 
 - (void)loadNetworks:(BOOL)rescan
 {
-  NSDictionary *d = [self selectedDevice];
+  NSDictionary *d = [[[self selectedDevice] retain] autorelease];
   NSString *out;
   NSMutableArray *list = [NSMutableArray array];
   NSMutableSet *seen = [NSMutableSet set];
@@ -1082,7 +1095,7 @@ static NSInteger compareNetworks(id a, id b, void *context)
 // a saved connection for the selected network (its name is the network's)
 - (NSString *)savedConnectionForSelected
 {
-  NSDictionary *n = [self selectedNetwork];
+  NSDictionary *n = [[[self selectedNetwork] retain] autorelease];
   NSString *out;
 
   if (n == nil)
@@ -1145,8 +1158,8 @@ static NSInteger compareNetworks(id a, id b, void *context)
 
 - (void)join:(id)sender
 {
-  NSDictionary *d = [self selectedDevice];
-  NSDictionary *n = [self selectedNetwork];
+  NSDictionary *d = [[[self selectedDevice] retain] autorelease];
+  NSDictionary *n = [[[self selectedNetwork] retain] autorelease];
   NSString *ssid = [n objectForKey:@"ssid"];
   NSString *saved;
   NSString *password = nil;
@@ -1181,7 +1194,7 @@ static NSInteger compareNetworks(id a, id b, void *context)
 - (void)forget:(id)sender
 {
   NSString *saved = [self savedConnectionForSelected];
-  NSDictionary *n = [self selectedNetwork];
+  NSDictionary *n = [[[self selectedNetwork] retain] autorelease];
 
   if (saved == nil || busy)
     return;
