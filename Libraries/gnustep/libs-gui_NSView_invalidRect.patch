@@ -1,0 +1,38 @@
+--- a/Source/NSView.m
++++ b/Source/NSView.m
+@@ -2598,7 +2598,13 @@
+        * FIXME: If the drawn rectangle cuts of a complete part of the
+        * _invalidRect, we should try to reduce this.
+        */
+-      if (NSEqualRects(aRect, NSUnionRect(neededRect, aRect)) == YES)
++      /* NEXTSPACE-J: with a scale factor the rectangles come through
++       * conversions with fractions (offsets of 1/3 point): allow for
++       * their rounding errors, or _invalidRect stays set and later
++       * invalidations inside it never reach the opaque ancestor (which
++       * then does not clear the background under the redrawn view). */
++      if (NSContainsRect(NSInsetRect(aRect, -0.01, -0.01), neededRect)
++          || NSIsEmptyRect(neededRect))
+         {
+           _invalidRect = NSZeroRect;
+           _rFlags.needs_display = NO;
+@@ -2839,6 +2845,20 @@
+    *	set the new _invalidRect.
+    */
+   invalidRect = NSIntersectionRect(invalidRect, _bounds);
++  /* NEXTSPACE-J: a rectangle already inside _invalidRect still has to
++   * reach the opaque ancestor, which clears the background under it:
++   * _invalidRect may be left over from a display that missed it. */
++  if (NSIsEmptyRect(invalidRect) == NO
++      && NSEqualRects(NSUnionRect(_invalidRect, invalidRect), _invalidRect))
++    {
++      NSView *firstOpaque = [self opaqueAncestor];
++
++      if (firstOpaque != self)
++        {
++          [firstOpaque setNeedsDisplayInRect:
++            [firstOpaque convertRect: invalidRect fromView: self]];
++        }
++    }
+   invalidRect = NSUnionRect(_invalidRect, invalidRect);
+   if (NSEqualRects(invalidRect, _invalidRect) == NO)
+     {
