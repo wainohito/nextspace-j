@@ -69,6 +69,7 @@ static NSString *percentString(CGFloat v)
 {
   [image release];
   [view release];
+  [frameView release];
   [super dealloc];
 }
 
@@ -158,18 +159,18 @@ static NSString *percentString(CGFloat v)
   NSTextField *tick;
   int i;
 
-  if (view != nil)
-    return view;
+  if (frameView != nil)
+    return frameView;
 
-  view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 380, 210)];
+  view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 388, 210)];
 
-  box = [[[NSBox alloc] initWithFrame:NSMakeRect(8, 62, 364, 140)] autorelease];
+  box = [[[NSBox alloc] initWithFrame:NSMakeRect(8, 62, 372, 140)] autorelease];
   [box setTitle:_(@"Scale")];
   [box setTitlePosition:NSAtTop];
   [box setBorderType:NSGrooveBorder];
   [view addSubview:box];
 
-  slider = [[[NSSlider alloc] initWithFrame:NSMakeRect(14, 62, 252, 22)] autorelease];
+  slider = [[[NSSlider alloc] initWithFrame:NSMakeRect(16, 62, 252, 22)] autorelease];
   [slider setMinValue:MIN_SCALE];
   [slider setMaxValue:MAX_SCALE];
   [slider setNumberOfTickMarks:5];
@@ -179,7 +180,7 @@ static NSString *percentString(CGFloat v)
   [slider setRefusesFirstResponder:YES];
   [[box contentView] addSubview:slider];
 
-  valueField = [self label:@"" frame:NSMakeRect(276, 62, 64, 22)];
+  valueField = [self label:@"" frame:NSMakeRect(278, 62, 64, 22)];
   [valueField setFont:[NSFont boldSystemFontOfSize:16]];
   [valueField setAlignment:NSRightTextAlignment];
   [[box contentView] addSubview:valueField];
@@ -193,16 +194,16 @@ static NSString *percentString(CGFloat v)
     [[box contentView] addSubview:tick];
   }
 
-  suggestionField = [self label:@"" frame:NSMakeRect(14, 8, 210, 22)];
+  suggestionField = [self label:@"" frame:NSMakeRect(16, 8, 210, 22)];
   [[box contentView] addSubview:suggestionField];
-  suggestionButton = [[[NSButton alloc] initWithFrame:NSMakeRect(230, 6, 110, 24)] autorelease];
+  suggestionButton = [[[NSButton alloc] initWithFrame:NSMakeRect(232, 6, 110, 24)] autorelease];
   [suggestionButton setTitle:_(@"Use Suggested")];
   [suggestionButton setTarget:self];
   [suggestionButton setAction:@selector(useSuggestion:)];
   [suggestionButton setRefusesFirstResponder:YES];
   [[box contentView] addSubview:suggestionButton];
 
-  noteField = [self label:@"" frame:NSMakeRect(12, 8, 356, 48)];
+  noteField = [self label:@"" frame:NSMakeRect(12, 8, 364, 48)];
   [noteField setFont:[NSFont systemFontOfSize:11]];
   [[noteField cell] setWraps:YES];
   [view addSubview:noteField];
@@ -221,7 +222,14 @@ static NSString *percentString(CGFloat v)
   [self updateNote];
   [self updateSuggestionButton];
 
-  return view;
+  // The window gives the module the width of its box (wider than the view):
+  // the view stays in the middle of it, as the modules made with Gorm
+  frameView = [[NSView alloc] initWithFrame:[view frame]];
+  [frameView setAutoresizesSubviews:YES];
+  [view setAutoresizingMask:(NSViewMinXMargin | NSViewMaxXMargin |
+                             NSViewMinYMargin | NSViewMaxYMargin)];
+  [frameView addSubview:view];
+  return frameView;
 }
 
 #pragma mark - Actions

@@ -195,6 +195,7 @@ static NSString *firstLine(NSString *s)
   [timer invalidate];
   [image release];
   [view release];
+  [frameView release];
   [wiredBox release];
   [wifiBox release];
   [devices release];
@@ -256,7 +257,7 @@ static NSString *firstLine(NSString *s)
 
 - (NSBox *)box:(NSString *)title
 {
-  NSBox *box = [[NSBox alloc] initWithFrame:NSMakeRect(8, 22, 364, 156)];
+  NSBox *box = [[NSBox alloc] initWithFrame:NSMakeRect(8, 22, 372, 156)];
   [box setTitle:title];
   [box setTitlePosition:NSAtTop];
   [box setBorderType:NSGrooveBorder];
@@ -427,12 +428,13 @@ static NSString *firstLine(NSString *s)
 
 - (NSView *)view
 {
-  if (view != nil)
-    return view;
+  if (frameView != nil)
+    return frameView;
 
-  view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 380, 210)];
+  view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 388, 210)];
 
-  // the top row spans the box below: from its left edge to its right one
+  // the width of the modules made with Gorm (the window's box); the top row
+  // spans the box below: from its left edge to its right one
   {
     CGFloat lw = [self widthOf:@[ _(@"Device:") ] font:[NSFont systemFontOfSize:12]] + 4;
     CGFloat bw = fmax(74, [self widthOf:@[ _(@"Connect"), _(@"Disconnect") ]
@@ -442,9 +444,9 @@ static NSString *firstLine(NSString *s)
     [view addSubview:[self label:_(@"Device:") frame:NSMakeRect(6, 186, lw + 4, 18)]];
     devicePopUp = [[[NSPopUpButton alloc] initWithFrame:NSMakeRect(px, 184, 140, 22)] autorelease];
     gx = px + 140 + 8;
-    gauge = [[[NetworkGauge alloc] initWithFrame:NSMakeRect(gx, 184, 372 - bw - 8 - gx, 22)]
+    gauge = [[[NetworkGauge alloc] initWithFrame:NSMakeRect(gx, 184, 380 - bw - 8 - gx, 22)]
         autorelease];
-    connectButton = [self button:_(@"Connect") frame:NSMakeRect(372 - bw, 183, bw, 24)
+    connectButton = [self button:_(@"Connect") frame:NSMakeRect(380 - bw, 183, bw, 24)
                           action:@selector(toggleConnection:)];
   }
   [devicePopUp setTarget:self];
@@ -459,10 +461,10 @@ static NSString *firstLine(NSString *s)
   [self makeWifiBox];
 
   // the bottom line: the address, or a message in its place
-  addressField = [self label:@"" frame:NSMakeRect(6, 2, 368, 18)];
+  addressField = [self label:@"" frame:NSMakeRect(6, 2, 376, 18)];
   [addressField setFont:[NSFont systemFontOfSize:11]];
   [view addSubview:addressField];
-  messageField = [self label:@"" frame:NSMakeRect(6, 2, 368, 18)];
+  messageField = [self label:@"" frame:NSMakeRect(6, 2, 376, 18)];
   [messageField setFont:[NSFont systemFontOfSize:11]];
   [view addSubview:messageField];
 
@@ -472,7 +474,14 @@ static NSString *firstLine(NSString *s)
                                          selector:@selector(tick:)
                                          userInfo:nil
                                           repeats:YES];
-  return view;
+  // The window gives the module the width of its box (wider than the view):
+  // the view stays in the middle of it, as the modules made with Gorm
+  frameView = [[NSView alloc] initWithFrame:[view frame]];
+  [frameView setAutoresizesSubviews:YES];
+  [view setAutoresizingMask:(NSViewMinXMargin | NSViewMaxXMargin |
+                             NSViewMinYMargin | NSViewMaxYMargin)];
+  [frameView addSubview:view];
+  return frameView;
 }
 
 #pragma mark - State
@@ -591,12 +600,6 @@ static NSString *firstLine(NSString *s)
   if ([state hasPrefix:@"connected"]) {
     color = [NSColor colorWithCalibratedRed:0.16 green:0.70 blue:0.22 alpha:1];
     text = _(@"Connected");
-    if ([self isWifi:d]) {
-      for (NSDictionary *n in networks) {
-        if ([[n objectForKey:@"inuse"] boolValue])
-          level = [[n objectForKey:@"signal"] floatValue] / 100.0;
-      }
-    }
   } else if ([state hasPrefix:@"connecting"] || [state hasPrefix:@"deactivating"]) {
     color = [NSColor colorWithCalibratedRed:0.93 green:0.72 blue:0.10 alpha:1];
     text = _(@"Connecting...");

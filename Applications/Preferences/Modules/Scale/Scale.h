@@ -16,6 +16,7 @@
 @interface ScalePrefs : NSObject <PrefsModule>
 {
   NSView *view;
+  NSView *frameView;  // the module's area in the window: view in its centre
   NSImage *image;
   NSSlider *slider;
   NSTextField *valueField;

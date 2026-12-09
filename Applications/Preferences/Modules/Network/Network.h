@@ -18,6 +18,7 @@
 @interface NetworkPrefs : NSObject <PrefsModule>
 {
   NSView *view;
+  NSView *frameView;  // the module's area in the window: view in its centre
   NSImage *image;
 
   // device and its state
