@@ -120,6 +120,13 @@ static NSMutableDictionary      *domain = nil;
     [languageList release];
   }
 
+  /* NEXTSPACE-J: the nib gives the examples Helvetica, which lacks the
+     Japanese of the formats (年, 月, 曜日, the currency): the system font */
+  for (NSTextField *field in @[ dateExample, shortDateExample, timeExample, timeDateExample,
+                                shortTimeDateExample, numbersExample ]) {
+    [field setFont:[NSFont systemFontOfSize:[[field font] pointSize]]];
+  }
+
   /* Date & Time examples*/
   NSCalendarDate  *cDate = [NSCalendarDate date];
   NSString        *format;
