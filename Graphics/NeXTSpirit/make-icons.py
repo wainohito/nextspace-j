@@ -73,12 +73,11 @@ def write_tiff(pages, dest):
     # gets its own file
     if os.path.islink(dest):
         os.unlink(dest)
-    with open(dest, "w+b") as f:
-        with TiffImagePlugin.AppendingTiffWriter(f) as tf:
-            for im, dpi in pages:
-                im.convert("RGBA").save(tf, format="TIFF", dpi=(dpi, dpi),
-                                        compression="tiff_lzw")
-                tf.newFrame()
+    with TiffImagePlugin.AppendingTiffWriter(dest, new=True) as tf:
+        for im, dpi in pages:
+            im.convert("RGBA").save(tf, format="TIFF", dpi=(dpi, dpi),
+                                    compression="tiff_lzw")
+            tf.newFrame()
 
 
 def main():
