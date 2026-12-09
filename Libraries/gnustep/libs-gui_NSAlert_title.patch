@@ -1,0 +1,19 @@
+--- a/Source/NSAlert.m	2026-12-10 02:01:57.184747486 +0900
++++ b/Source/NSAlert.m	2026-12-10 02:01:57.184747486 +0900
+@@ -341,6 +341,16 @@
+ 	  [control setStringValue: title];
+ 	}
+       [control sizeToFit];
++      /* The size to fit has a fraction of a point: the text is laid out in
++         a width rounded at the device's scale, the last character of the
++         title went to a hidden second line.  */
++      if ([control isKindOfClass: [NSTextField class]])
++	{
++	  NSSize size = [control frame].size;
++
++	  size.width = ceil(size.width) + 1;
++	  [control setFrameSize: size];
++	}
+       if (!useControl(control))
+ 	{
+ 	  [content addSubview: control];

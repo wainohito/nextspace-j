@@ -34,6 +34,7 @@ if [ ! -d ${BUILD_ROOT}/${GIT_PKG_NAME} ]; then
 	patch -p1 < ${SOURCES_DIR}/libs-gui_NSWindow_savedframe.patch
 	patch -p1 < ${SOURCES_DIR}/libs-gui_NSView_invalidRect.patch
 	patch -p1 < ${SOURCES_DIR}/libs-gui_NSScreen_scale.patch
+	patch -p1 < ${SOURCES_DIR}/libs-gui_NSAlert_title.patch
 	# Japanese localization (NextSpace fork)
 	cp ${SOURCES_DIR}/libs-gui_Japanese.strings Resources/Japanese.lproj/Localizable.strings
 #	cd Images
