@@ -130,7 +130,7 @@
 "Tools" = "ツール";
 "Unable to create folder.\nThe selected path is not writable" = "フォルダを作成できません。\n選択したパスに書き込めません";
 "Uncollapse" = "展開";
-"Unhide" = "表示";
+"Unhide" = "再表示";
 "Unhide Here" = "ここに表示";
 "Unmount" = "マウント解除";
 "Unselect All Icons" = "アイコンの選択を解除";
