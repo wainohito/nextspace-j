@@ -1,0 +1,17 @@
+{
+"_comment": "Frameworks/DesktopKit (open/save/alert/help panels). Used after Common.json and Workspace.json.",
+"Backtrack": "戻る",
+"Help Panel": "ヘルプパネル",
+"Index": "索引",
+"Status": "状態",
+"Home": "ホーム",
+"Mount": "マウント",
+"Replace": "置き換え",
+"The directory '%@' could not be created.": "フォルダ「%@」を作成できませんでした。",
+"The directory '%@' does not exist.": "フォルダ「%@」がありません。",
+"The file '%@' in '%@' exists. Replace it?": "「%2$@」にはファイル「%1$@」がすでにあります。置き換えますか?",
+"The path '%@' is not a directory.": "「%@」はフォルダではありません。",
+"Use .%@": ".%@ を使う",
+"You cannot save this document with extension '.%@'.\nThe required extension is '.%@'.": "この書類は拡張子「.%@」では保存できません。\n拡張子は「.%@」にしてください。",
+"You have used the extension '.%@'.\nThe standard extension is '.%@'.'": "拡張子「.%@」が使われています。\n標準の拡張子は「.%@」です。"
+}

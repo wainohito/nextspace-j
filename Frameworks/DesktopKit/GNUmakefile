@@ -80,7 +80,7 @@ $(FRAMEWORK_NAME)_LOCALIZED_RESOURCE_FILES = clockbits.tiff \
 	NXTHelpPanel.gorm
 $(FRAMEWORK_NAME)_LANGUAGES = \
 	English French German Italian Spanish \
-	Ukrainian Russian Dutch Slovak Hungarian
+	Ukrainian Russian Dutch Slovak Hungarian Japanese
 
 -include GNUmakefile.preamble
 include $(GNUSTEP_MAKEFILES)/framework.make
