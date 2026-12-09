@@ -51,8 +51,10 @@
 
 /* #define SYSTEM_FONT "Helvetica:slant=0:weight=80:width=100:pixelsize=12" */
 /* #define BOLD_SYSTEM_FONT "Helvetica:slant=0:weight=200:width=100:pixelsize=12" */
-#define SYSTEM_FONT "Helvetica"
-#define BOLD_SYSTEM_FONT "Helvetica:bold"
+/* NEXTSPACE-J: Xft draws with one font, without fallback for the glyphs it
+   lacks: Japanese needs a CJK font (as the fonts of WM.plist, wm-setup.py) */
+#define SYSTEM_FONT "Noto Sans CJK JP"
+#define BOLD_SYSTEM_FONT "Noto Sans CJK JP:bold"
 #define DEFAULT_SIZE 12
 
 static FcPattern *xlfdToFcPattern(const char *xlfd)
