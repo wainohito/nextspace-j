@@ -191,12 +191,20 @@ if ! staged nextspace; then
   run_sources "$P" 8_build_Frameworks.sh 9_build_Applications.sh
   done_staging nextspace
 fi
+# fontconfig (cairo backend, GTK...) reads NEXTSPACE's fonts (/Library/Fonts:
+# Times, Helvetica... of the panels) only with this (8_build_Frameworks.sh
+# makes it on a source install, not when staging)
+mkdir -p "$P/etc/fonts/conf.d"
+ln -sfn /usr/NextSpace/Frameworks/DesktopKit.framework/Resources/25-nextspace-fonts.conf \
+        "$P/etc/fonts/conf.d/25-nextspace-fonts.conf"
 mkdir -p "$STAGE/nextspace-j.debian"
 cat > "$STAGE/nextspace-j.debian/postinst" <<'EOF'
 #!/bin/sh
 set -e
 if [ "$1" = configure ]; then
   ldconfig
+  # NEXTSPACE's fonts for fontconfig (25-nextspace-fonts.conf)
+  command -v fc-cache >/dev/null 2>&1 && fc-cache -s >/dev/null 2>&1 || true
   # The Login window is the display manager
   if [ -z "$2" ]; then
     systemctl disable display-manager.service >/dev/null 2>&1 || true
