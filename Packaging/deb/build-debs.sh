@@ -240,6 +240,10 @@ install -D -m 755 "$EXTRA_DIR/nextspace-logout" "$B/nextspace-logout"
 install -D -m 755 "$EXTRA_DIR/nextspace-user-setup" "$B/nextspace-user-setup"
 install -D -m 755 "$EXTRA_DIR/wm-setup.py" "$B/nextspace-wm-setup"
 install -D -m 755 "$EXTRA_DIR/nextspace-fonts" "$B/nextspace-fonts"
+# The network: NetworkManager takes the interfaces of the Debian installer
+# (/etc/network/interfaces); its state in the tray; settings in Preferences
+install -D -m 755 "$EXTRA_DIR/nextspace-network-migrate" "$B/nextspace-network-migrate"
+install -D -m 755 "$EXTRA_DIR/nextspace-network-tray" "$B/nextspace-network-tray"
 # System Update (Workspace > Info > System Update, SystemUpdate.app)
 install -D -m 755 "$EXTRA_DIR/nextspace-update-helper" "$B/nextspace-update-helper"
 install -D -m 755 "$EXTRA_DIR/nextspace-update-check" "$B/nextspace-update-check"
@@ -295,6 +299,11 @@ if [ "$1" = configure ]; then
   # Qt applications in NEXTSPACE's look (the style plugin of this package)
   grep -q "^QT_STYLE_OVERRIDE=" /etc/environment 2>/dev/null ||
     echo "QT_STYLE_OVERRIDE=nextspace" >> /etc/environment
+  # NetworkManager manages the interfaces the Debian installer configured
+  # for ifupdown (/etc/network/interfaces is kept as a backup and commented
+  # out).  Only the files here: the switch happens at the next boot, not in
+  # the middle of an upgrade that may run over this network.
+  /usr/NextSpace/bin/nextspace-network-migrate >/dev/null 2>&1 || true
   # NEXTSPACE profile for root (Login.app runs as root)
   [ -d /etc/skel/Library ] && mkdir -p /root/Library && cp -Rn /etc/skel/Library/. /root/Library/ || true
   [ -d /etc/skel/.config ] && cp -Rn /etc/skel/.config /root/ || true
@@ -436,7 +445,7 @@ make_deb nextspace-j \
 make_deb nextspace-j-ja \
   "nextspace-j-core $V, python3, unattended-upgrades, $( (shlib_deps "$STAGE/nextspace-j-ja"; echo $JAPANESE_DEPS $TRAY_DEPS) | deplist)" \
   "NEXTSPACE-J Japanese environment" \
-  "Session scripts and the first login settings of NEXTSPACE-J: Japanese UI and fonts, fcitx5 + Mozc inline input, a Qt style in NEXTSPACE's look, input mode and volume in the Dock, fontconfig fonts for NEXTSPACE, time zone changes from Preferences, automatic security updates."
+  "Session scripts and the first login settings of NEXTSPACE-J: Japanese UI and fonts, fcitx5 + Mozc inline input, a Qt style in NEXTSPACE's look, input mode, volume and network in the Dock, NetworkManager for the network, fontconfig fonts for NEXTSPACE, time zone changes from Preferences, automatic security updates."
 make_deb nextspace-j-extra \
   "nextspace-j $V, $( (shlib_deps "$STAGE/nextspace-j-extra"; echo $EXTRA_APPS_RUN_DEPS) | deplist)" \
   "NEXTSPACE-J extra applications" \

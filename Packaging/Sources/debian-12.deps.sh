@@ -185,6 +185,12 @@ TRAY_DEPS="
     pasystray
     pulseaudio-utils
     fontconfig
+    network-manager
+    gir1.2-nm-1.0
+    gir1.2-gtk-3.0
+    python3-gi
+    python3-gi-cairo
+    python3-cairo
 "
 # Applications/Extra (gs-desktop apps, PDFKit, TerminalKit, WebBrowser)
 EXTRA_APPS_BUILD_DEPS="

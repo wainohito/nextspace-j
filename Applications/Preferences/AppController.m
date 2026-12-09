@@ -117,8 +117,15 @@
   [self showPreferencesWindow];
 }
 
+// NEXTSPACE-J: "Network.preferences" (gopen -a Preferences Network.preferences,
+// the network tray icon) shows that module
 - (BOOL)application:(NSApplication *)application openFile:(NSString *)fileName
 {
+  NSString *name = [[fileName lastPathComponent] stringByDeletingPathExtension];
+
+  [self showPreferencesWindow];
+  if ([[fileName pathExtension] isEqualToString:@"preferences"])
+    return [prefsController showModuleNamed:name];
   return YES;
 }
 

@@ -89,6 +89,9 @@ fi
   pgrep -x wmsystemtray >/dev/null || wmsystemtray &
   sleep 1
   pgrep -x pasystray >/dev/null || pasystray &
+  # the network (one per display: it checks itself)
+  sleep 1
+  /usr/NextSpace/bin/nextspace-network-tray &
 
   # WhiteGate: the first login after installing it opens its window once
   if [ -x /usr/bin/whitegate ]; then

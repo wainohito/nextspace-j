@@ -1,0 +1,303 @@
+#!/usr/bin/python3 -I
+# NEXTSPACE-J: the network in the tray (wmsystemtray), next to the input
+# method and the volume.
+#
+# The icon shows the kind of the connection (cable: wired, waves: wireless)
+# and a gauge: green when connected (for a wireless network, as long as its
+# signal is strong), yellow while connecting, red when disconnected.  The
+# tooltip tells the device, the network and the address.  A click opens
+# Preferences > Network.
+#
+# The state comes from NetworkManager (libnm, D-Bus signals: no polling).
+
+import math
+import os
+import subprocess
+import sys
+
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("NM", "1.0")
+import warnings
+warnings.filterwarnings("ignore", category=DeprecationWarning)
+from gi.repository import GLib, Gtk, Gdk, GdkPixbuf, NM  # noqa: E402
+import cairo  # noqa: E402
+
+JA = os.environ.get("LANG", "").startswith("ja")
+
+
+def _(en, ja):
+    return ja if JA else en
+
+
+GREEN = (0.16, 0.70, 0.22)
+YELLOW = (0.93, 0.72, 0.10)
+RED = (0.86, 0.16, 0.14)
+GRAY = (0.55, 0.55, 0.55)
+DARK = (0.12, 0.12, 0.12)
+
+
+class Tray:
+    def __init__(self):
+        self.size = 24
+        self.state = None
+        self.client = None
+        self.icon = Gtk.StatusIcon()
+        self.icon.set_title(_("Network", "ネットワーク"))
+        self.icon.connect("size-changed", self.on_size)
+        self.icon.connect("activate", self.on_activate)
+        self.icon.connect("popup-menu", self.on_menu)
+        self.ap = None
+        self.connect_nm()
+        self.update()
+        GLib.timeout_add_seconds(10, self.tick)
+
+    # --- NetworkManager
+    def connect_nm(self):
+        try:
+            self.client = NM.Client.new(None)
+        except GLib.Error:
+            self.client = None
+            GLib.timeout_add_seconds(5, self.retry)
+            return
+        for sig in ("notify::state", "notify::primary-connection",
+                    "notify::activating-connection", "notify::nm-running",
+                    "device-added", "device-removed",
+                    "active-connection-added", "active-connection-removed"):
+            self.client.connect(sig, lambda *a: self.update())
+        for d in self.client.get_devices():
+            self.watch(d)
+        self.client.connect("device-added", lambda c, d: self.watch(d))
+
+    def retry(self):
+        self.connect_nm()
+        self.update()
+        return False
+
+    def watch(self, dev):
+        dev.connect("state-changed", lambda *a: self.update())
+        if isinstance(dev, NM.DeviceWifi):
+            dev.connect("notify::active-access-point", lambda *a: self.update())
+
+    def tick(self):
+        # signal strength changes are notified on the access point; a slow
+        # refresh is enough for the gauge
+        self.update()
+        return True
+
+    def main_device(self):
+        """The device of the primary (or activating) connection, else the
+        first wired or wireless device."""
+        c = self.client
+        if c is None or not c.get_nm_running():
+            return None, None
+        ac = c.get_primary_connection() or c.get_activating_connection()
+        if ac is not None:
+            devs = ac.get_devices()
+            if devs:
+                return devs[0], ac
+        best = None
+        for d in c.get_devices():
+            if isinstance(d, (NM.DeviceEthernet, NM.DeviceWifi)) and d.get_managed():
+                if d.get_active_connection() is not None:
+                    return d, d.get_active_connection()
+                if best is None or (isinstance(best, NM.DeviceWifi) and
+                                    isinstance(d, NM.DeviceEthernet) and d.get_carrier()):
+                    best = d
+        return best, None
+
+    def describe(self):
+        """(kind, level 0..1, color, tooltip)"""
+        dev, ac = self.main_device()
+        if self.client is None or not self.client.get_nm_running():
+            return "none", 1.0, RED, _("NetworkManager is not running",
+                                       "NetworkManager が動いていません")
+        if dev is None:
+            return "none", 1.0, RED, _("No network device", "ネットワーク機器がありません")
+        wifi = isinstance(dev, NM.DeviceWifi)
+        kind = "wifi" if wifi else "wired"
+        name = dev.get_iface()
+        st = dev.get_state()
+        kind_text = _("Wireless", "無線") if wifi else _("Wired", "有線")
+        if st == NM.DeviceState.ACTIVATED:
+            level = 1.0
+            net = ac.get_id() if ac else ""
+            if wifi:
+                ap = dev.get_active_access_point()
+                if ap is not None:
+                    level = max(0.1, ap.get_strength() / 100.0)
+                    ssid = ap.get_ssid()
+                    if ssid is not None:
+                        net = NM.utils_ssid_to_utf8(ssid.get_data())
+            addr = ""
+            ip4 = dev.get_ip4_config()
+            if ip4 is not None and ip4.get_addresses():
+                addr = ip4.get_addresses()[0].get_address()
+            lines = ["%s (%s): %s" % (kind_text, name, _("connected", "接続中"))]
+            if net:
+                lines.append(net + (" — %d%%" % round(level * 100) if wifi else ""))
+            if addr:
+                lines.append(addr)
+            if self.client.get_connectivity() in (NM.ConnectivityState.NONE,
+                                                  NM.ConnectivityState.LIMITED):
+                lines.append(_("(no internet)", "(インターネットに届きません)"))
+            return kind, level, GREEN, "\n".join(lines)
+        if NM.DeviceState.PREPARE <= st < NM.DeviceState.ACTIVATED:
+            return kind, 0.5, YELLOW, "%s (%s): %s" % (kind_text, name,
+                                                     _("connecting...", "接続しています..."))
+        if wifi and not self.client.wireless_get_enabled():
+            why = _("wireless is off", "無線はオフです")
+        elif st == NM.DeviceState.UNAVAILABLE and not wifi:
+            why = _("no cable", "ケーブルが抜けています")
+        else:
+            why = _("disconnected", "接続していません")
+        return kind, 1.0, RED, "%s (%s): %s" % (kind_text, name, why)
+
+    # --- drawing
+    def draw(self, kind, level, color):
+        s = self.size
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, s, s)
+        cr = cairo.Context(surf)
+        u = s / 24.0
+        # gauge: a rounded bar at the bottom, its filled part in the color
+        gx, gy, gw, gh = 2 * u, 17 * u, 20 * u, 5 * u
+        self.round_rect(cr, gx, gy, gw, gh, 1.5 * u)
+        cr.set_source_rgb(0.30, 0.30, 0.30)
+        cr.fill()
+        inner = 1.0 * u
+        fw = max(gh - 2 * inner, (gw - 2 * inner) * level)
+        self.round_rect(cr, gx + inner, gy + inner, fw, gh - 2 * inner, 1.0 * u)
+        cr.set_source_rgb(*color)
+        cr.fill()
+        # kind of the connection, above the gauge
+        cr.set_source_rgb(*DARK)
+        if kind == "wifi":
+            cx, cy = 12 * u, 15 * u
+            cr.set_line_width(1.8 * u)
+            for r in (4.5, 8.5, 12.5):
+                cr.arc(cx, cy, r * u, math.radians(-135), math.radians(-45))
+                cr.stroke()
+            cr.arc(cx, cy, 1.6 * u, 0, 2 * math.pi)
+            cr.fill()
+        elif kind == "wired":
+            # an RJ45 plug: body, latch, contacts, cable
+            cr.rectangle(7 * u, 4 * u, 10 * u, 8 * u)
+            cr.fill()
+            cr.rectangle(9.5 * u, 12 * u, 5 * u, 2.5 * u)
+            cr.fill()
+            cr.set_source_rgb(0.95, 0.85, 0.30)
+            for i in range(4):
+                cr.rectangle((8.3 + i * 2.1) * u, 5 * u, 1.1 * u, 2.6 * u)
+                cr.fill()
+            cr.set_source_rgb(*DARK)
+            cr.rectangle(11 * u, 1 * u, 2 * u, 3 * u)
+            cr.fill()
+        else:
+            cr.set_line_width(2.2 * u)
+            cr.move_to(7 * u, 4 * u)
+            cr.line_to(17 * u, 14 * u)
+            cr.move_to(17 * u, 4 * u)
+            cr.line_to(7 * u, 14 * u)
+            cr.stroke()
+        surf.flush()
+        data = bytes(surf.get_data())
+        # cairo ARGB32 (premultiplied, native endian) -> RGBA for GdkPixbuf
+        px = bytearray(len(data))
+        for i in range(0, len(data), 4):
+            b, g, r, a = data[i], data[i + 1], data[i + 2], data[i + 3]
+            if a:
+                r = min(255, r * 255 // a)
+                g = min(255, g * 255 // a)
+                b = min(255, b * 255 // a)
+            px[i:i + 4] = bytes((r, g, b, a))
+        return GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(bytes(px)),
+                                               GdkPixbuf.Colorspace.RGB, True, 8,
+                                               s, s, surf.get_stride())
+
+    @staticmethod
+    def round_rect(cr, x, y, w, h, r):
+        r = min(r, h / 2, w / 2)
+        cr.new_sub_path()
+        cr.arc(x + w - r, y + r, r, -math.pi / 2, 0)
+        cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+        cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
+        cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
+        cr.close_path()
+
+    def update(self):
+        kind, level, color, tip = self.describe()
+        state = (kind, round(level, 2), color, tip, self.size)
+        if state != self.state:
+            self.state = state
+            self.icon.set_from_pixbuf(self.draw(kind, level, color))
+            self.icon.set_tooltip_text(tip)
+        return False
+
+    def on_size(self, icon, size):
+        if size > 0 and size != self.size:
+            self.size = size
+            self.state = None
+            self.update()
+        return True
+
+    # --- actions
+    def on_activate(self, icon):
+        open_preferences()
+
+    def on_menu(self, icon, button, time):
+        menu = Gtk.Menu()
+        item = Gtk.MenuItem(label=_("Network Preferences...", "ネットワークの設定..."))
+        item.connect("activate", lambda *a: open_preferences())
+        menu.append(item)
+        if self.client is not None and any(isinstance(d, NM.DeviceWifi)
+                                           for d in self.client.get_devices()):
+            on = self.client.wireless_get_enabled()
+            w = Gtk.CheckMenuItem(label=_("Wireless", "無線"))
+            w.set_active(on)
+            w.connect("toggled", lambda m: self.set_wireless(m.get_active()))
+            menu.append(w)
+        menu.show_all()
+        menu.popup(None, None, Gtk.StatusIcon.position_menu, icon, button, time)
+
+    def set_wireless(self, on):
+        subprocess.Popen(["nmcli", "radio", "wifi", "on" if on else "off"])
+
+
+PREFS_APPS = ("/Applications/Preferences.app", "/usr/NextSpace/Apps/Preferences.app",
+              "/Library/Applications/Preferences.app")
+
+
+def open_preferences():
+    # Preferences shows the module of the bundle it is asked to open
+    # (application:openFile:); gopen needs a file that exists
+    for app in PREFS_APPS:
+        module = os.path.join(app, "Resources", "Network.preferences")
+        if os.path.isdir(module):
+            break
+    else:
+        module = None
+    args = ["gopen", "-a", "Preferences"] + ([module] if module else [])
+    try:
+        subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        subprocess.Popen(["openapp", "Preferences"], stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
+
+
+def main():
+    # one per session (per display)
+    import fcntl
+    rundir = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+    disp = os.environ.get("DISPLAY", ":0").replace("/", "_")
+    lock = open(os.path.join(rundir, "nextspace-network-tray%s.lock" % disp), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return 0
+    Tray()
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

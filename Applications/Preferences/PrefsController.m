@@ -279,6 +279,24 @@ static void fitTextInView(NSView *view)
   return YES;
 }
 
+- (BOOL)showModuleNamed:(NSString *)name
+{
+  NSInteger col, count = [iconList numberOfColumns];
+
+  for (col = 0; col < count; col++) {
+    NSCell *cell = [iconList cellAtRow:0 column:col];
+    id module = [prefsViews objectForKey:[cell title]];
+    NSString *bundleName = [[[NSBundle bundleForClass:[module class]] bundlePath] lastPathComponent];
+
+    if ([[bundleName stringByDeletingPathExtension] isEqualToString:name]) {
+      [iconList selectCellAtRow:0 column:col];
+      [self buttonClicked:iconList];
+      return YES;
+    }
+  }
+  return NO;
+}
+
 - (void)loadBundles
 {
   NSDictionary *bRegistry;

@@ -4,6 +4,7 @@
 # next login.
 pkill -x wmsystemtray
 pkill -x pasystray
+pkill -u "$(id -u)" -f '^/usr/bin/python3 -I /usr/NextSpace/bin/nextspace-network-tray'
 # Dockapps of /Applications/Dockapps: each wrapper names its program in
 # Resources/dockapp.  (The Dock autolaunches the program itself, not the
 # wrapper, so the processes are found by name.)

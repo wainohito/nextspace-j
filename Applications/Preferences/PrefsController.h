@@ -45,4 +45,8 @@
 
 - (void)loadBundles;
 
+// NEXTSPACE-J: shows the module of the bundle ("Network" for
+// Network.preferences); NO when there is none
+- (BOOL)showModuleNamed:(NSString *)name;
+
 @end
