@@ -1,6 +1,21 @@
 --- a/Source/GSWindowDecorationView.m
 +++ b/Source/GSWindowDecorationView.m
-@@ -286,6 +286,17 @@
+@@ -155,6 +155,14 @@
+       contentRect = [object_getClass(self) 
+                         contentRectForFrameRect: frame
+                         styleMask: [w styleMask]];
++      /* NEXTSPACE-J: the origin in points too (see -layout) */
++      if (0 == ([w styleMask] & NSUnscaledWindowMask))
++        {
++          CGFloat factor = [w userSpaceScaleFactor];
++
++          contentRect.origin.x /= factor;
++          contentRect.origin.y /= factor;
++        }
+     }
+   return self;
+ }
+@@ -286,6 +294,17 @@
    contentViewFrame = [object_getClass(self)
                           contentRectForFrameRect: frame
                           styleMask: [window styleMask]];
@@ -18,3 +33,21 @@
  
    if (hasMenu)
      {
+@@ -402,6 +421,17 @@
+   contentRect = [object_getClass(self)
+                     contentRectForFrameRect: frameRect
+                     styleMask: [window styleMask]];
++  /* NEXTSPACE-J: the origin in points too (see -layout): -drawRect: fills
++     the window background in contentRect, and with the origin in pixels
++     the bottom (factor - 1) times the bottom offset was left unpainted
++     (black corners above the resize bar) */
++  if (0 == ([window styleMask] & NSUnscaledWindowMask))
++    {
++      CGFloat factor = [window userSpaceScaleFactor];
++
++      contentRect.origin.x /= factor;
++      contentRect.origin.y /= factor;
++    }
+ 
+   // Safety Check.
+   [cv setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
