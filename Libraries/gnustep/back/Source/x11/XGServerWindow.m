@@ -3136,6 +3136,20 @@ void swapColors(unsigned char *image_data, NSBitmapImageRep *rep) {
   if (window == 0) {
     return;
   }
+  /* NEXTSPACE-J: applications give the increments in points (Terminal: its
+     character cell); the window manager resizes and shows the size (columns
+     x rows) in pixels, at the scale factor (GSScaleFactor) of the session */
+  {
+    static CGFloat scale = -1.0;
+
+    if (scale < 0) {
+      scale = [[NSUserDefaults standardUserDefaults] floatForKey:@"GSScaleFactor"];
+      if (scale <= 0)
+        scale = 1.0;
+    }
+    size.width = floor(size.width * scale + 0.5);
+    size.height = floor(size.height * scale + 0.5);
+  }
   window->siz_hints.flags |= PResizeInc;
   window->siz_hints.width_inc = size.width;
   window->siz_hints.height_inc = size.height;
