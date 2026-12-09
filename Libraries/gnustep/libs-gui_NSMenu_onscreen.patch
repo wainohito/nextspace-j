@@ -1,0 +1,86 @@
+# NEXTSPACE-J: keep pop-up menus on the screen.
+#   * Source/NSMenuView.m: a pop-up menu is moved inside the screen's visible frame,
+#     so a long list (e.g. the resolutions in Preferences > Display) is not
+#     cut off by a small screen.
+#   * Source/NSMenu.m, Source/NSMenuView.m: the pointer-at-screen-edge test
+#     that shifts a menu taller than the screen compares ranges, as the
+#     pointer location has fractions on a scaled screen.
+
+--- a/Source/NSMenuView.m
++++ b/Source/NSMenuView.m
+@@ -1375,7 +1375,30 @@
+ 				    contentSize.width,
+ 				    contentSize.height);
+     r = [_window frameRectForContentRect: contentRect];
+-   
++
++    // NEXTSPACE-J: keep the menu on the screen.  A pop-up opens with its
++    // selected item over the button, so a long list ran off the top or the
++    // bottom of a small screen and its items could not be chosen.  Move it
++    // inside the visible frame; one taller than the screen keeps its top on
++    // the screen and the rest is reached by pushing the pointer against the
++    // edge (shiftOnScreen).
++    {
++      NSScreen *s = screen ? screen : [NSScreen mainScreen];
++      NSRect    v = [s visibleFrame];
++
++      if (NSWidth(v) > 0 && NSHeight(v) > 0)
++        {
++          if (NSMinY(r) < NSMinY(v))
++            r.origin.y = NSMinY(v);
++          if (NSMaxY(r) > NSMaxY(v))
++            r.origin.y = NSMaxY(v) - NSHeight(r);
++          if (NSMaxX(r) > NSMaxX(v))
++            r.origin.x = NSMaxX(v) - NSWidth(r);
++          if (NSMinX(r) < NSMinX(v))
++            r.origin.x = NSMinX(v);
++        }
++    }
++
+ 
+     // Set the window frame. r should be identical to popUpFrame except with 
+     // any borders the window wanted to add.
+@@ -1622,9 +1645,11 @@
+                * between X-coordinates and GNUstep coordinates let the
+                * GNUstep screen coordinates start with 1.
+                */
+-              if (pointerLoc.x == 0 || pointerLoc.y == 1
+-                || pointerLoc.x == screenFrame.size.width - 1
+-                || pointerLoc.y == screenFrame.size.height)
++              // NEXTSPACE-J: compare with ranges: with a scaled screen
++              // the pointer location has fractions.
++              if (pointerLoc.x <= 0 || pointerLoc.y <= 1
++                || pointerLoc.x >= screenFrame.size.width - 1
++                || pointerLoc.y >= screenFrame.size.height - 1)
+                 [_attachedMenu shiftOnScreen];
+             }
+ 
+--- a/Source/NSMenu.m
++++ b/Source/NSMenu.m
+@@ -2103,7 +2103,7 @@
+   /* Note: pointerLoc.y may be greater than NSMaxY(screenRect) if we have a
+      horizontal menu bar at the top of the screen (Macintosh interface style) */
+   // FIXME Don't move the horizontal menu bar downward in this case!
+-  else if (pointerLoc.y >= NSMaxY(screenRect) &&
++  else if (pointerLoc.y >= NSMaxY(screenRect) - 1 &&
+ 	   NSMaxY (frameRect) > NSMaxY (screenRect))
+     {
+       vector.y = -MIN (SHIFT_DELTA, NSMaxY (frameRect) - NSMaxY (screenRect));
+@@ -2111,7 +2111,7 @@
+     }
+ 
+   // 2 - determine the amount we need to shift in the x direction.
+-  if (pointerLoc.x == 0 && NSMinX (frameRect) < 0)
++  if (pointerLoc.x <= 0 && NSMinX (frameRect) < 0)
+     {
+       vector.x = MIN (SHIFT_DELTA, -NSMinX (frameRect));
+       moveIt = YES;
+@@ -2119,7 +2119,7 @@
+   // Note the -3.  This is done so the menu, after shifting completely
+   // has some spare room on the right hand side.  This is needed otherwise
+   // the user can never access submenus of this menu.
+-  else if (pointerLoc.x == NSMaxX(screenRect) - 1 &&
++  else if (pointerLoc.x >= NSMaxX(screenRect) - 1 &&
+ 	   NSMaxX (frameRect) > NSMaxX (screenRect) - 3)
+     {
+       vector.x
