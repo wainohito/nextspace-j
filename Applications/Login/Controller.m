@@ -152,8 +152,19 @@ LoginExitCode panelExitCode;
     // implemented yet. Leave it for the future.
     if ([[userSessions allKeys] count] == 0) {
       if (exitStatus != ShutdownExitCode && exitStatus != RebootExitCode) {
-        isWindowActive = YES;
-        [self setWindowVisible:YES];
+        // NEXTSPACE-J: Login itself opened the PAM session, so it is the
+        // logind session's leader: the session stays "closing" after the
+        // logout, and the next login of this process is put in it again
+        // (pam_systemd keeps a process in its session).  polkit then finds
+        // the user's session not active and refuses what an active local
+        // session may do (NetworkManager, mounting disks...).  Login quits
+        // instead and systemd starts a new one (Restart=on-success): out of
+        // any session, its next login opens a new one.
+        NSLog(@"Session closed: Login restarts for the next login.");
+        panelExitCode = QuitExitCode;
+        [NSApp performSelectorOnMainThread:@selector(terminate:)
+                                withObject:self
+                             waitUntilDone:NO];
       }
     }
   } else {
