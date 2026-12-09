@@ -30,6 +30,7 @@ if [ ! -d ${BUILD_ROOT}/${GIT_PKG_NAME} ]; then
 	patch -p1 < ${SOURCES_DIR}/libs-gui_NSTextView_markedText.patch
 	patch -p1 < ${SOURCES_DIR}/libs-gui_NSImage_scale.patch
 	patch -p1 < ${SOURCES_DIR}/libs-gui_NSWindow_miniwindow.patch
+	patch -p1 < ${SOURCES_DIR}/libs-gui_GSWindowDecorationView_scale.patch
 	# Japanese localization (NextSpace fork)
 	cp ${SOURCES_DIR}/libs-gui_Japanese.strings Resources/Japanese.lproj/Localizable.strings
 #	cd Images

@@ -1,0 +1,20 @@
+--- a/Source/GSWindowDecorationView.m
++++ b/Source/GSWindowDecorationView.m
+@@ -286,6 +286,17 @@
+   contentViewFrame = [object_getClass(self)
+                          contentRectForFrameRect: frame
+                          styleMask: [window styleMask]];
++  /* NEXTSPACE-J: the decoration offsets are in pixels and the class method
++     scales only the size, but here the origin is in the points of the
++     bounds set below: scale it too, or the content view is drawn shifted
++     up and right by (factor - 1) times the bottom and left offsets. */
++  if (0 == ([window styleMask] & NSUnscaledWindowMask))
++    {
++      CGFloat factor = [window userSpaceScaleFactor];
++
++      contentViewFrame.origin.x /= factor;
++      contentViewFrame.origin.y /= factor;
++    }
+ 
+   if (hasMenu)
+     {
