@@ -263,15 +263,52 @@ static NSString *firstLine(NSString *s)
   return box;
 }
 
+// The width of the widest text (labels and buttons are sized to it)
+- (CGFloat)widthOf:(NSArray *)texts font:(NSFont *)font
+{
+  NSDictionary *attrs = [NSDictionary dictionaryWithObject:font forKey:NSFontAttributeName];
+  CGFloat w = 0;
+
+  for (NSString *t in texts) {
+    w = fmax(w, [t sizeWithAttributes:attrs].width);
+  }
+  return ceil(w);
+}
+
+// The rows of the wired settings, label and field, centred as a whole in the
+// box (and the Apply button beside the last row)
 - (void)makeWiredBox
 {
   NSView *c;
+  NSSize cs;
+  NSArray *labels = @[ _(@"Addresses:"), _(@"IP Address:"), _(@"Gateway:"), _(@"DNS:") ];
+  CGFloat labelW, fieldW = 172, applyW, gap = 6, rowH = 22, rowGap = 8;
+  CGFloat groupW, groupH, x, y, fx;
+  NSTextField *l;
+  int row;
 
   wiredBox = [self box:_(@"Wired")];
   c = [wiredBox contentView];
+  cs = [c frame].size;
 
-  [c addSubview:[self rightLabel:_(@"Addresses:") frame:NSMakeRect(2, 106, 96, 20)]];
-  methodPopUp = [[[NSPopUpButton alloc] initWithFrame:NSMakeRect(100, 104, 170, 22)] autorelease];
+  labelW = [self widthOf:labels font:[NSFont systemFontOfSize:12]] + 4;
+  applyW = fmax(64, [self widthOf:@[ _(@"Apply") ] font:[NSFont systemFontOfSize:12]] + 24);
+  groupW = labelW + gap + fieldW + 10 + applyW;
+  groupH = 4 * rowH + 3 * rowGap;
+  // (the labels' text starts after the field's inset and slack: what is seen
+  // is centred, not the frames)
+  x = floor((cs.width - groupW) / 2) - 4;
+  y = floor((cs.height - groupH) / 2);
+  fx = x + labelW + gap;
+
+  for (row = 0; row < 4; row++) {
+    CGFloat ry = y + (3 - row) * (rowH + rowGap);
+    l = [self rightLabel:[labels objectAtIndex:row] frame:NSMakeRect(x, ry + 2, labelW, 18)];
+    [c addSubview:l];
+  }
+
+  methodPopUp = [[[NSPopUpButton alloc]
+      initWithFrame:NSMakeRect(fx, y + 3 * (rowH + rowGap), fieldW, rowH)] autorelease];
   [methodPopUp addItemWithTitle:_(@"Automatic (DHCP)")];
   [methodPopUp addItemWithTitle:_(@"Manual")];
   [methodPopUp setTarget:self];
@@ -279,22 +316,21 @@ static NSString *firstLine(NSString *s)
   [methodPopUp setRefusesFirstResponder:YES];
   [c addSubview:methodPopUp];
 
-  [c addSubview:[self rightLabel:_(@"IP Address:") frame:NSMakeRect(2, 76, 96, 20)]];
-  ipField = [self entry:NSMakeRect(100, 74, 130, 22)];
+  ipField = [self entry:NSMakeRect(fx, y + 2 * (rowH + rowGap), fieldW - 50, rowH)];
   [c addSubview:ipField];
-  [c addSubview:[self label:@"/" frame:NSMakeRect(232, 76, 10, 20)]];
-  prefixField = [self entry:NSMakeRect(242, 74, 36, 22)];
+  [c addSubview:[self label:@"/" frame:NSMakeRect(fx + fieldW - 48, y + 2 * (rowH + rowGap) + 2, 10, 18)]];
+  prefixField = [self entry:NSMakeRect(fx + fieldW - 36, y + 2 * (rowH + rowGap), 36, rowH)];
   [c addSubview:prefixField];
 
-  [c addSubview:[self rightLabel:_(@"Gateway:") frame:NSMakeRect(2, 46, 96, 20)]];
-  gatewayField = [self entry:NSMakeRect(100, 44, 130, 22)];
+  gatewayField = [self entry:NSMakeRect(fx, y + rowH + rowGap, fieldW, rowH)];
   [c addSubview:gatewayField];
 
-  [c addSubview:[self rightLabel:_(@"DNS:") frame:NSMakeRect(2, 16, 96, 20)]];
-  dnsField = [self entry:NSMakeRect(100, 14, 178, 22)];
+  dnsField = [self entry:NSMakeRect(fx, y, fieldW, rowH)];
   [c addSubview:dnsField];
 
-  applyButton = [self button:_(@"Apply") frame:NSMakeRect(284, 13, 64, 24) action:@selector(applyWired:)];
+  applyButton = [self button:_(@"Apply")
+                       frame:NSMakeRect(x + groupW - applyW, y - 1, applyW, rowH + 2)
+                      action:@selector(applyWired:)];
   [c addSubview:applyButton];
 
   [ipField setNextKeyView:prefixField];
@@ -303,34 +339,33 @@ static NSString *firstLine(NSString *s)
   [dnsField setNextKeyView:ipField];
 }
 
+// The networks fill the box; the buttons in a column at the right, the
+// wireless switch at its foot; the same margin all around
 - (void)makeWifiBox
 {
   NSView *c;
+  NSSize cs;
   NSScrollView *sv;
   NSTableColumn *col;
   struct { NSString *ident; NSString *title; CGFloat width; } cols[] = {
-    {@"inuse", @"", 14},
-    {@"ssid", _(@"Network"), 122},
+    {@"inuse", @"", 16},
+    {@"ssid", _(@"Network"), 100},
     {@"signal", _(@"Signal"), 42},
-    {@"security", _(@"Security"), 60},
+    {@"security", _(@"Security"), 58},
   };
+  CGFloat m = 6, gap = 8, bh = 24, bw, tableW;
+  NSFont *font = [NSFont systemFontOfSize:12];
   int i;
 
   wifiBox = [self box:_(@"Wireless")];
   c = [wifiBox contentView];
+  cs = [c frame].size;
 
-  radioSwitch = [[[NSButton alloc] initWithFrame:NSMakeRect(266, 2, 92, 20)] autorelease];
-  [radioSwitch setButtonType:NSSwitchButton];
-  [radioSwitch setTitle:_(@"Use wireless")];
-  [radioSwitch setTarget:self];
-  [radioSwitch setAction:@selector(radioChanged:)];
-  [radioSwitch setRefusesFirstResponder:YES];
-  [c addSubview:radioSwitch];
+  bw = fmax(84, [self widthOf:@[ _(@"Scan"), _(@"Connect..."), _(@"Forget") ] font:font] + 24);
+  bw = fmax(bw, [self widthOf:@[ _(@"Use wireless") ] font:font] + 22);
+  tableW = cs.width - 2 * m - gap - bw;
 
-  scanButton = [self button:_(@"Scan") frame:NSMakeRect(268, 104, 80, 24) action:@selector(scan:)];
-  [c addSubview:scanButton];
-
-  sv = [[[NSScrollView alloc] initWithFrame:NSMakeRect(2, 0, 262, 128)] autorelease];
+  sv = [[[NSScrollView alloc] initWithFrame:NSMakeRect(m, m, tableW, cs.height - 2 * m)] autorelease];
   [sv setHasVerticalScroller:YES];
   [sv setBorderType:NSBezelBorder];
   wifiTable = [[[NSTableView alloc] initWithFrame:[[sv contentView] bounds]] autorelease];
@@ -339,6 +374,7 @@ static NSString *firstLine(NSString *s)
     [[col headerCell] setStringValue:cols[i].title];
     [col setWidth:cols[i].width];
     [col setEditable:NO];
+    [col setResizable:(i == 1)];
     [wifiTable addTableColumn:col];
   }
   [wifiTable setDataSource:self];
@@ -349,11 +385,44 @@ static NSString *firstLine(NSString *s)
   [wifiTable setAllowsMultipleSelection:NO];
   [sv setDocumentView:wifiTable];
   [c addSubview:sv];
-
-  joinButton = [self button:_(@"Connect...") frame:NSMakeRect(268, 74, 80, 24) action:@selector(join:)];
+  scanButton = [self button:_(@"Scan")
+                      frame:NSMakeRect(cs.width - m - bw, cs.height - m - bh, bw, bh)
+                     action:@selector(scan:)];
+  [c addSubview:scanButton];
+  joinButton = [self button:_(@"Connect...")
+                      frame:NSMakeRect(cs.width - m - bw, cs.height - m - 2 * bh - 6, bw, bh)
+                     action:@selector(join:)];
   [c addSubview:joinButton];
-  forgetButton = [self button:_(@"Forget") frame:NSMakeRect(268, 44, 80, 24) action:@selector(forget:)];
+  forgetButton = [self button:_(@"Forget")
+                        frame:NSMakeRect(cs.width - m - bw, cs.height - m - 3 * bh - 12, bw, bh)
+                       action:@selector(forget:)];
   [c addSubview:forgetButton];
+
+  radioSwitch = [[[NSButton alloc] initWithFrame:NSMakeRect(cs.width - m - bw, m, bw, 20)] autorelease];
+  [radioSwitch setButtonType:NSSwitchButton];
+  [radioSwitch setTitle:_(@"Use wireless")];
+  [radioSwitch setTarget:self];
+  [radioSwitch setAction:@selector(radioChanged:)];
+  [radioSwitch setRefusesFirstResponder:YES];
+  [c addSubview:radioSwitch];
+}
+
+// The name column takes what the others leave (once the table is on screen:
+// before, its visible width is not settled)
+- (void)fitNetworkColumns
+{
+  NSTableColumn *name = [wifiTable tableColumnWithIdentifier:@"ssid"];
+  CGFloat width = NSWidth([[[wifiTable enclosingScrollView] contentView] bounds]);
+
+  for (NSTableColumn *col in [wifiTable tableColumns]) {
+    if (col != name)
+      width -= [col width];  // (the spacing is inside the widths)
+  }
+  width -= 1;
+  if (width > 40 && fabs(width - [name width]) >= 1) {
+    [name setWidth:floor(width)];
+    [wifiTable tile];
+  }
 }
 
 - (NSView *)view
@@ -363,27 +432,37 @@ static NSString *firstLine(NSString *s)
 
   view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 380, 210)];
 
-  [view addSubview:[self rightLabel:_(@"Device:") frame:NSMakeRect(2, 185, 42, 20)]];
-  devicePopUp = [[[NSPopUpButton alloc] initWithFrame:NSMakeRect(46, 184, 140, 22)] autorelease];
+  // the top row spans the box below: from its left edge to its right one
+  {
+    CGFloat lw = [self widthOf:@[ _(@"Device:") ] font:[NSFont systemFontOfSize:12]] + 4;
+    CGFloat bw = fmax(74, [self widthOf:@[ _(@"Connect"), _(@"Disconnect") ]
+                                  font:[NSFont systemFontOfSize:12]] + 24);
+    CGFloat px = 8 + lw + 4, gx;
+
+    [view addSubview:[self label:_(@"Device:") frame:NSMakeRect(6, 186, lw + 4, 18)]];
+    devicePopUp = [[[NSPopUpButton alloc] initWithFrame:NSMakeRect(px, 184, 140, 22)] autorelease];
+    gx = px + 140 + 8;
+    gauge = [[[NetworkGauge alloc] initWithFrame:NSMakeRect(gx, 184, 372 - bw - 8 - gx, 22)]
+        autorelease];
+    connectButton = [self button:_(@"Connect") frame:NSMakeRect(372 - bw, 183, bw, 24)
+                          action:@selector(toggleConnection:)];
+  }
   [devicePopUp setTarget:self];
   [devicePopUp setAction:@selector(deviceChanged:)];
   [devicePopUp setRefusesFirstResponder:YES];
   [view addSubview:devicePopUp];
 
-  gauge = [[[NetworkGauge alloc] initWithFrame:NSMakeRect(192, 184, 104, 22)] autorelease];
   [view addSubview:gauge];
-  connectButton = [self button:_(@"Connect") frame:NSMakeRect(300, 183, 74, 24)
-                        action:@selector(toggleConnection:)];
   [view addSubview:connectButton];
 
   [self makeWiredBox];
   [self makeWifiBox];
 
   // the bottom line: the address, or a message in its place
-  addressField = [self label:@"" frame:NSMakeRect(8, 2, 364, 18)];
+  addressField = [self label:@"" frame:NSMakeRect(6, 2, 368, 18)];
   [addressField setFont:[NSFont systemFontOfSize:11]];
   [view addSubview:addressField];
-  messageField = [self label:@"" frame:NSMakeRect(8, 2, 364, 18)];
+  messageField = [self label:@"" frame:NSMakeRect(6, 2, 368, 18)];
   [messageField setFont:[NSFont systemFontOfSize:11]];
   [view addSubview:messageField];
 
@@ -495,6 +574,8 @@ static NSString *firstLine(NSString *s)
     [wiredBox removeFromSuperview];
     [wifiBox removeFromSuperview];
     [view addSubview:box];
+    if (box == wifiBox)
+      [self fitNetworkColumns];
   }
 
   if (d == nil) {
