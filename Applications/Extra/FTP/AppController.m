@@ -61,6 +61,39 @@
   [super dealloc];
 }
 
+/* Widen push buttons whose localized title does not fit, keeping their
+   right edge (the panels' buttons sit in a right-aligned row).  The gorm
+   has no outlets for them, so walk the view tree. */
+static void fitButtonsKeepRight(NSView *view)
+{
+  NSEnumerator *e = [[view subviews] objectEnumerator];
+  NSView *v;
+
+  while ((v = [e nextObject]) != nil)
+    {
+      NSButton *b;
+      NSRect f;
+      CGFloat need;
+
+      if (![v isKindOfClass: [NSButton class]])
+        {
+          fitButtonsKeepRight(v);
+          continue;
+        }
+      b = (NSButton *)v;
+      if ([b image] != nil || [[b title] length] == 0)
+        continue;   /* switches, radio buttons, arrows */
+      f = [b frame];
+      need = ceil([[b cell] cellSize].width) + 4;
+      if (need > f.size.width)
+        {
+          f.origin.x -= need - f.size.width;
+          f.size.width = need;
+          [b setFrame:f];
+        }
+    }
+}
+
 - (void)awakeFromNib
 {
   NSMenu *menu;
@@ -73,6 +106,8 @@
   [connAnon setTitle:NSLocalizedString(@"Anonymous", @"Anonymous connection")];
   [connCancelButt setTitle:NSLocalizedString(@"Cancel", @"Cancel")];
   [connConnectButt setTitle:NSLocalizedString(@"Connect (action)", @"Connect (action)")];
+  fitButtonsKeepRight([connectPanel contentView]);
+  fitButtonsKeepRight([prefPanel contentView]);
   
   /* main window */
   [[localPath itemAtIndex:0] setTitle:NSLocalizedString(@"local view", @"local view")];
