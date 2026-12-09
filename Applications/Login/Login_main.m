@@ -163,6 +163,11 @@ void setupDisplays()
       mainDisplay = display;
     }
   }
+  // NEXTSPACE-J: a laptop's built-in display alone (no other display) was
+  // left out above: the login panel had no main display (and no scale factor)
+  if (mainDisplay == nil && [displays count] > 0) {
+    mainDisplay = [displays objectAtIndex:0];
+  }
   [screen setMainDisplay:mainDisplay];
 
   // NEXTSPACE-J: the login panel at the scale factor for the main display's
