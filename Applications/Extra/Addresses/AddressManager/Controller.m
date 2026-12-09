@@ -80,6 +80,60 @@
     object: nil];
 }
 
+/* Widen push buttons whose localized title does not fit ("Group" is
+   wider in Japanese).  A button keeps its left edge; buttons right next
+   to it in the same row move along. */
+static NSComparisonResult byX(id a, id b, void *ctx)
+{
+  CGFloat xa = NSMinX([a frame]), xb = NSMinX([b frame]);
+  return xa < xb ? NSOrderedAscending : (xa > xb ? NSOrderedDescending
+                                                 : NSOrderedSame);
+}
+
+static void fitButtonRows(NSView *view)
+{
+  NSMutableArray *buttons = [NSMutableArray array];
+  NSEnumerator *e = [[view subviews] objectEnumerator];
+  NSView *v;
+  NSUInteger i, j;
+
+  while ((v = [e nextObject]) != nil)
+    {
+      if ([v isKindOfClass: [NSButton class]])
+        {
+          if ([(NSButton *)v image] == nil && [[(NSButton *)v title] length])
+            [buttons addObject: v];
+        }
+      else
+        fitButtonRows(v);
+    }
+  [buttons sortUsingFunction: byX context: NULL];
+  for (i = 0; i < [buttons count]; i++)
+    {
+      NSButton *b = [buttons objectAtIndex: i];
+      NSRect f = [b frame];
+      CGFloat need = ceil([[b cell] cellSize].width) + 4;
+      CGFloat delta = need - f.size.width, edge = NSMaxX(f);
+
+      if (delta <= 0)
+        continue;
+      f.size.width = need;
+      [b setFrame: f];
+      for (j = i + 1; j < [buttons count]; j++)
+        {
+          NSButton *n = [buttons objectAtIndex: j];
+          NSRect nf = [n frame];
+
+          if (NSMinY(nf) != NSMinY(f) || NSMinX(nf) - edge > 12)
+            continue;
+          edge = NSMaxX(nf);
+          nf.origin.x += delta;
+          [n setFrame: nf];
+        }
+    }
+  [view setNeedsDisplay: YES];
+}
+
 - (void) awakeFromNib
 {
   NSString *filename;
@@ -98,6 +152,7 @@
       exit(-1);
     }
 
+  fitButtonRows([[groupsBrowser window] contentView]);
   [[groupsBrowser window] setFrameAutosaveName: @"Addresses"];
   [[groupsBrowser window] setFrameUsingName: @"Addresses"];
   [prefsPanel setFrameAutosaveName: @"Preferences"];

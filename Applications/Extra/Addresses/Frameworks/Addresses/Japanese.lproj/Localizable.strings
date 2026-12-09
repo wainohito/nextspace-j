@@ -25,7 +25,7 @@
 "Existing person?" = "\U65E2\U5B58\U306E\U4EBA\U7269?";
 "Export %d records to..." = "%d \U4EF6\U3092\U66F8\U304D\U51FA\U3057...";
 "Export '%@' to..." = "\U300C%@\U300D\U3092\U66F8\U304D\U51FA\U3057...";
-"Group" = "\U30B0\U30EB\U30FC\U30D7\U5316";
+"Group" = "\U30B0\U30EB\U30FC\U30D7";
 "Groups" = "\U30B0\U30EB\U30FC\U30D7";
 "Import..." = "\U8AAD\U307F\U8FBC\U307F...";
 "Insert anyway" = "\U305D\U308C\U3067\U3082\U633F\U5165";

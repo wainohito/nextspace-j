@@ -4,8 +4,13 @@
 usage: make-lproj.py <dict.json>[,<dict2.json>...] <dir> [<dir> ...]
        make-lproj.py <dict.json>[,...] --dump <dir> ...   (list untranslated)
 
-Dictionaries are merged left to right.  "_exclude": {"X.gorm": [...], "*": [...]}
-lists gorm strings that must stay English (values used as identifiers).
+Dictionaries are merged left to right.  "_exclude": {"X.gorm": [...], "App/X.gorm": [...], "*": [...]}
+lists gorm strings that must stay English (values used as identifiers, or
+labels kept English on purpose).  A key with a "/" matches the end of the
+gorm's path (e.g. "Calculator/English.lproj/MainMenu.gorm").
+"_override": {"Extra/Addresses": {"Group": "...", ...}} gives translations
+used only under directories whose path ends with the key (a word that is a
+verb in one app and a noun in another).
 
 * *.gorm      : strings are exported with gormtool, translated with the
                 dictionary and imported into a copy saved in Japanese.lproj.
@@ -139,9 +144,14 @@ def parse_pairs(path):
     return pairs
 
 
-def excluded(d, gormname):
+def excluded(d, gormpath):
     ex = d.get("_exclude", {})
-    return set(ex.get("*", [])) | set(ex.get(gormname, []))
+    name = os.path.basename(gormpath)
+    out = set(ex.get("*", [])) | set(ex.get(name, []))
+    for k, v in ex.items():
+        if "/" in k and os.path.normpath(gormpath).endswith(os.sep + os.path.normpath(k)):
+            out |= set(v)
+    return out
 
 
 def write_tables(en, ja, d, tables):
@@ -180,7 +190,7 @@ def process_lproj(en, d, warns, missing, ckeys, tables=None):
                 for k in keys:
                     if k.strip() and k not in d and re.search(r"[A-Za-z]{2}", k):
                         missing.add(k)
-                skip = excluded(d, name)
+                skip = excluded(d, src)
                 lines = translate_keys([k for k in keys if k not in skip], d, src, warns)
                 imp = os.path.join(tmp, "ja.strings")
                 open(imp, "w", encoding="utf-8").write("\n".join(lines) + "\n")
@@ -241,7 +251,7 @@ def dump(d, tops):
                         exp = os.path.join(tmp, "en.strings")
                         gormtool("--read", os.path.abspath(src), "--export-strings-file", exp)
                         if os.path.exists(exp):
-                            skip = excluded(d, name)
+                            skip = excluded(d, src)
                             for k in parse_strings(exp):
                                 if k not in skip:
                                     found.setdefault(k, name)
@@ -258,7 +268,7 @@ def main():
     for jf in sys.argv[1].split(","):      # later files override earlier ones
         part = json.load(open(jf, encoding="utf-8"))
         for k, v in part.items():
-            if k in ("_exclude",) and k in d:
+            if k in ("_exclude", "_override") and k in d:
                 for g, lst in v.items():
                     d[k].setdefault(g, []).extend(lst)
             elif k == "_code_keys" and k in d:
@@ -269,7 +279,12 @@ def main():
         dump(d, sys.argv[3:])
         return
     warns, missing = [], set()
+    base = d
     for top in sys.argv[2:]:
+        d = dict(base)
+        for suffix, tr in base.get("_override", {}).items():
+            if os.path.abspath(top).endswith(os.sep + os.path.normpath(suffix)):
+                d.update(tr)
         ckeys = code_keys(top) | set(d.get("_code_keys", []))
         tables = code_tables(top)
         unused = sorted(k for k in ckeys if k not in d and re.search(r"[A-Za-z]{2}", k))

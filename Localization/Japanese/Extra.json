@@ -1,4 +1,10 @@
 {
+"_exclude": {
+  "Calculator/English.lproj/MainMenu.gorm": ["Degree", "Radian", "Gradient", "Off", "Log"]
+},
+"_override": {
+  "Extra/Addresses": {"Group": "グループ"}
+},
 "_comment": "Applications/Extra (gs-desktop apps). Protocol names, value strings (YES/NO, string, number, charging...), function names and sample texts stay English.",
 "1. Init System Services ": "1. システムサービスの初期化 ",
 "2. Launch Dock": "2. Dock の起動",
