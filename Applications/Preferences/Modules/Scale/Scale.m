@@ -146,6 +146,12 @@ static NSString *percentString(CGFloat v)
     [noteField setStringValue:_(@"The new scale takes effect when you log in next time.")];
 }
 
+// Nothing to do when the slider is at the suggested scale already
+- (void)updateSuggestionButton
+{
+  [suggestionButton setEnabled:(suggested > 0 && fabs(suggested - [slider floatValue]) > 0.001)];
+}
+
 - (NSView *)view
 {
   NSBox *box;
@@ -190,7 +196,7 @@ static NSString *percentString(CGFloat v)
   suggestionField = [self label:@"" frame:NSMakeRect(14, 8, 210, 22)];
   [[box contentView] addSubview:suggestionField];
   suggestionButton = [[[NSButton alloc] initWithFrame:NSMakeRect(230, 6, 110, 24)] autorelease];
-  [suggestionButton setTitle:_(@"Use It")];
+  [suggestionButton setTitle:_(@"Use Suggested")];
   [suggestionButton setTarget:self];
   [suggestionButton setAction:@selector(useSuggestion:)];
   [suggestionButton setRefusesFirstResponder:YES];
@@ -213,6 +219,7 @@ static NSString *percentString(CGFloat v)
     [suggestionButton setEnabled:NO];
   }
   [self updateNote];
+  [self updateSuggestionButton];
 
   return view;
 }
@@ -227,6 +234,7 @@ static NSString *percentString(CGFloat v)
   [valueField setStringValue:percentString(v)];
   [self saveScale:v];
   [self updateNote];
+  [self updateSuggestionButton];
 }
 
 - (void)useSuggestion:(id)sender
