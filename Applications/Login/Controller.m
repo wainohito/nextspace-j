@@ -559,8 +559,11 @@ int ConversationFunction(int num_msg, const struct pam_message **msg, struct pam
   NSLog(@"awakeFromNib");
 
   // Adjust window size to background image size
+  // (the image size is in points, the frame in pixels at a scale factor)
   rect = [window frame];
-  rect.size = [[panelImageView image] size];
+  rect.size = [window frameRectForContentRect:NSMakeRect(0, 0, [[panelImageView image] size].width,
+                                                         [[panelImageView image] size].height)]
+                  .size;
   [window setFrame:rect display:NO];
 
   [shutDownBtn setRefusesFirstResponder:YES];

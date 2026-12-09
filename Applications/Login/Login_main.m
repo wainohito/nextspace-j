@@ -165,6 +165,23 @@ void setupDisplays()
   }
   [screen setMainDisplay:mainDisplay];
 
+  // NEXTSPACE-J: the login panel at the scale factor for the main display's
+  // resolution (96 dpi is 1.0; 1.25 to 2.0 in quarters), as a new user's
+  // session starts (nextspace-autostart). Registered, so a GSScaleFactor
+  // in root's defaults wins.
+  if (mainDisplay != nil && mainDisplay.physicalSize.width >= 100 &&
+      NSWidth(mainDisplay.frame) > 0) {
+    CGFloat dpi = NSWidth(mainDisplay.frame) / (mainDisplay.physicalSize.width / 25.4);
+    CGFloat scale = floor(dpi / 96 * 4 + 0.5) / 4;
+    if (scale > 2.0)
+      scale = 2.0;
+    if (scale > 1.0) {
+      NSLog(@"setupDisplays() - %.0f dpi: scale factor %.2f", dpi, scale);
+      [[NSUserDefaults standardUserDefaults]
+          registerDefaults:@{@"GSScaleFactor" : [NSNumber numberWithFloat:scale]}];
+    }
+  }
+
   xDisplay = XOpenDisplay(NULL);
   xRootWindow = RootWindow(xDisplay, DefaultScreen(xDisplay));
   XWarpPointer(xDisplay, None, xRootWindow, 0, 0, 0, 0, (int)mainDisplay.frame.origin.x + 50,
