@@ -96,6 +96,12 @@
 
   if (superview != nil) {
     float  stringWidth = [[self font] widthOfString:string];
+    // NEXTSPACE-J: at a scale factor (GSScaleFactor) the width has a fraction
+    // and the label exactly as wide as the string wrapped its last character
+    // to the next (hidden) line ("Application" for "Applications")
+    if (stringWidth != floorf(stringWidth)) {
+      stringWidth = ceilf(stringWidth) + 1;
+    }
     NSRect oldFrame, newFrame;
     NSRect superFrame = [superview frame];
     NSRect iconFrame = [icon frame];
