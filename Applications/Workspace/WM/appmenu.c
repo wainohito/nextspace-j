@@ -1038,10 +1038,16 @@ void wApplicationMenuSetKeyGrabs(WWindow *wwin)
 
 Bool wApplicationMenuHandleKeyPress(WWindow *focused_window, XEvent *event)
 {
-  WApplication *wapp = wApplicationForWindow(focused_window);
+  WApplication *wapp;
   WMenuItem *item;
   WMenuItem *parent_item = NULL;
   unsigned int modifiers;
+
+  /* No focused window yet: a key pressed while windows are managed at start */
+  if (focused_window == NULL) {
+    return False;
+  }
+  wapp = wApplicationForWindow(focused_window);
 
   /* WMLogInfo("App menu key press. Modifier: %x Key: %x", modifiers, keycode); */
 

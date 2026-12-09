@@ -554,6 +554,12 @@ static void _handleMapRequest(XEvent *ev)
       wUnhideApplication(wapp, False, False);
     }
 
+    /* the window can be destroyed while deiconifying (pending events) */
+    wwin = wWindowFor(window);
+    if (wwin == NULL) {
+      return;
+    }
+
     /* extra focus steps for GNUstep applications */
     if (wwin->flags.is_gnustep) {
       if (WINDOW_LEVEL(wwin) == NSMainMenuWindowLevel && wwin->flags.mapped == 0) {
@@ -663,13 +669,20 @@ static void _handleDestroyNotify(XEvent *event)
        and remove app's information structure (WApplication). */
     if (window == app->main_window) {
       int window_count = CFArrayGetCount(app->windows);
+      Window *clients = wmalloc(sizeof(Window) * (window_count + 1));
 
+      /* Unmanaging a window may leave it in app->windows or unmanage others
+         (transients): go by the client windows still managed. */
       for (int i = 0; i < window_count; i++) {
-        wwin = (WWindow *)CFArrayGetValueAtIndex(app->windows, 0);
-        if (wwin->client_win != app->main_window) {
+        clients[i] = ((WWindow *)CFArrayGetValueAtIndex(app->windows, i))->client_win;
+      }
+      for (int i = 0; i < window_count; i++) {
+        wwin = wWindowFor(clients[i]);
+        if (wwin && clients[i] != app->main_window) {
           wUnmanageWindow(wwin, False, True);
         }
       }
+      wfree(clients);
     }
     wApplicationDestroy(app);
   }
