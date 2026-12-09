@@ -69,7 +69,7 @@
 - (void) __sendConfig {
   NSMutableString* cfg = [NSMutableString string];
   float zoom = [[NSUserDefaults standardUserDefaults] floatForKey: @"zoom_factor"];
-  float gsscale = [[NSUserDefaults standardUserDefaults] floatForKey: @"GSScaleFactor"];
+  float gsscale = [[NSScreen mainScreen] userSpaceScaleFactor];  // the session's factor
 
   if (gsscale < 0.2) gsscale = 1.0;
   if (zoom < 0.2) zoom = 1.0;
@@ -324,7 +324,7 @@
 
   [[NSUserDefaults standardUserDefaults] setFloat:viewZoom forKey: @"zoom_factor"];
 
-  float gsscale = [[NSUserDefaults standardUserDefaults] floatForKey: @"GSScaleFactor"];
+  float gsscale = [[NSScreen mainScreen] userSpaceScaleFactor];  // the session's factor
   if (gsscale < 0.2) gsscale = 1.0;
 
   [self sendCommand:[NSString stringWithFormat:@"ZOOM:%f", (viewZoom*gsscale)]];

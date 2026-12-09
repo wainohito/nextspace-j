@@ -1,0 +1,50 @@
+# NEXTSPACE-J: NSScreen -userSpaceScaleFactor returns the session's scale factor:
+# GSScaleFactor is read once (Preferences > Scale saves the factor for the
+# next session; running applications must not change their scale).
+--- a/Source/NSScreen.m
++++ b/Source/NSScreen.m
+@@ -415,12 +415,27 @@
+ 
+ - (CGFloat) userSpaceScaleFactor
+ {
+-  NSNumber *factor = [[NSUserDefaults standardUserDefaults]
+-		       objectForKey: @"GSScaleFactor"];
++  /* NEXTSPACE-J: the scale factor of the session.  It is read once: the
++     defaults change when Preferences > Scale saves a new factor (for the
++     next session), and a running application must not start drawing at it
++     (its windows and the window manager's frames would no longer match). */
++  static CGFloat sessionFactor = 0.0;
++  NSNumber *factor;
+ 
++  if (sessionFactor > 0.0)
++    {
++      return sessionFactor;
++    }
++  factor = [[NSUserDefaults standardUserDefaults]
++             objectForKey: @"GSScaleFactor"];
+   if (factor != nil)
+     {
+-      return [factor floatValue];
++      sessionFactor = [factor floatValue];
++      if (sessionFactor <= 0.0)
++        {
++          sessionFactor = 1.0;
++        }
++      return sessionFactor;
+     }
+   else
+     {    
+@@ -429,7 +444,12 @@
+       {
+         NSSize dpi = [GSCurrentServer() resolutionForScreen: _screenNumber];
+         // average the width and height
+-        return (dpi.width + dpi.height) / 144.0;
++        sessionFactor = (dpi.width + dpi.height) / 144.0;
++        if (sessionFactor <= 0.0)
++          {
++            sessionFactor = 1.0;
++          }
++        return sessionFactor;
+       }
+       else
+       {

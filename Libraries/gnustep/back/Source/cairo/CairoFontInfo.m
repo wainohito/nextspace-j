@@ -48,8 +48,13 @@ void set_font_options(cairo_font_options_t *options)
   cairo_hint_metrics_t metrics = CAIRO_HINT_METRICS_ON;
   cairo_hint_style_t style = CAIRO_HINT_STYLE_NONE;
   int hinting = [ud integerForKey:@"GSFontHinting"];
-  float scale = [ud floatForKey:@"GSScaleFactor"];
+  /* NEXTSPACE-J: the scale factor of the session (read once: Preferences >
+     Scale changes the defaults for the next session) */
+  static float scale = -1.0f;
   int subpixel = 0;
+
+  if (scale < 0.0f)
+    scale = [ud floatForKey:@"GSScaleFactor"];
 
   if (hinting == 0) {
     /*

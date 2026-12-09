@@ -4151,8 +4151,12 @@ static NSSize _screenSize(Display *dpy, int screen) {
   if (status) {
     /* NEXTSPACE-J: the window manager gives the size in pixels, at the scale
        factor (GSScaleFactor); applications draw in points. */
-    CGFloat scale = [[NSUserDefaults standardUserDefaults] floatForKey:@"GSScaleFactor"];
+    /* (the session's factor, read once: see NSScreen) */
+    static CGFloat scale = -1.0;
     CGFloat w = xiconsize[0].max_width, h = xiconsize[0].max_height;
+
+    if (scale < 0)
+      scale = [[NSUserDefaults standardUserDefaults] floatForKey:@"GSScaleFactor"];
 
     if (scale > 0 && scale != 1.0) {
       w = floor(w / scale + 0.5);
