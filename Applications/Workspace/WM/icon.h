@@ -58,6 +58,8 @@ typedef struct WIcon {
 
   CFRunLoopTimerRef handlerID; /* timer handler ID for cycling select
                                 * color */
+
+  void *dockapp_scale;         /* NEXTSPACE-J: the enlarged dockapp (dockappscale.c) */
 } WIcon;
 
 WIcon *icon_create_for_dock(WScreen *scr, const char *command, const char *wm_instance,

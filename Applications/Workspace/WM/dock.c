@@ -62,6 +62,7 @@
 #include "actions.h"
 #include "stacking.h"
 #include "dock.h"
+#include "dockappscale.h"
 #include "properties.h"
 #include "menu.h"
 #include "client.h"
@@ -3812,6 +3813,10 @@ static void iconMouseDown(WObjDescriptor *desc, XEvent *event)
   WMLogInfo("Dock iconMouseDown");
 
   if (aicon->flags.editing || WCHECK_STATE(WSTATE_MODAL))
+    return;
+
+  /* NEXTSPACE-J: a click on an enlarged dockapp goes to the dockapp */
+  if (wDockappScaleButtonPress(aicon->icon, event))
     return;
 
   scr->last_dock = dock;

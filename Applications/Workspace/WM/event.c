@@ -77,6 +77,7 @@
 #include "shutdown.h"
 #include "misc.h"
 #include "event.h"
+#include "dockappscale.h"
 #include "winmenu.h"
 #include "switchmenu.h"
 #include "iconyard.h"
@@ -324,6 +325,10 @@ void DispatchEvent(XEvent *event)
     return;
 
   _saveTimestamp(event);
+
+  /* NEXTSPACE-J: damage and pointer motion of the enlarged dockapps */
+  if (wDockappScaleHandleEvent(event))
+    return;
   switch (event->type) {
     case MapRequest:
       _handleMapRequest(event);

@@ -47,6 +47,7 @@
 #include "icon.h"
 #include "application.h"
 #include "appicon.h"
+#include "dockappscale.h"
 #include "actions.h"
 #include "stacking.h"
 #include "dock.h"
@@ -559,6 +560,10 @@ void appIconMouseDown(WObjDescriptor *desc, XEvent *event)
   WMLogInfo("[appicon.c] Appicon Mouse Down\n");
 
   if (aicon->flags.editing || WCHECK_STATE(WSTATE_MODAL))
+    return;
+
+  /* NEXTSPACE-J: a click on an enlarged dockapp goes to the dockapp */
+  if (wDockappScaleButtonPress(aicon->icon, event))
     return;
 
   if (wEventIsDoubleClick(scr, event)) {

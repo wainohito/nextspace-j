@@ -58,6 +58,7 @@
 #include "application.h"
 #include "defaults.h"
 #include "appicon.h"
+#include "dockappscale.h"
 #include "wmspec.h"
 #include "misc.h"
 #include "startup.h"
@@ -255,6 +256,8 @@ void wIconDestroy(WIcon *icon)
 
   if (icon->handlerID)
     WMDeleteTimerHandler(icon->handlerID);
+
+  wDockappScaleDetach(icon);
 
   if (icon->icon_win) {
     int x = 0, y = 0;
@@ -699,6 +702,7 @@ void update_icon_pixmap(WIcon *icon)
     icon_update_pixmap(icon, NULL);
     set_dockapp_in_icon(icon);
   } else {
+    wDockappScaleDetach(icon);
     /* Create the pixmap even if `file_image` is NULL */
     icon_update_pixmap(icon, icon->file_image);
   }
@@ -773,6 +777,10 @@ static void set_dockapp_in_icon(WIcon *icon)
 
   /* Set the background pixmap */
   XSetWindowBackgroundPixmap(dpy, icon->core->window, scr->icon_tile_pixmap);
+
+  /* NEXTSPACE-J: a 64-pixel dockapp is drawn enlarged in a scaled tile */
+  if (wDockappScaleAttach(icon))
+    return;
 
   /* Set the icon border */
   XSetWindowBorderWidth(dpy, icon->icon_win, 0);
@@ -867,6 +875,8 @@ void wIconPaint(WIcon *icon)
   if (icon->selected)
     XDrawRectangle(dpy, icon->core->window, scr->icon_select_gc, 0, 0, icon->core->width - 1,
                    icon->core->height - 1);
+
+  wDockappScalePaint(icon);
 }
 
 /******************************************************************/

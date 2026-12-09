@@ -37,6 +37,7 @@ $(APP_NAME)_C_FILES += \
 	$(WM_DIR)/colormap.c \
 	$(WM_DIR)/defaults.c \
 	$(WM_DIR)/dock.c \
+	$(WM_DIR)/dockappscale.c \
 	$(WM_DIR)/event.c \
 	$(WM_DIR)/framewin.c \
 	$(WM_DIR)/geomview.c \
