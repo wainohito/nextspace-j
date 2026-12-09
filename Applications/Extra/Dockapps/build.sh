@@ -71,6 +71,33 @@ for n in $(awk -F'|' '!/^#/ && NF >= 4 && $4 ~ /src/ {gsub(/ /, "", $1); print $
 done
 
 #---------------------------------------------------------------- 2. .app
+# A GTK 3 dockapp is started through a script of the same name in $BINDIR
+# (before /usr/bin in PATH, so the Dock's own launches go through it too):
+# - GDK_CORE_DEVICE_EVENTS=1: on a scaled screen the Dock draws the dockapp
+#   itself and sends it the clicks as core events, which GTK 3 ignores when it
+#   uses XInput 2;
+# - HiDPI (unless "noscale"): on a scaled screen (Xft.dpi over 110) GTK draws
+#   the dockapp at twice the size, icons and text at full resolution, and the
+#   Dock (WM/dockappscale.c) shrinks it to the icon tile.  GTK takes 96 dpi
+#   here (there is no XSETTINGS manager), so GDK_SCALE=2 doubles the text too.
+gtk3_shim() {  # prog real-path [noscale]
+  local scale_lines='dpi=$(xrdb -query 2>/dev/null | sed -n "s/^Xft\.dpi:[[:space:]]*\([0-9]*\).*/\1/p" | head -1)
+if [ -z "$GDK_SCALE" ] && [ "${dpi:-96}" -gt 110 ]; then
+  export GDK_SCALE=2
+fi'
+  [ "$3" = noscale ] && scale_lines="# its fixed-size picture gains nothing from GDK_SCALE"
+  $SUDO mkdir -p "$DESTDIR$BINDIR"
+  $SUDO tee "$DESTDIR$BINDIR/$1" >/dev/null <<EOF
+#!/bin/bash
+# $1: starts $2 (GTK 3) for NEXTSPACE; made by
+# Applications/Extra/Dockapps/build.sh (see gtk3_shim there).
+export GDK_CORE_DEVICE_EVENTS=1
+$scale_lines
+exec -a "$1" "$2" "\$@"
+EOF
+  $SUDO chmod 755 "$DESTDIR$BINDIR/$1"
+}
+
 STAGE="$BUILD/Dockapps"
 mkdir -p "$STAGE"
 while IFS='|' read -r name cmd wmclass source desc; do
@@ -89,6 +116,14 @@ while IFS='|' read -r name cmd wmclass source desc; do
     echo "Skipping $name ($prog not installed)"
     continue
   fi
+  # (wmcliphist only shows a fixed-size picture: doubling its window leaves
+  # a black border around the picture and makes nothing sharper)
+  for real in "/usr/bin/$prog" "/usr/games/$prog"; do
+    if [ -x "$real" ] && ldd "$real" 2>/dev/null | grep -q 'libgtk-3\.so'; then
+      gtk3_shim "$prog" "$real" $([ "$prog" = wmcliphist ] && echo noscale)
+      break
+    fi
+  done
   app="$STAGE/$name.app"
   mkdir -p "$app/Resources"
   cat > "$app/$wmclass" <<EOF

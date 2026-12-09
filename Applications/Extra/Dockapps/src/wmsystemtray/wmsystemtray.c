@@ -611,6 +611,14 @@ static void create_dock_windows(int argc, char **argv){
         XChangeProperty(display, mainwin[i], _NET_WM_PID, XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&pid, 1);
         XSetWMClientMachine(display, iconwin[i], &machineName);
         XChangeProperty(display, iconwin[i], _NET_WM_PID, XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&pid, 1);
+        {
+            /* NEXTSPACE-J: drawn at the tile's scale already, so the Dock
+               (Workspace WM/dockappscale.c) leaves it as it is.  The value
+               is the scale in hundredths. */
+            Atom scaled = XInternAtom(display, "_NEXTSPACE_DOCKAPP_SCALED", False);
+            long v = (long)(scale * 100 + 0.5);
+            XChangeProperty(display, iconwin[i], scaled, XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&v, 1);
+        }
 
         if(!nonwmaker || bgcolor == NULL){
             XSetWindowBackgroundPixmap(display, iconwin[i], ParentRelative);

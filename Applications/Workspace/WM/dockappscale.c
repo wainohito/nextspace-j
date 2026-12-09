@@ -15,6 +15,15 @@
  * crossings are sent as well (hover effects).  Presses with the Command
  * modifier, and presses where the dockapp takes no clicks, are left to the
  * Dock (moving the icon), as before.
+ *
+ * Enlarging: a 64-pixel dockapp is pixel art (XPM).  It is first doubled
+ * with Scale2x, which follows the edges of the pixel art (the digits and the
+ * diagonal lines stay sharp instead of blurring), then brought to the tile
+ * size by Render (bilinear; nothing to do at a scale of 2).  A dockapp drawn
+ * larger than 64 pixels is taken as drawn at twice its size (a GTK 3
+ * dockapp started with GDK_SCALE=2, see Applications/Extra/Dockapps/
+ * build.sh: icons and text at full resolution) and shrunk to the tile's
+ * scale of its size instead.
  */
 
 #include <math.h>
@@ -56,6 +65,12 @@ typedef struct WDockappScale {
   int ox, oy, sw, sh;  /* the enlarged image in the tile */
   Picture src, dst;
   Damage damage;
+  /* enlarging: Scale2x into `big`, drawn by `bigpic` */
+  Visual *visual;
+  int depth;
+  Pixmap big;
+  Picture bigpic;
+  GC gc;
   Window hover;        /* the dockapp window the pointer was last sent to */
   struct WDockappScale *next;
 } WDockappScale;
@@ -166,6 +181,59 @@ static Bool _insideShape(WDockappScale *ds, int x, int y)
   return inside;
 }
 
+/* The dockapp's picture doubled with Scale2x (EPX) into ds->big */
+static void _scale2x(WDockappScale *ds)
+{
+  XErrorHandler old;
+  Pixmap pix;
+  XImage *in = NULL, *out;
+  int w = ds->w, h = ds->h;
+
+  /* The window's pixmap holds its children too.  It is named again each
+     time: it changes when the dockapp is mapped again. */
+  old = XSetErrorHandler(_ignoreXError);
+  pix = XCompositeNameWindowPixmap(dpy, ds->icon_win);
+  if (pix != None) {
+    in = XGetImage(dpy, pix, 0, 0, w, h, AllPlanes, ZPixmap);
+    XFreePixmap(dpy, pix);
+  }
+  XSync(dpy, False);
+  XSetErrorHandler(old);
+  if (!in)
+    return;
+
+  out = XCreateImage(dpy, ds->visual, in->depth, ZPixmap, 0, NULL, 2 * w, 2 * h, 32, 0);
+  if (!out) {
+    XDestroyImage(in);
+    return;
+  }
+  out->data = malloc((size_t)out->bytes_per_line * out->height);
+  for (int y = 0; y < h; y++) {
+    for (int x = 0; x < w; x++) {
+      unsigned long e = XGetPixel(in, x, y);
+      unsigned long b = (y > 0) ? XGetPixel(in, x, y - 1) : e;
+      unsigned long hh = (y < h - 1) ? XGetPixel(in, x, y + 1) : e;
+      unsigned long d = (x > 0) ? XGetPixel(in, x - 1, y) : e;
+      unsigned long f = (x < w - 1) ? XGetPixel(in, x + 1, y) : e;
+      unsigned long e0 = e, e1 = e, e2 = e, e3 = e;
+
+      if (b != hh && d != f) {
+        e0 = (d == b) ? d : e;
+        e1 = (b == f) ? f : e;
+        e2 = (d == hh) ? d : e;
+        e3 = (hh == f) ? f : e;
+      }
+      XPutPixel(out, 2 * x, 2 * y, e0);
+      XPutPixel(out, 2 * x + 1, 2 * y, e1);
+      XPutPixel(out, 2 * x, 2 * y + 1, e2);
+      XPutPixel(out, 2 * x + 1, 2 * y + 1, e3);
+    }
+  }
+  XPutImage(dpy, ds->big, ds->gc, out, 0, 0, 0, 0, 2 * w, 2 * h);
+  XDestroyImage(out);
+  XDestroyImage(in);
+}
+
 void wDockappScalePaint(WIcon *icon)
 {
   WDockappScale *ds;
@@ -175,11 +243,13 @@ void wDockappScalePaint(WIcon *icon)
   if (!icon || !(ds = icon->dockapp_scale))
     return;
 
+  if (ds->bigpic != None)
+    _scale2x(ds);
   clip = _scaledShape(ds, &n);
   if (n > 0) {
     XRenderSetPictureClipRectangles(dpy, ds->dst, 0, 0, clip, n);
-    XRenderComposite(dpy, PictOpSrc, ds->src, None, ds->dst, 0, 0, 0, 0, ds->ox, ds->oy, ds->sw,
-                     ds->sh);
+    XRenderComposite(dpy, PictOpSrc, (ds->bigpic != None) ? ds->bigpic : ds->src, None, ds->dst,
+                     0, 0, 0, 0, ds->ox, ds->oy, ds->sw, ds->sh);
   }
   free(clip);
 
@@ -190,6 +260,36 @@ void wDockappScalePaint(WIcon *icon)
   }
 }
 
+/* Icon windows drawn for the tile already, never scaled here: GNUstep
+   application icons, and dockapps that say so with
+   _NEXTSPACE_DOCKAPP_SCALED (wmsystemtray) */
+static Bool _isMadeForTile(Window w)
+{
+  XClassHint ch = {NULL, NULL};
+  Bool gnustep = False;
+  Atom type = None;
+  int format;
+  unsigned long n = 0, after;
+  unsigned char *data = NULL;
+
+  if (XGetWindowProperty(dpy, w, XInternAtom(dpy, "_NEXTSPACE_DOCKAPP_SCALED", False), 0, 1,
+                         False, AnyPropertyType, &type, &format, &n, &after, &data) == Success) {
+    if (data)
+      XFree(data);
+    if (type != None)
+      return True;
+  }
+
+  if (XGetClassHint(dpy, w, &ch)) {
+    gnustep = (ch.res_class && strcmp(ch.res_class, "GNUstep") == 0);
+    if (ch.res_name)
+      XFree(ch.res_name);
+    if (ch.res_class)
+      XFree(ch.res_class);
+  }
+  return gnustep;
+}
+
 Bool wDockappScaleAttach(WIcon *icon)
 {
   WScreen *scr = icon->core->screen_ptr;
@@ -198,6 +298,7 @@ Bool wDockappScaleAttach(WIcon *icon)
   Window junk_root;
   int junk_x, junk_y;
   unsigned int w = 0, h = 0, bw, depth;
+  int hsize;
   double scale;
   XSetWindowAttributes swa;
   XWindowAttributes wa;
@@ -215,13 +316,32 @@ Bool wDockappScaleAttach(WIcon *icon)
   if (ds)
     wDockappScaleDetach(icon);
 
-  scale = (double)size / 64.0;
-  if (scale < 1.05 || !_initialize())
-    return False;
   if (!XGetGeometry(dpy, icon->icon_win, &junk_root, &junk_x, &junk_y, &w, &h, &bw, &depth))
     return False;
-  if (w == 0 || h == 0 || w > 64 || h > 64)
-    return False; /* already made for the tile (wmsystemtray) */
+  if (w == 0 || h == 0)
+    return False;
+  if (_isMadeForTile(icon->icon_win)) {
+    return False;
+  } else if (w <= 64 && h <= 64) {
+    scale = (double)size / 64.0;  /* a 64-pixel dockapp: enlarged */
+    if (scale < 1.05)
+      return False;
+  } else if (w > 64 && w <= 128 && h > 64 && h <= 128) {
+    /* a dockapp drawn at twice its size (GTK 3 with GDK_SCALE=2): the
+       tile's scale of its size, as a 64-pixel dockapp gets */
+    scale = (double)size / 128.0;
+    if (fabs(scale - 1.0) < 0.05)
+      return False;
+  } else if (w > 128 || h > 128) {
+    scale = fmin((double)size / w, (double)size / h);
+  } else {
+    return False; /* made for the tile */
+  }
+  if (!_initialize())
+    return False;
+  hsize = (int)((w > h) ? w : h);
+  if (hsize < size)
+    hsize = size;
   if (!XGetWindowAttributes(dpy, icon->icon_win, &wa))
     return False;
   format = XRenderFindVisualFormat(dpy, wa.visual);
@@ -244,16 +364,26 @@ Bool wDockappScaleAttach(WIcon *icon)
   /* The holder: off the screen, the tile's size and background */
   swa.override_redirect = True;
   swa.background_pixmap = scr->icon_tile_pixmap;
-  ds->holder = XCreateWindow(dpy, scr->root_win, -size - 1000, -size - 1000, size, size, 0,
+  ds->holder = XCreateWindow(dpy, scr->root_win, -hsize - 1000, -hsize - 1000, hsize, hsize, 0,
                              CopyFromParent, InputOutput, CopyFromParent,
                              CWOverrideRedirect | CWBackPixmap, &swa);
 
   XSetWindowBorderWidth(dpy, ds->icon_win, 0);
-  XReparentWindow(dpy, ds->icon_win, ds->holder, (size - (int)w) / 2, (size - (int)h) / 2);
+  XReparentWindow(dpy, ds->icon_win, ds->holder, (hsize - (int)w) / 2, (hsize - (int)h) / 2);
   XMapWindow(dpy, ds->icon_win);
   XAddToSaveSet(dpy, ds->icon_win);
   XCompositeRedirectWindow(dpy, ds->icon_win, CompositeRedirectManual);
   XMapWindow(dpy, ds->holder);
+  /* A dockapp with no background (GTK 3) leaves what it does not paint as
+     it was: in the tile that was the tile, off the screen it is black.  Give
+     it the tile's (the holder's) and have it drawn again. */
+  if ((int)depth == DefaultDepth(dpy, scr->screen)) {
+    XErrorHandler old = XSetErrorHandler(_ignoreXError);
+    XSetWindowBackgroundPixmap(dpy, ds->icon_win, ParentRelative);
+    XClearArea(dpy, ds->icon_win, 0, 0, 0, 0, True);
+    XSync(dpy, False);
+    XSetErrorHandler(old);
+  }
 
   /* Source: the dockapp, shrunk by the transform's inverse */
   pa.subwindow_mode = IncludeInferiors;
@@ -267,6 +397,22 @@ Bool wDockappScaleAttach(WIcon *icon)
   XRenderSetPictureFilter(dpy, ds->src, (fabs(scale - round(scale)) < 0.01) ? FilterNearest
                                                                              : FilterBilinear,
                           NULL, 0);
+
+  if (scale > 1.0) {
+    /* Scale2x, then the rest (2 -> scale) by Render */
+    ds->visual = wa.visual;
+    ds->depth = depth;
+    ds->big = XCreatePixmap(dpy, ds->holder, 2 * w, 2 * h, depth);
+    ds->gc = XCreateGC(dpy, ds->big, 0, NULL);
+    ds->bigpic = XRenderCreatePicture(dpy, ds->big, format, 0, NULL);
+    memset(&xf, 0, sizeof(xf));
+    xf.matrix[0][0] = XDoubleToFixed(2.0 / scale);
+    xf.matrix[1][1] = XDoubleToFixed(2.0 / scale);
+    xf.matrix[2][2] = XDoubleToFixed(1.0);
+    XRenderSetPictureTransform(dpy, ds->bigpic, &xf);
+    XRenderSetPictureFilter(dpy, ds->bigpic,
+                            (fabs(scale - 2.0) < 0.01) ? FilterNearest : FilterBilinear, NULL, 0);
+  }
 
   /* Destination: the tile */
   if (XGetWindowAttributes(dpy, ds->tile, &wa)) {
@@ -283,7 +429,7 @@ Bool wDockappScaleAttach(WIcon *icon)
   ds->next = scaled_list;
   scaled_list = ds;
 
-  WMLogInfo("dockapp 0x%lx (%ux%u) enlarged %.2f times", ds->icon_win, w, h, scale);
+  WMLogInfo("dockapp 0x%lx (%ux%u) scaled %.2f times", ds->icon_win, w, h, scale);
   return True;
 }
 
@@ -309,6 +455,11 @@ void wDockappScaleDetach(WIcon *icon)
   XDamageDestroy(dpy, ds->damage);
   XRenderFreePicture(dpy, ds->src);
   XRenderFreePicture(dpy, ds->dst);
+  if (ds->bigpic != None) {
+    XRenderFreePicture(dpy, ds->bigpic);
+    XFreePixmap(dpy, ds->big);
+    XFreeGC(dpy, ds->gc);
+  }
   XCompositeUnredirectWindow(dpy, ds->icon_win, CompositeRedirectManual);
   /* out of the holder before it is destroyed (with its children) */
   XUnmapWindow(dpy, ds->icon_win);
