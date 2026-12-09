@@ -37,6 +37,7 @@
 #include "WM.h"
 #include "framewin.h"
 #include "window.h"
+#include <core/log_utils.h>
 #include "properties.h"
 #include "actions.h"
 #include "icon.h"
@@ -353,6 +354,27 @@ void wClientCheckProperty(WWindow *wwin, XPropertyEvent *event)
       /* WM_HINTS */
 
       new_hints = XGetWMHints(dpy, wwin->client_win);
+
+      /* NEXTSPACE-J: a dockapp that shows its window first and asks for the
+         withdrawn state afterwards (wmstickynotes: GTK 3 maps the window
+         when it is shown, then the dockapp sets WM_HINTS on it).  It was
+         managed as a normal window; manage it again, now as a dockapp, as
+         a map request would have done.  Otherwise the window is both a
+         client and the icon window of its application icon, and the icon
+         stays empty. */
+      if (new_hints && wWindowFor(wwin->client_win) == wwin && !wwin->flags.is_dockapp &&
+          !wwin->flags.is_gnustep &&
+          (new_hints->flags & StateHint) && new_hints->initial_state == WithdrawnState &&
+          (new_hints->flags & IconWindowHint) && new_hints->icon_window != None) {
+        WScreen *scr = wwin->screen;
+        Window win = wwin->client_win;
+
+        XFree(new_hints);
+        WMLogInfo("window %lu became a dockapp: managed again", win);
+        wUnmanageWindow(wwin, True, False);
+        wManageWindow(scr, win);
+        return;
+      }
 
       /* group leader update
        *

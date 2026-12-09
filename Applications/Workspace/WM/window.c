@@ -1487,6 +1487,25 @@ void wUnmanageWindow(WWindow *wwin, Bool restore, Bool destroyed)
   int wasFocused;
   WScreen *scr = wwin->screen;
   WApplication *oapp;
+  /* NEXTSPACE-J: a dockapp whose icon window is its own window
+     (wmstickynotes): the application icon has just taken the window into
+     its tile; leave it there (mapped, in the save set). */
+  Bool own_icon_win = (!destroyed && wwin->flags.is_dockapp && wwin->wm_hints &&
+                       (wwin->wm_hints->flags & IconWindowHint) &&
+                       wwin->wm_hints->icon_window == wwin->client_win);
+
+  if (own_icon_win) {
+    /* only if the icon really took it out of the frame */
+    Window root_ret, parent = None, *children = NULL;
+    unsigned int nchildren;
+
+    if (XQueryTree(dpy, wwin->client_win, &root_ret, &parent, &children, &nchildren)) {
+      if (children)
+        XFree(children);
+    }
+    if (parent == None || parent == wwin->frame->core->window || parent == root_ret)
+      own_icon_win = False;
+  }
 
   WMLogInfo("will unmanage window:%lu", wwin->client_win);
 
@@ -1500,7 +1519,7 @@ void wUnmanageWindow(WWindow *wwin, Bool restore, Bool destroyed)
     scr->bfs_focused_window = NULL;
 
   if (!destroyed) {
-    if (!wwin->flags.internal_window)
+    if (!wwin->flags.internal_window && !own_icon_win)
       XRemoveFromSaveSet(dpy, wwin->client_win);
 
     /* If this is a leader window, we still need to listen for
@@ -1516,7 +1535,8 @@ void wUnmanageWindow(WWindow *wwin, Bool restore, Bool destroyed)
 
   XUnmapWindow(dpy, frame->window);
 
-  XUnmapWindow(dpy, wwin->client_win);
+  if (!own_icon_win)
+    XUnmapWindow(dpy, wwin->client_win);
 
   /* deselect window */
   wSelectWindow(wwin, False);
@@ -1529,7 +1549,7 @@ void wUnmanageWindow(WWindow *wwin, Bool restore, Bool destroyed)
   XFlush(dpy);
 
   /* reparent the window back to the root */
-  if (restore)
+  if (restore && !own_icon_win)
     wClientRestore(wwin);
 
   if (wwin->transient_for != scr->root_win) {
