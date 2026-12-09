@@ -496,6 +496,11 @@ static void drawTransparentFrame(WWindow *wwin, int x, int y, int width, int hei
   Window root = wwin->screen->root_win;
   GC gc = wwin->screen->frame_gc;
   int h = 0;
+  /* NEXTSPACE-J: the frame's position, for the comparisons below: they
+     were written for a 1 pixel border (x - 1), but the border is scaled
+     (FrameBorderWidth: 2 pixels at 1.5): the outline was then drawn only
+     below the window when it was resized to the right or down */
+  int fx = x, fy = y;
 
   if (HAS_BORDER_WITH_SELECT(wwin)) {
     x += wwin->screen->frame_border_width;
@@ -517,31 +522,31 @@ static void drawTransparentFrame(WWindow *wwin, int x, int y, int width, int hei
     XDrawRectangle(dpy, root, gc, x - 1, y - 1, width + 1, height + 1);
   } else {
     // left & top
-    if (x - 1 != wwin->frame_x) {
+    if (fx != wwin->frame_x) {
       XDrawLine(dpy, root, gc, x - 1, y, x - 1, y + height);
-      if (x - 1 < wwin->frame_x) {
+      if (fx < wwin->frame_x) {
         XDrawLine(dpy, root, gc, x - 1, y - 1, wwin->frame_x, y - 1);
       }
-    } else if (y + height > wwin->frame_y + wwin->frame->core->height) {
+    } else if (fy + height > wwin->frame_y + wwin->frame->core->height) {
       XDrawLine(dpy, root, gc, x - 1, y + wwin->frame->core->height + 1, x - 1, y + height + 1);
     }
     // right & top
-    if (width != wwin->frame->core->width && x - 1 == wwin->frame_x) {
+    if (width != wwin->frame->core->width && fx == wwin->frame_x) {
       XDrawLine(dpy, root, gc, x + width, y, x + width, y + height);
       if (width > wwin->frame->core->width) {
         XDrawLine(dpy, root, gc, x + wwin->frame->core->width + 1, y - 1, x + width + 1, y - 1);
       }
-    } else if (y + height > wwin->frame_y + wwin->frame->core->height) {
+    } else if (fy + height > wwin->frame_y + wwin->frame->core->height) {
       XDrawLine(dpy, root, gc, x + width, y + wwin->frame->core->height + 1, x + width,
                 y + height + 1);
     }
     // bottom
-    if (y + height - 1 != wwin->frame_y + wwin->frame->core->height) {
+    if (fy + height != wwin->frame_y + wwin->frame->core->height) {
       XDrawLine(dpy, root, gc, x, y + height, x + width, y + height);
     } else {
       if (x < wwin->frame_x) {
         XDrawLine(dpy, root, gc, x - 1, y + height, wwin->frame_x, y + height);
-      } else if (x + width > wwin->frame_x + wwin->frame->core->width && x - 1 == wwin->frame_x) {
+      } else if (x + width > wwin->frame_x + wwin->frame->core->width && fx == wwin->frame_x) {
         XDrawLine(dpy, root, gc, x + wwin->frame->core->width + 1, y + height, x + width + 1,
                   y + height);
       }
