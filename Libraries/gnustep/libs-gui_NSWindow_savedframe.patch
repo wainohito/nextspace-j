@@ -1,0 +1,60 @@
+--- a/Source/NSWindow.m
++++ b/Source/NSWindow.m
+@@ -5195,6 +5195,41 @@
+   screen = [self _screenForFrame: fRect];
+   nRect = [screen visibleFrame];
+ 
++  /* NEXTSPACE-J: the frame is in pixels, so a window saved with another
++   * scale factor would come back with its contents larger or smaller (and
++   * cut).  stringWithSavedFrame adds the scale ("S150" for 1.5); a frame
++   * without it was saved before scale factors were offered, so at 1.0.
++   * The decorations are scaled by the window manager too: the whole frame
++   * is resized, keeping its top left corner, and kept on the screen. */
++  {
++    CGFloat savedScale = 1.0;
++    CGFloat scale = [self userSpaceScaleFactor];
++
++    if ([scanner scanString: @"S" intoString: NULL] && [scanner scanInt: &value]
++        && value > 0)
++      {
++        savedScale = value / 100.0;
++      }
++    if ((_styleMask & NSResizableWindowMask) && scale > 0
++        && fabs(savedScale - scale) > 0.001)
++      {
++        CGFloat ratio = scale / savedScale;
++        CGFloat top = NSMaxY(fRect);
++
++        fRect.size.width = floor(fRect.size.width * ratio + 0.5);
++        fRect.size.height = floor(fRect.size.height * ratio + 0.5);
++        if (fRect.size.width > nRect.size.width)
++          fRect.size.width = nRect.size.width;
++        if (fRect.size.height > nRect.size.height)
++          fRect.size.height = nRect.size.height;
++        fRect.origin.y = top - fRect.size.height;
++        if (fRect.origin.y < nRect.origin.y)
++          fRect.origin.y = nRect.origin.y;
++        if (NSMaxX(fRect) > NSMaxX(nRect))
++          fRect.origin.x = NSMaxX(nRect) - fRect.size.width;
++      }
++  }
++
+   /*
+    * If the new screen drawable area has moved relative to the one in
+    * which the window was saved, adjust the window position accordingly.
+@@ -5312,11 +5347,13 @@
+    * the window could be placed (ie a rectangle excluding the dock).
+    */
+   sRect = [[self screen] visibleFrame];
+-  autosaveString = [NSString stringWithFormat: @"%d %d %d %d %d %d % d %d ",
++  /* NEXTSPACE-J: with the scale factor (see setFrameFromString:) */
++  autosaveString = [NSString stringWithFormat: @"%d %d %d %d %d %d % d %d S%d ",
+                                (int)fRect.origin.x, (int)fRect.origin.y,
+                                (int)fRect.size.width, (int)fRect.size.height,
+                                (int)sRect.origin.x, (int)sRect.origin.y,
+-                               (int)sRect.size.width, (int)sRect.size.height];
++                               (int)sRect.size.width, (int)sRect.size.height,
++                               (int)floor([self userSpaceScaleFactor] * 100 + 0.5)];
+   NSDebugLLog(@"NSWindow", @"%s:autosaveName: %@ frame string: %@", __PRETTY_FUNCTION__,
+               _autosaveName, autosaveString);
+ 
