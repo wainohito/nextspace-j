@@ -1,0 +1,12 @@
+--- a/Source/NSWindow.m
++++ b/Source/NSWindow.m
+@@ -3393,6 +3393,9 @@
+       NSRect iconRect;
+       NSWindow *mini = GSWindowWithNumber(_counterpart);
+       iconRect = GSGetIconFrame(mini);
++      /* NEXTSPACE-J: the icon size is in points, the frame in pixels (at a
++         scale factor other than 1); as the app icon in NSApplication. */
++      iconRect = [mini frameRectForContentRect: iconRect];
+       [mini setFrame: iconRect display: YES];
+       [mini orderFront: self];
+     }
