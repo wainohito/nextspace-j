@@ -51,11 +51,18 @@ build() {  # name: build a copy of src/<name> in $BUILD, print the binary path
                         -o -name config.h.in \) -exec touch {} + &&
                  CPPFLAGS=-I/usr/include/libdockapp ./configure -q && make ;;
       wmwifi)    autoreconf -fi && ./configure -q && make ;;
+      # wmsystemtray: Debian 1.4+git20150508 with a scale for HiDPI (the tray
+      # icons are asked for at the scaled size); see NEXTSPACE-J in it
+      wmsystemtray) find . \( -name configure -o -name aclocal.m4 -o -name Makefile.in \
+                          -o -name config.h.in \) -exec touch {} + &&
+                    ./configure -q && make ;;
     esac
   ) > "$BUILD/$n.log" 2>&1 || { tail -20 "$BUILD/$n.log"; echo "$n: build failed" >&2; exit 1; }
 }
 
-for n in $(awk -F'|' '!/^#/ && NF >= 4 && $4 ~ /src/ {gsub(/ /, "", $1); print $1}' dockapps.list); do
+# wmsystemtray is not a .app (Workspace starts it from the Dock), but its
+# build in /usr/local/bin (/Library/bin) comes before Debian's in PATH
+for n in $(awk -F'|' '!/^#/ && NF >= 4 && $4 ~ /src/ {gsub(/ /, "", $1); print $1}' dockapps.list) wmsystemtray; do
   echo "Building $n"
   build "$n"
   bin=$(find "$BUILD/src/$n" -type f -name "$n" -perm -u+x | head -1)
