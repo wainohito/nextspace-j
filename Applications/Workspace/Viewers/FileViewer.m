@@ -331,7 +331,7 @@
                                                  backing:NSBackingStoreRetained
                                                    defer:YES];
   [window setReleasedWhenClosed:NO];
-  [window setMinSize:NSMakeSize(353, 320)];
+  [window setMinSize:NSMakeSize(353 * [window userSpaceScaleFactor], 320 * [window userSpaceScaleFactor])];
   [window setMaxSize:NSMakeSize(10000, 10000)];
   [window setDelegate:self];
 
@@ -432,7 +432,8 @@
       [shelf setFrame:shelfFrame];
     }
 
-    windowMinSize.height = shelfFrame.size.height + pathFrame.size.height + 200;
+    windowMinSize.height = (shelfFrame.size.height + pathFrame.size.height + 200) *
+                           [window userSpaceScaleFactor];  // pixels (NEXTSPACE-J)
     [window setMinSize:windowMinSize];
   }
 }
@@ -821,6 +822,7 @@
   CGFloat sValue;
   CGFloat columnWidth;
   NSUInteger columnCount;
+  CGFloat scale;
 
   // Prevent recursive calling
   // Recursive calls may be caused by changing column width via preferences
@@ -838,14 +840,21 @@
   // on resizing. In the event of changed column width window frame is set in
   // code above ([window setFrame:display]) but we dont want to recalculate
   // column width and column count.
+  // NEXTSPACE-J: the window frame is in pixels, the columns in points: at a
+  // scale factor (GSScaleFactor) the column count, the minimum size and the
+  // width are in pixels (the resize increments are given in points)
+  scale = [window userSpaceScaleFactor];
+  if (scale <= 0)
+    scale = 1.0;
   columnWidth = [pathView slotSize].width;
-  columnCount = roundf((frame.size.width - WINDOW_INNER_OFFSET) / columnWidth);
+  columnCount = roundf((frame.size.width / scale - WINDOW_INNER_OFFSET) / columnWidth);
   [_viewer setColumnCount:columnCount];
   [_viewer setColumnWidth:columnWidth];
   NSDebugLLog(@"FileViewer", @"[FileViewer updateWindowWidth]: column count: %lu (width = %.0f)",
               columnCount, columnWidth);
 
-  windowMinSize = NSMakeSize((2 * columnWidth) + WINDOW_INNER_OFFSET, WIN_MIN_HEIGHT);
+  windowMinSize = NSMakeSize(((2 * columnWidth) + WINDOW_INNER_OFFSET) * scale,
+                             WIN_MIN_HEIGHT * scale);
 
   if (sender == window) {
     [window setMinSize:windowMinSize];
@@ -859,7 +868,7 @@
 
   // --- Resize window
   NSDebugLLog(@"FileViewer", @"[FileViewer] window width: %f", frame.size.width);
-  frame.size.width = (columnCount * columnWidth) + WINDOW_INNER_OFFSET;
+  frame.size.width = ((columnCount * columnWidth) + WINDOW_INNER_OFFSET) * scale;
   [window setMinSize:windowMinSize];
   [window setResizeIncrements:NSMakeSize(columnWidth, 1)];
   [window setFrame:frame display:NO];
