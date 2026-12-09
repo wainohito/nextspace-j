@@ -33,11 +33,73 @@
 }
 
 
+// Title "base" with "exp" raised (NSSuperscriptAttributeName: GNUstep's
+// typesetter applies NSBaselineOffsetAttributeName downwards), drawn as text so it stays sharp at
+// every scale (the gorm used small white-backed bitmaps).
+static NSAttributedString *superscriptTitle(NSString *base, NSString *exp,
+                                            NSFont *font)
+{
+    NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
+    NSFont *small = [NSFont fontWithName: [font fontName]
+                                    size: [font pointSize] * 0.7];
+    NSMutableAttributedString *t;
+
+    [ps setAlignment: NSCenterTextAlignment];
+    t = [[NSMutableAttributedString alloc] initWithString: base
+            attributes: [NSDictionary dictionaryWithObjectsAndKeys:
+                           font, NSFontAttributeName,
+                           ps, NSParagraphStyleAttributeName, nil]];
+    [t appendAttributedString:
+         [[[NSAttributedString alloc] initWithString: exp
+            attributes: [NSDictionary dictionaryWithObjectsAndKeys:
+                           small ? small : font, NSFontAttributeName,
+                           [NSNumber numberWithInt: 1],
+                           NSSuperscriptAttributeName,
+                           ps, NSParagraphStyleAttributeName, nil]]
+             autorelease]];
+    [ps release];
+    return [t autorelease];
+}
+
+static void fixButtonTitles(NSView *view)
+{
+    NSEnumerator *e = [[view subviews] objectEnumerator];
+    NSView *v;
+
+    while ((v = [e nextObject]) != nil)
+    {
+        if ([v isKindOfClass: [NSButton class]])
+        {
+            NSButton *b = (NSButton *)v;
+            NSString *title = [b title];
+            NSString *base = nil, *exp = nil;
+
+            if ([title isEqualToString: @"x^y"])       { base = @"x";  exp = @"y"; }
+            else if ([title isEqualToString: @"e^x"])  { base = @"e";  exp = @"x"; }
+            else if ([title isEqualToString: @"10^x"]) { base = @"10"; exp = @"x"; }
+            else if ([title isEqualToString: [NSString stringWithFormat: @"%C%C", (unichar)0x25C4, (unichar)0x25C4]])
+                // U+25C4 is missing from the CJK UI font ("??")
+                [b setTitle: [NSString stringWithFormat: @"%C", (unichar)0x2190]];
+
+            if (base != nil)
+            {
+                NSFont *font = [b font];
+                [b setImage: nil];
+                [b setImagePosition: NSNoImage];
+                [b setAttributedTitle: superscriptTitle(base, exp, font)];
+            }
+        }
+        else
+            fixButtonTitles(v);
+    }
+}
+
 // -------------------------------------------------------
 // (void) awakeFromNib
 // -------------------------------------------------------
 - (void)awakeFromNib 
 {   
+    fixButtonTitles([[displayField window] contentView]);
     [[displayField window] makeKeyAndOrderFront:self];
     
 #ifdef GNUSTEP    
