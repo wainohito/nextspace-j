@@ -710,6 +710,7 @@ Bool wHandleAppIconMove(WAppIcon *aicon, XEvent *event)
                    GrabModeAsync, None, None, CurrentTime) != GrabSuccess) {
     WMLogWarning("Pointer grab failed in wHandleAppIconMove");
   }
+  wEventPutBackReleaseIfUp(event);
 
   if (originalDock != NULL) {
     dockable = True;

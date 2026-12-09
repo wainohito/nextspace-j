@@ -43,6 +43,7 @@ void DispatchEvent(XEvent *event);
 void ProcessPendingEvents(void);
 
 Bool wEventIsDoubleClick(WScreen *scr, XEvent *event);
+void wEventPutBackReleaseIfUp(XEvent *press);
 
 /* called from the signal handler */
 void wNotifyProcessExit(pid_t pid, int status);

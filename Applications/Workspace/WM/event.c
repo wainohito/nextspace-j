@@ -452,6 +452,40 @@ void ProcessPendingEvents(void)
   }
 }
 
+/*
+ * After grabbing the pointer for a button press: a GNUstep application
+ * forwards the press of its app icon or miniwindow to us, and the button
+ * may be up already (a quick click or a tap), its release gone to the
+ * application. Put a release back, so the loop waiting for it ends.
+ */
+void wEventPutBackReleaseIfUp(XEvent *press)
+{
+  Window root, child;
+  int root_x, root_y, win_x, win_y;
+  unsigned int mask;
+  XEvent release;
+
+  if (press->type != ButtonPress || press->xbutton.button < Button1 ||
+      press->xbutton.button > Button5) {
+    return;
+  }
+  if (!XQueryPointer(dpy, press->xbutton.window, &root, &child, &root_x, &root_y, &win_x,
+                     &win_y, &mask)) {
+    return;
+  }
+  if (mask & (Button1Mask << (press->xbutton.button - Button1))) {
+    return;
+  }
+  release = *press;
+  release.type = ButtonRelease;
+  release.xbutton.send_event = True;
+  release.xbutton.x = win_x;
+  release.xbutton.y = win_y;
+  release.xbutton.x_root = root_x;
+  release.xbutton.y_root = root_y;
+  XPutBackEvent(dpy, &release);
+}
+
 Bool wEventIsDoubleClick(WScreen *scr, XEvent *event)
 {
   if ((scr->last_click_time > 0) &&

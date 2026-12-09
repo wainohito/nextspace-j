@@ -925,6 +925,7 @@ static void miniwindowMouseDown(WObjDescriptor *desc, XEvent *event)
                    ButtonMotionMask | ButtonReleaseMask | ButtonPressMask, GrabModeAsync,
                    GrabModeAsync, None, None, CurrentTime) != GrabSuccess) {
   }
+  wEventPutBackReleaseIfUp(event);
   while (1) {
     WMMaskEvent(
         dpy,

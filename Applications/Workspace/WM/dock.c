@@ -3540,6 +3540,7 @@ static void handleDockMove(WDock *dock, WAppIcon *aicon, XEvent *event)
                    ButtonMotionMask | ButtonReleaseMask | ButtonPressMask, GrabModeAsync,
                    GrabModeAsync, None, None, CurrentTime) != GrabSuccess)
     WMLogWarning("pointer grab failed for dock move");
+  wEventPutBackReleaseIfUp(event);
 
   if (dock->type == WM_DRAWER) {
     Window wins[2];
