@@ -189,6 +189,7 @@ TRAY_DEPS="
     pulseaudio-utils
     fontconfig
     network-manager
+    polkitd
     gir1.2-nm-1.0
     gir1.2-gtk-3.0
     python3-gi
