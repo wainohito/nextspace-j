@@ -76,8 +76,11 @@
 
 #include <X11/Xatom.h>
 #include <X11/Xmd.h>
+#include <math.h>
 #import "OSEScreen.h"
 #import "OSEDisplay.h"
+
+#define ROTATION_SWAPS_SIZE(r) (((r) & (RR_Rotate_90 | RR_Rotate_270)) != 0)
 
 @implementation OSEDisplay
 
@@ -223,6 +226,21 @@
     [allResolutions addObject:res];
   }
 
+  // Rotation: the active CRTC, or the first one the output can use
+  _rotation = RR_Rotate_0;
+  _supportedRotations = RR_Rotate_0;
+  if (output_info->crtc || output_info->ncrtc > 0) {
+    crtc_info = XRRGetCrtcInfo(xDisplay, screen_resources,
+                               output_info->crtc ? output_info->crtc : output_info->crtcs[0]);
+    if (crtc_info) {
+      if (output_info->crtc && crtc_info->rotation) {
+        _rotation = crtc_info->rotation;
+      }
+      _supportedRotations = crtc_info->rotations;
+      XRRFreeCrtcInfo(crtc_info);
+    }
+  }
+
   // CRTC = 0 if monitor is not connected to output port
   if (output_info->crtc && [allResolutions count] > 0) {
     crtc_info = XRRGetCrtcInfo(xDisplay, screen_resources, output_info->crtc);
@@ -234,8 +252,10 @@
       // 2. Logical size of display: crtc_info->width x crtc_info->height
       // Now I'm sticking to mode_info because I can't imagine real life
       // use case when logical size need to be bigger than resolution.
-      _frame = NSMakeRect((CGFloat)crtc_info->x, (CGFloat)crtc_info->y, mode_info.width,
-                          mode_info.height);
+      // Frame is the logical size: width and height swap when rotated.
+      _frame.origin = NSMakePoint((CGFloat)crtc_info->x, (CGFloat)crtc_info->y);
+      _frame.size = [self logicalSizeForSize:NSMakeSize(mode_info.width, mode_info.height)
+                                    rotation:_rotation];
       _activeRate = (CGFloat)mode_info.dotClock / mode_info.hTotal / mode_info.vTotal;
       _activeResolution = [self resolutionWithWidth:mode_info.width
                                              height:mode_info.height
@@ -393,7 +413,7 @@
     }
     crtc_info = XRRGetCrtcInfo(xDisplay, screen_resources, rr_crtc);
     crtc_info->timestamp = CurrentTime;
-    crtc_info->rotation = RR_Rotate_0;
+    crtc_info->rotation = _rotation;
     crtc_info->outputs[0] = output_id;
     crtc_info->noutput = 1;
   } else {
@@ -417,15 +437,21 @@
     rr_mode = [self _modeForResolution:resolution];
   }
 
-  // Current and new modes differ
-  if (crtc_info->mode != rr_mode || crtc_info->x != position.x || crtc_info->y != position.y) {
+  if (rr_mode != None) {
+    crtc_info->rotation = (_rotation & _supportedRotations) == _rotation ? _rotation : RR_Rotate_0;
+  }
+
+  // Current and new modes, positions or rotations differ
+  if (crtc_info->mode != rr_mode || crtc_info->x != position.x || crtc_info->y != position.y ||
+      (rr_mode != None && crtc_info->rotation != [self _crtcRotation:rr_crtc])) {
     XRRSetCrtcConfig(xDisplay, screen_resources, rr_crtc, crtc_info->timestamp, position.x,
                      position.y, rr_mode, crtc_info->rotation, crtc_info->outputs,
                      crtc_info->noutput);
   }
 
-  // Update _frame, so _activeResolution{Size} == _frame.size
-  _frame = NSMakeRect(position.x, position.y, resolutionSize.width, resolutionSize.height);
+  // Update _frame, so _activeResolution{Size} == _frame.size (rotated)
+  _frame.origin = position;
+  _frame.size = [self logicalSizeForSize:resolutionSize rotation:_rotation];
 
   // Save values which represent current monitor state
   ASSIGN(_activeResolution, resolution);
@@ -434,6 +460,157 @@
 
   XRRFreeCrtcInfo(crtc_info);
   XRRFreeOutputInfo(output_info);
+}
+
+//------------------------------------------------------------------------------
+//--- Rotation and reflection
+//------------------------------------------------------------------------------
+- (Rotation)rotation
+{
+  return _rotation;
+}
+
+- (Rotation)supportedRotations
+{
+  return _supportedRotations;
+}
+
+- (NSSize)logicalSizeForSize:(NSSize)size rotation:(Rotation)rotation
+{
+  if (ROTATION_SWAPS_SIZE(rotation)) {
+    return NSMakeSize(size.height, size.width);
+  }
+  return size;
+}
+
+- (Rotation)_crtcRotation:(RRCrtc)rr_crtc
+{
+  XRRCrtcInfo *crtc_info = XRRGetCrtcInfo(xDisplay, screen_resources, rr_crtc);
+  Rotation rotation = RR_Rotate_0;
+
+  if (crtc_info) {
+    rotation = crtc_info->rotation;
+    XRRFreeCrtcInfo(crtc_info);
+  }
+  return rotation;
+}
+
+- (void)setRotation:(Rotation)rotation
+{
+  if (rotation == 0) {
+    rotation = RR_Rotate_0;
+  }
+  if ((rotation & _supportedRotations) != rotation) {
+    NSLog(@"OSEDisplay %@: rotation %u is not supported (%u)", _outputName, rotation,
+          _supportedRotations);
+    return;
+  }
+  if (ROTATION_SWAPS_SIZE(rotation) != ROTATION_SWAPS_SIZE(_rotation)) {
+    _frame.size = NSMakeSize(_frame.size.height, _frame.size.width);
+    _hiddenFrame.size = NSMakeSize(_hiddenFrame.size.height, _hiddenFrame.size.width);
+  }
+  _rotation = rotation;
+}
+
+//------------------------------------------------------------------------------
+//--- Backlight
+//------------------------------------------------------------------------------
+// The kernel documentation asks to prefer "firmware", then "platform", then "raw".
+- (NSString *)_backlightDevice
+{
+  NSString *dir = @"/sys/class/backlight";
+  NSArray *types = @[ @"firmware", @"platform", @"raw" ];
+  NSString *best = nil;
+  NSUInteger bestIndex = [types count];
+
+  if (_isBuiltin == NO) {
+    return nil;
+  }
+  for (NSString *name in [[NSFileManager defaultManager] directoryContentsAtPath:dir]) {
+    NSString *path = [NSString stringWithFormat:@"%@/%@/type", dir, name];
+    NSString *type = [NSString stringWithContentsOfFile:path];
+    NSUInteger index;
+
+    type = [type stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    index = type ? [types indexOfObject:type] : NSNotFound;
+    if (index != NSNotFound && index < bestIndex) {
+      bestIndex = index;
+      best = name;
+    }
+  }
+  return best;
+}
+
+- (long)_backlightValue:(NSString *)file device:(NSString *)device
+{
+  NSString *path = [NSString stringWithFormat:@"/sys/class/backlight/%@/%@", device, file];
+  NSString *value = [NSString stringWithContentsOfFile:path];
+
+  return value ? [value integerValue] : -1;
+}
+
+- (BOOL)hasBacklight
+{
+  return [self _backlightDevice] != nil;
+}
+
+- (CGFloat)backlightBrightness
+{
+  NSString *device = [self _backlightDevice];
+  long max, value;
+
+  if (device == nil) {
+    return -1.0;
+  }
+  max = [self _backlightValue:@"max_brightness" device:device];
+  value = [self _backlightValue:@"brightness" device:device];
+  if (max <= 0 || value < 0) {
+    return -1.0;
+  }
+  return (CGFloat)value / max;
+}
+
+- (void)setBacklightBrightness:(CGFloat)brightness
+{
+  NSString *device = [self _backlightDevice];
+  NSTask *task;
+  long max, value;
+
+  if (device == nil) {
+    return;
+  }
+  max = [self _backlightValue:@"max_brightness" device:device];
+  if (max <= 0) {
+    return;
+  }
+  value = lround(brightness * max);
+  if (value < 1) {
+    value = 1;  // 0 turns some panels off
+  } else if (value > max) {
+    value = max;
+  }
+
+  // systemd-logind allows the user of the active session to do it.
+  task = [[NSTask new] autorelease];
+  [task setLaunchPath:@"/usr/bin/busctl"];
+  [task setArguments:@[
+    @"call", @"org.freedesktop.login1", @"/org/freedesktop/login1/session/auto",
+    @"org.freedesktop.login1.Session", @"SetBrightness", @"ssu", @"backlight", device,
+    [NSString stringWithFormat:@"%ld", value]
+  ]];
+  @try {
+    [task launch];
+    [task waitUntilExit];
+    if ([task terminationStatus] == 0) {
+      return;
+    }
+  } @catch (NSException *e) {
+    NSLog(@"OSEDisplay: cannot run busctl: %@", e);
+  }
+  // No logind session: try sysfs (writable only with a udev rule)
+  [[NSString stringWithFormat:@"%ld\n", value]
+      writeToFile:[NSString stringWithFormat:@"/sys/class/backlight/%@/brightness", device]
+       atomically:NO];
 }
 
 //------------------------------------------------------------------------------
@@ -461,9 +638,14 @@
       _frame = _hiddenFrame;
       _hiddenFrame = NSZeroRect;
     } else {
-      _frame.size = NSSizeFromString([[self bestResolution] objectForKey:OSEDisplayResolutionSizeKey]);
+      _frame.size = [self
+          logicalSizeForSize:NSSizeFromString(
+                                 [[self bestResolution] objectForKey:OSEDisplayResolutionSizeKey])
+                    rotation:_rotation];
     }
-    resolution = [self resolutionWithWidth:_frame.size.width height:_frame.size.height rate:0.0];
+    // Resolutions are unrotated sizes
+    NSSize size = [self logicalSizeForSize:_frame.size rotation:_rotation];
+    resolution = [self resolutionWithWidth:size.width height:size.height rate:0.0];
   } else  // deactivation
   {
     _hiddenFrame = _frame;

@@ -54,6 +54,9 @@ typedef struct _NXGammaValue NXGammaValue;
 
   BOOL isMain;
   // BOOL			isActive;
+
+  Rotation _rotation;            // RR_Rotate_* | RR_Reflect_*
+  Rotation _supportedRotations;  // what the CRTC can do
 }
 
 @property (readonly) NSString *outputName;  // LVDS, VGA, DVI, HDMI
@@ -86,6 +89,18 @@ typedef struct _NXGammaValue NXGammaValue;
 
 //--- Setter
 - (void)setResolution:(NSDictionary *)resolution position:(NSPoint)position;
+
+//------------------------------------------------------------------------------
+//--- Rotation and reflection
+// 'frame' is the logical (rotated) rect; resolutions keep the monitor's own
+// (unrotated) size. Use -[OSEScreen setDisplay:rotation:] to apply a rotation.
+//------------------------------------------------------------------------------
+@property (readonly) Rotation rotation;            // RR_Rotate_* | RR_Reflect_X/Y
+@property (readonly) Rotation supportedRotations;  // RR_Rotate_* | RR_Reflect_* bits
+// Changes 'rotation' and 'frame'/'hiddenFrame' sizes without touching the monitor.
+- (void)setRotation:(Rotation)rotation;
+// Size as seen on screen (width and height swapped for 90 and 270 degrees).
+- (NSSize)logicalSizeForSize:(NSSize)size rotation:(Rotation)rotation;
 
 //------------------------------------------------------------------------------
 //--- Properties which aimed to process requests by OSEScreen
@@ -130,6 +145,14 @@ typedef struct _NXGammaValue NXGammaValue;
 - (void)setGamma:(CGFloat)gammaValue brightness:(CGFloat)gammaBrightness;
 - (void)setGamma:(CGFloat)value;
 - (void)setGammaBrightness:(CGFloat)brightness;
+
+//------------------------------------------------------------------------------
+//--- Backlight (builtin panels: /sys/class/backlight)
+// Changed through systemd-logind, so no root privileges are needed.
+//------------------------------------------------------------------------------
+- (BOOL)hasBacklight;
+- (CGFloat)backlightBrightness;  // 0.0 - 1.0, -1.0 if unknown
+- (void)setBacklightBrightness:(CGFloat)brightness;
 
 // Other
 - (void)fadeToBlack:(CGFloat)brightness;

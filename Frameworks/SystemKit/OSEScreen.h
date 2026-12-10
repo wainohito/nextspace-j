@@ -129,6 +129,8 @@
 - (void)activateDisplay:(OSEDisplay *)display;
 - (void)deactivateDisplay:(OSEDisplay *)display;
 - (void)setDisplay:(OSEDisplay *)display resolution:(NSDictionary *)resolution;
+// rotation: RR_Rotate_* | RR_Reflect_X / RR_Reflect_Y
+- (void)setDisplay:(OSEDisplay *)display rotation:(Rotation)rotation;
 
 - (NSArray *)defaultLayout:(BOOL)arrange;
 - (NSArray *)currentLayout;
@@ -172,6 +174,7 @@ extern NSString *OSEDisplayResolutionSizeKey;
 extern NSString *OSEDisplayResolutionRateKey;
 extern NSString *OSEDisplayPhSizeKey;
 extern NSString *OSEDisplayPropertiesKey;
+extern NSString *OSEDisplayRotationKey;
 
 // Notifications
 extern NSString *OSEScreenDidChangeNotification;

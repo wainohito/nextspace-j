@@ -65,6 +65,7 @@ NSString *OSEDisplayResolutionSizeKey = @"ResolutionSize";
 NSString *OSEDisplayResolutionRateKey = @"ResolutionRate";
 NSString *OSEDisplayPhSizeKey = @"PhysicalSize";
 NSString *OSEDisplayPropertiesKey = @"Properties";
+NSString *OSEDisplayRotationKey = @"Rotation";
 
 // Notifications
 NSString *OSEScreenDidChangeNotification = @"OSEScreenDidChangeNotification";
@@ -176,6 +177,10 @@ static OSEScreen *systemScreen = nil;
     }
       
     dPSize = NSSizeFromString([display objectForKey:OSEDisplayPhSizeKey]);
+    if ([[display objectForKey:OSEDisplayRotationKey] unsignedIntValue] &
+        (RR_Rotate_90 | RR_Rotate_270)) {
+      dPSize = NSMakeSize(dPSize.height, dPSize.width);
+    }
           
     if (dPSize.width > width) {
       width = dPSize.width;
@@ -839,9 +844,20 @@ static OSEScreen *systemScreen = nil;
     return;
   }
   frame = display.frame;
-  frame.size = NSSizeFromString([resolution objectForKey:OSEDisplayResolutionSizeKey]);
+  frame.size = [display
+      logicalSizeForSize:NSSizeFromString([resolution objectForKey:OSEDisplayResolutionSizeKey])
+                rotation:display.rotation];
   display.frame = frame;
   
+  [self applyDisplayLayout:[self arrangedDisplayLayout]];
+}
+
+- (void)setDisplay:(OSEDisplay *)display rotation:(Rotation)rotation
+{
+  if (display == nil || [display isActive] == NO || display.rotation == rotation) {
+    return;
+  }
+  [display setRotation:rotation];
   [self applyDisplayLayout:[self arrangedDisplayLayout]];
 }
 
@@ -923,6 +939,7 @@ static OSEScreen *systemScreen = nil;
           forKey:OSEDisplayHiddenFrameKey];
     [d setObject:[resolution objectForKey:OSEDisplayResolutionRateKey]
           forKey:OSEDisplayFrameRateKey];
+    [d setObject:[NSNumber numberWithUnsignedInt:RR_Rotate_0] forKey:OSEDisplayRotationKey];
 
     if ([display isBuiltin] && [_systemPower isLidClosed]) {
       [d setObject:@"NO" forKey:OSEDisplayIsActiveKey];
@@ -988,6 +1005,8 @@ static OSEScreen *systemScreen = nil;
             forKey:OSEDisplayHiddenFrameKey];
       [d setObject:[display.activeResolution objectForKey:OSEDisplayResolutionRateKey]
             forKey:OSEDisplayFrameRateKey];
+      [d setObject:[NSNumber numberWithUnsignedInt:display.rotation]
+            forKey:OSEDisplayRotationKey];
 
       [d setObject:([display isActive]) ? @"YES" : @"NO"
             forKey:OSEDisplayIsActiveKey];
@@ -1095,13 +1114,20 @@ static OSEScreen *systemScreen = nil;
      Example: current size is 1440x900, new size 1280x960. Height is bigger
      but width is smaller. In VirtualBox this leads to - X Error: 
      BadMatch (invalid parameter attributes). */
-  if (newPixSize.width > sizeInPixels.width &&
+  /* A rotation may make one side bigger and the other smaller (1440x900 ->
+     900x1440): every display must fit into the screen at each step, so grow to
+     the union of both sizes first and shrink after the displays are set. */
+  if (newPixSize.width > sizeInPixels.width ||
       newPixSize.height > sizeInPixels.height) {
+    NSSize growSize = NSMakeSize(MAX(newPixSize.width, sizeInPixels.width),
+                                 MAX(newPixSize.height, sizeInPixels.height));
     NSDebugLLog(@"Screen", @"OSEScreen: set new BIGGER screen size: START");
     XRRSetScreenSize(xDisplay, xRootWindow,
-                     (int)newPixSize.width, (int)newPixSize.height,
-                     (int)mmSize.width, (int)mmSize.height);
+                     (int)growSize.width, (int)growSize.height,
+                     (int)(mmSize.width * growSize.width / newPixSize.width),
+                     (int)(mmSize.height * growSize.height / newPixSize.height));
     NSDebugLLog(@"Screen", @"OSEScreen: set new BIGGER screen size: END");
+    sizeInPixels = growSize;
   }
   
   // Set resolution and gamma to displays
@@ -1129,9 +1155,17 @@ static OSEScreen *systemScreen = nil;
 
       frame = NSRectFromString([displayLayout objectForKey:OSEDisplayFrameKey]);
       frameRate = [displayLayout objectForKey:OSEDisplayFrameRateKey];
-      resolution = [display resolutionWithWidth:frame.size.width
-                                         height:frame.size.height
-                                           rate:[frameRate doubleValue]];
+      // Frame is logical (rotated); resolutions are the monitor's own size.
+      {
+        Rotation rotation = [[displayLayout objectForKey:OSEDisplayRotationKey] unsignedIntValue];
+        NSSize size;
+
+        [display setRotation:(rotation ? rotation : RR_Rotate_0)];
+        size = [display logicalSizeForSize:frame.size rotation:display.rotation];
+        resolution = [display resolutionWithWidth:size.width
+                                           height:size.height
+                                             rate:[frameRate doubleValue]];
+      }
       [display setResolution:resolution position:frame.origin];
       XFlush(xDisplay);
 

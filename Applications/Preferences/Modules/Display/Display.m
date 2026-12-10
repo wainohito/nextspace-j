@@ -38,6 +38,7 @@
 #import <SystemKit/OSEDisplay.h>
 
 #import <dispatch/dispatch.h>
+#include <math.h>
 
 #import "AppController.h"
 #import "Display.h"
@@ -73,8 +74,15 @@
 
   [image release];
 
+  [backlightTimer invalidate];
+  [backlightTimer release];
+  if (backlightQueue) {
+    dispatch_release(backlightQueue);
+  }
+
   [view release];
   [systemScreen release];
+  [selectedDisplayName release];
   if (saveConfigTimer) {
     [saveConfigTimer release];
   }
@@ -101,11 +109,41 @@
   [brightnessField setMinimumValue:0.5];
   [brightnessField setMaximumValue:100.0];
 
+  // Rotation and reflection: item tags are RandR rotation bits
+  [rotationBtn removeAllItems];
+  [rotationBtn addItemWithTitle:NSLocalizedString(@"Standard", @"")];
+  [[rotationBtn lastItem] setTag:RR_Rotate_0];
+  [rotationBtn addItemWithTitle:NSLocalizedString(@"Rotate 90", @"")];
+  [[rotationBtn lastItem] setTag:RR_Rotate_90];
+  [rotationBtn addItemWithTitle:NSLocalizedString(@"Rotate 180", @"")];
+  [[rotationBtn lastItem] setTag:RR_Rotate_180];
+  [rotationBtn addItemWithTitle:NSLocalizedString(@"Rotate 270", @"")];
+  [[rotationBtn lastItem] setTag:RR_Rotate_270];
+  [rotationBtn setTarget:self];
+  [rotationBtn setAction:@selector(rotationClicked:)];
+
+  [reflectionBtn removeAllItems];
+  [reflectionBtn addItemWithTitle:NSLocalizedString(@"Standard", @"")];
+  [[reflectionBtn lastItem] setTag:0];
+  [reflectionBtn addItemWithTitle:NSLocalizedString(@"Reflect X", @"")];
+  [[reflectionBtn lastItem] setTag:RR_Reflect_X];
+  [reflectionBtn addItemWithTitle:NSLocalizedString(@"Reflect Y", @"")];
+  [[reflectionBtn lastItem] setTag:RR_Reflect_Y];
+  [reflectionBtn setTarget:self];
+  [reflectionBtn setAction:@selector(rotationClicked:)];
+
+  backlightQueue = dispatch_queue_create("ns.preferences.display.backlight", DISPATCH_QUEUE_SERIAL);
+
   [monitorsList loadColumnZero];
   [self selectFirstEnabledMonitor];
 
-  [rotationBtn setEnabled:NO];
-  [reflectionBtn setEnabled:NO];
+  // Follow backlight changes made with the brightness keys
+  backlightTimer = [NSTimer scheduledTimerWithTimeInterval:0.5
+                                                    target:self
+                                                  selector:@selector(updateBacklightSlider)
+                                                  userInfo:nil
+                                                   repeats:YES];
+  [backlightTimer retain];
 
   // Desktop background
   CGFloat red, green, blue;
@@ -202,13 +240,13 @@
     return;
   }
 
+  // Nothing to do if the display already uses this resolution and rate
+  activeResolution = [selectedDisplay activeResolution];
   targetResolutionTitle = [targetResolution objectForKey:OSEDisplayResolutionNameKey];
-  if (lastGoodResolution) {
-    lastGoodResolutionTitle = [lastGoodResolution objectForKey:OSEDisplayResolutionNameKey];
-  }
-  if (lastGoodResolution && [lastGoodResolutionTitle isEqualToString:targetResolutionTitle] &&
-      [lastGoodResolution objectForKey:OSEDisplayResolutionRateKey] ==
-          [targetResolution objectForKey:OSEDisplayResolutionRateKey]) {
+  lastGoodResolutionTitle = [activeResolution objectForKey:OSEDisplayResolutionNameKey];
+  if ([lastGoodResolutionTitle isEqualToString:targetResolutionTitle] &&
+      fabs([[activeResolution objectForKey:OSEDisplayResolutionRateKey] doubleValue] -
+           [[targetResolution objectForKey:OSEDisplayResolutionRateKey] doubleValue]) < 0.005) {
     return;
   }
 
@@ -252,16 +290,25 @@
 //
 - (IBAction)monitorsListClicked:(id)sender
 {
-  NSString *resolutionTitle;
-  NSDictionary *activeResolution;
-
   // Check if really new selection was made
   selectedDisplay = [[sender selectedCell] representedObject];
   if (selectedDisplayName &&
       [selectedDisplayName isEqualToString:[selectedDisplay outputName]] != NO) {
     return;
   }
-  selectedDisplayName = [selectedDisplay outputName];
+  ASSIGNCOPY(selectedDisplayName, [selectedDisplay outputName]);
+  [self updateControls];
+}
+
+- (void)updateControls
+{
+  NSString *resolutionTitle;
+  NSDictionary *activeResolution;
+  Rotation rotation, supported;
+
+  if (selectedDisplay == nil) {
+    return;
+  }
   // if (selectedDisplay == nil) {
   //   selectedDisplay = [[sender selectedCell] representedObject];
   //   selectedDisplayName = [selectedDisplay outputName];
@@ -291,25 +338,83 @@
   [self fillRateButton];
   [self updateRateButton];
 
+  // Rotation and reflection
+  supported = [selectedDisplay supportedRotations];
+  rotation = [selectedDisplay rotation];
+  [rotationBtn selectItemWithTag:(rotation & 0x0f)];
+  [reflectionBtn selectItemWithTag:(rotation & (RR_Reflect_X | RR_Reflect_Y))];
+  for (NSMenuItem *item in [rotationBtn itemArray]) {
+    [item setEnabled:([item tag] & supported) ? YES : NO];
+  }
+  for (NSMenuItem *item in [reflectionBtn itemArray]) {
+    [item setEnabled:([item tag] == 0 || ([item tag] & supported)) ? YES : NO];
+  }
+  [rotationBtn setEnabled:([selectedDisplay isActive] &&
+                           (supported & (RR_Rotate_90 | RR_Rotate_180 | RR_Rotate_270)))];
+  [reflectionBtn setEnabled:([selectedDisplay isActive] &&
+                             (supported & (RR_Reflect_X | RR_Reflect_Y)))];
+
   if ([selectedDisplay isGammaSupported] == YES) {
     [gammaSlider setEnabled:YES];
     [gammaField setEnabled:YES];
-    [brightnessSlider setEnabled:YES];
-    [brightnessField setEnabled:YES];
     // Contrast
     NSString *gammaString = [NSString stringWithFormat:@"%.2f", [selectedDisplay gamma]];
     [gammaSlider setFloatValue:[gammaString floatValue]];
     [gammaField setStringValue:gammaString];
-
-    // Brightness
-    CGFloat brightness = [selectedDisplay gammaBrightness];
-    [brightnessSlider setFloatValue:brightness * 100];
-    [brightnessField setStringValue:[NSString stringWithFormat:@"%.0f", brightness * 100]];
   } else {
     [gammaSlider setEnabled:NO];
     [gammaField setEnabled:NO];
+  }
+
+  // Brightness: backlight of builtin panels, gamma brightness of others
+  if ([selectedDisplay hasBacklight] || [selectedDisplay isGammaSupported]) {
+    CGFloat brightness = [selectedDisplay hasBacklight] ? [selectedDisplay backlightBrightness]
+                                                         : [selectedDisplay gammaBrightness];
+    [brightnessSlider setEnabled:YES];
+    [brightnessField setEnabled:YES];
+    [brightnessSlider setFloatValue:brightness * 100];
+    [brightnessField setStringValue:[NSString stringWithFormat:@"%.0f", brightness * 100]];
+  } else {
     [brightnessSlider setEnabled:NO];
     [brightnessField setEnabled:NO];
+  }
+}
+
+// Brightness keys change the backlight behind our back: follow them.
+- (void)updateBacklightSlider
+{
+  CGFloat brightness;
+  NSEvent *event;
+
+  if (selectedDisplay == nil || [[view window] isVisible] == NO ||
+      [selectedDisplay hasBacklight] == NO) {
+    return;
+  }
+  // Don't fight the user dragging the slider
+  event = [NSApp currentEvent];
+  if (event && ([event type] == NSLeftMouseDragged || [event type] == NSLeftMouseDown)) {
+    return;
+  }
+  brightness = [selectedDisplay backlightBrightness] * 100;
+  if (brightness >= 0 && fabs(brightness - [brightnessSlider floatValue]) >= 0.5) {
+    [brightnessSlider setFloatValue:brightness];
+    [brightnessField setStringValue:[NSString stringWithFormat:@"%.0f", brightness]];
+  }
+}
+
+- (void)setBrightness:(CGFloat)value
+{
+  OSEDisplay *display = selectedDisplay;
+
+  if ([display hasBacklight]) {
+    // Serial queue: quick slider moves arrive in order
+    dispatch_async(backlightQueue, ^{
+      [display setBacklightBrightness:value];
+    });
+  } else {
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0), ^{
+      [display setGammaBrightness:value];
+    });
   }
 }
 
@@ -347,15 +452,41 @@
       [selectedDisplay setGamma:value];
     });
   } else if (sender == brightnessSlider) {
-    // NSLog(@"Brightness slider moved");
-    // if (value > 1.0) value = 1.0;
     [brightnessField setIntValue:[sender intValue]];
-    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0), ^{
-      [selectedDisplay setGammaBrightness:value / 100];
-    });
+    [self setBrightness:value / 100];
   } else {
     NSLog(@"Unknown slider moved");
   }
+}
+
+- (IBAction)rotationClicked:(id)sender
+{
+  Rotation oldRotation = [selectedDisplay rotation];
+  Rotation newRotation = [[rotationBtn selectedItem] tag] | [[reflectionBtn selectedItem] tag];
+  NXTCountdownAlert *alert;
+
+  if (selectedDisplay == nil || newRotation == oldRotation) {
+    return;
+  }
+  [systemScreen setDisplay:selectedDisplay rotation:newRotation];
+
+  alert = [[NXTCountdownAlert alloc]
+        initWithTitle:NSLocalizedString(@"Display rotation", @"")
+              message:NSLocalizedString(@"Do you want to keep the current display rotation?\n"
+                                         "It will be reverted in %i seconds.", @"")
+        defaultButton:NSLocalizedString(@"Revert", @"")
+      alternateButton:NSLocalizedString(@"Keep", @"")
+          otherButton:nil];
+  [alert setCountDownPeriod:10];
+  if ([alert runModal] == NSAlertDefaultReturn) {
+    // The screen resources were reloaded: find the display again
+    OSEDisplay *display = [systemScreen displayWithName:selectedDisplayName];
+    [systemScreen setDisplay:display rotation:oldRotation];
+  }
+  [alert release];
+
+  selectedDisplay = [systemScreen displayWithName:selectedDisplayName];
+  [self updateControls];
 }
 
 - (IBAction)backgroundChanged:(id)sender
@@ -426,8 +557,14 @@
     [selectedDisplay setGamma:value];
     [tf setFloatValue:value];
   } else if (tf == brightnessField) {
-    [selectedDisplay setGammaBrightness:value / 100];
-    value = [selectedDisplay gammaBrightness] * 100;
+    if ([selectedDisplay hasBacklight]) {
+      if (value < 1) value = 1;
+      if (value > 100) value = 100;
+      [self setBrightness:value / 100];
+    } else {
+      [selectedDisplay setGammaBrightness:value / 100];
+      value = [selectedDisplay gammaBrightness] * 100;
+    }
     [brightnessSlider setFloatValue:value];
     // [tf setIntValue:[strVal intValue]];
     [tf setFloatValue:value];
@@ -443,6 +580,9 @@
 {
   NSLog(@"%s: XRandR screen resources was updated, refreshing...", __func__);
   [monitorsList reloadColumn:0];
+  // Display objects were recreated: refresh the controls of the same monitor
+  [selectedDisplayName release];
+  selectedDisplayName = nil;
   [self selectFirstEnabledMonitor];
 }
 
@@ -461,11 +601,11 @@
   }
 
     alert = [[NXTCountdownAlert alloc]
-          initWithTitle:@"Display resolution"
-                message:@"Do you want to keep current display resolution?\n"
-                         "Resolution will be reverted in %i seconds."
-          defaultButton:@"Revert"
-        alternateButton:@"Keep"
+          initWithTitle:NSLocalizedString(@"Display resolution", @"")
+                message:NSLocalizedString(@"Do you want to keep current display resolution?\n"
+                                           "Resolution will be reverted in %i seconds.", @"")
+          defaultButton:NSLocalizedString(@"Revert", @"")
+        alternateButton:NSLocalizedString(@"Keep", @"")
             otherButton:nil];
   [alert setCountDownPeriod:5];
 

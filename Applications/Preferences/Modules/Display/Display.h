@@ -23,6 +23,8 @@
 #import <AppKit/NSColorWell.h>
 #import <Preferences.h>
 
+#import <dispatch/dispatch.h>
+
 @class OSEScreen;
 @class OSEDisplay;
 
@@ -52,6 +54,11 @@
   // "Display output name" = {<Resolution disctonary>}
   NSMutableDictionary *lastGoodResolution;
   NSTimer *saveConfigTimer;
+
+  // Builtin panels: the brightness slider drives the backlight and follows
+  // changes made elsewhere (brightness keys).
+  NSTimer *backlightTimer;
+  dispatch_queue_t backlightQueue;
 }
 
 //
@@ -60,5 +67,6 @@
 - (void)fillRateButton;
 - (void)setResolution;
 - (void)selectFirstEnabledMonitor;
+- (void)updateControls;
 
 @end
