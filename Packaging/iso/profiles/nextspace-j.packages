@@ -1,1 +1,5 @@
 nextspace-j-desktop
+# Clock: the install from the image has no NTP client otherwise (Debian's
+# standard task is not used).  Not a dependency of the packages: it
+# replaces systemd-timesyncd, which an upgrade must not have to remove.
+chrony

@@ -92,6 +92,16 @@ if [ "$ARCH" = arm64 ]; then
          "$WORK/profiles/default.downloads"
   printf 'grub-efi-arm64\ngrub-efi-arm64-signed\n' >> "$WORK/profiles/default.downloads"
 fi
+# Firmware (non-free-firmware) on the image, as on Debian's official images:
+# the installer (hw-detect) finds the files a driver asks for in
+# /firmware/Contents-firmware, uses them (Wi-Fi during the install) and
+# installs their packages.  The packages must be in simple-cdd's mirror.
+FIRMWARE="firmware-iwlwifi firmware-realtek firmware-atheros firmware-brcm80211
+          firmware-libertas firmware-misc-nonfree firmware-amd-graphics
+          firmware-sof-signed"
+# Debian 13 split these out of firmware-misc-nonfree
+[ "$DIST" = trixie ] && FIRMWARE="$FIRMWARE firmware-mediatek firmware-intel-misc firmware-intel-graphics"
+printf '%s\n' $FIRMWARE >> "$WORK/profiles/default.downloads"
 # Inspectan scans the files outside the packages with ClamAV (a Recommends
 # of inspectan: installed and on the image for sure)
 if ls "$WORK"/local/inspectan_*.deb >/dev/null 2>&1; then
@@ -119,6 +129,11 @@ export MAXCDS=1
 export OMIT_MANUAL=1
 export OMIT_RELEASE_NOTES=1
 export DOJIGDO=0
+# The firmware above: in /firmware with Contents-firmware.  No DEP11 (the
+# modalias patterns): simple-cdd's mirror has no dep11 metadata
+export FORCE_FIRMWARE=1
+export NONFREE_COMPONENTS="non-free-firmware"
+export DEP11=0
 EOF
 
 cd "$WORK"

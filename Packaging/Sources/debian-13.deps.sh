@@ -185,6 +185,8 @@ JAPANESE_DEPS="
     im-config
 "
 # Input mode / volume in the Dock (Window Maker dockapp + tray icons)
+# and the network (NetworkManager with Wi-Fi: its Recommends are not on
+# the ISO, and polkitd lets the user control it)
 TRAY_DEPS="
     wmsystemtray
     pasystray
@@ -192,6 +194,8 @@ TRAY_DEPS="
     fontconfig
     network-manager
     polkitd
+    wpasupplicant
+    wireless-regdb
     gir1.2-nm-1.0
     gir1.2-gtk-3.0
     python3-gi
