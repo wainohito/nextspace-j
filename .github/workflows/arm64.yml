@@ -4,15 +4,23 @@
 # Like the amd64 and i386 builds (Packaging/deb/README.md), the packages are
 # built on a Debian where NEXTSPACE-J is installed: the arm64 packages of the
 # apt repository are installed first.  WhiteGate and Inspectan are taken
-# from the repository too.  The packages and the ISO are kept as artifacts;
-# publishing (apt repository: signed; release) is done by hand from them.
+# from the repository too.  The packages are kept as an artifact (the apt
+# repository is signed and published by hand from it).  The ISO goes to the
+# release named by release_tag (nextspace-j-YYYYMMDD-arm64.iso from the tag
+# vYYYYMMDD), or is kept as an artifact without one: downloading a large
+# artifact is slow.
 name: arm64 packages and ISO
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release (an existing tag, vYYYYMMDD) to attach the ISO to; empty: keep it as an artifact"
+        required: false
+        default: ""
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   arm64:
@@ -28,7 +36,7 @@ jobs:
           apt-get update -q
           apt-get install -y -q --no-install-recommends git sudo ca-certificates \
             wget gpgv debian-archive-keyring file binutils xz-utils simple-cdd xorriso \
-            mtools dosfstools dose-distcheck
+            mtools dosfstools dose-distcheck gh
 
       - uses: actions/checkout@v4
 
@@ -76,7 +84,22 @@ jobs:
           sudo -u builder -H env ISO_ARCH=arm64 Packaging/iso/build-iso.sh trixie /home/builder/debs /home/builder/iso
           ls -l /home/builder/iso
 
+      - name: ISO to the release
+        if: inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          cd /home/builder/iso
+          name="nextspace-j-${TAG#v}-arm64.iso"
+          iso=$(ls *-arm64.iso)
+          [ "$iso" = "$name" ] || mv "$iso" "$name"
+          rm -f *.sha256
+          sha256sum "$name" > "$name.sha256"
+          gh release upload "$TAG" "$name" "$name.sha256" --clobber -R "$GITHUB_REPOSITORY"
+
       - uses: actions/upload-artifact@v4
+        if: inputs.release_tag == ''
         with:
           name: iso-arm64
           path: /home/builder/iso/
