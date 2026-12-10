@@ -48,6 +48,13 @@ jobs:
           apt-get update -q
           apt-get install -y -q nextspace-j-core nextspace-j nextspace-j-ja
 
+      - name: Build dependencies (all the lists of debian-13.deps.sh)
+        shell: bash
+        run: |
+          . Packaging/Sources/debian-13.deps.sh
+          pkgs=$(for v in $(compgen -v | grep -E '^(BUILD_TOOLS|[A-Z_]*_DEPS)$'); do echo "${!v}"; done)
+          apt-get install -y -q build-essential $pkgs
+
       - name: Packages
         run: |
           mkdir -p /home/builder/debs && chown builder: /home/builder/debs
