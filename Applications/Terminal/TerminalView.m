@@ -1552,6 +1552,7 @@ static int utf8FromUnichar(unichar uch, char *buf)
   NSWindow *window = [self window];
   id server = GSCurrentServer();
   NSRect frame, content, cell;
+  CGFloat scale;
   NSPoint p;
   int x, y;
 
@@ -1565,14 +1566,20 @@ static int utf8FromUnichar(unichar uch, char *buf)
     y = screen_height - 1;
   cell = [self _rectForCellX:x Y:y width:1];
 
-  // View -> window base coordinates (origin at the frame's bottom-left).
+  // View -> window base coordinates (origin at the frame's bottom-left, in
+  // pixels like the frame and the X window).
   p = [self convertPoint:NSMakePoint(NSMinX(cell), NSMinY(cell) + fy0) toView:nil];
   // Window base -> X client window coordinates (origin at the content's
   // top-left; the frame includes the window manager's decorations).
+  // At a scale factor (GSScaleFactor) +contentRectForFrameRect: gives the
+  // content size in points (the origin offsets stay in pixels).
+  scale = [window userSpaceScaleFactor];
+  if (scale <= 0)
+    scale = 1.0;
   frame = [window frame];
   content = [NSWindow contentRectForFrameRect:frame styleMask:[window styleMask]];
   p.x -= NSMinX(content) - NSMinX(frame);
-  p.y = NSHeight(content) - (p.y - (NSMinY(content) - NSMinY(frame)));
+  p.y = NSHeight(content) * scale - (p.y - (NSMinY(content) - NSMinY(frame)));
   p.y += [[NSUserDefaults standardUserDefaults] floatForKey:@"GSXIMSpotYOffset"];
   p.x = floor(p.x);
   p.y = floor(p.y);

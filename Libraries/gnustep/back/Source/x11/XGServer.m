@@ -598,6 +598,7 @@ static int byte_order(void)
   NSRect ipRect;
   NSRect baseRect;
   NSPoint p;
+  CGFloat scale;
 
   if (window == nil || ![displayServer respondsToSelector:@selector(inputMethodStyle)])
     return;
@@ -618,7 +619,13 @@ static int byte_order(void)
   // client window is the X window backing this NSWindow, whose origin is the
   // window's top-left corner, so only a vertical flip is needed.  The spot
   // is placed at the bottom of the insertion point (baseline-ish).
+  // Window base coordinates are pixels, like the X window and the spot.
   baseRect = [self convertRect:ipRect toView:nil];
+  // Font metrics are points: at a scale factor (GSScaleFactor) they are
+  // drawn bigger.
+  scale = [window userSpaceScaleFactor];
+  if (scale <= 0)
+    scale = 1.0;
   {
     // Window base coordinates -> X client window coordinates.  This is the
     // inverse of -[XGServer _XWinRectToOSWinRect:for:]: the NSWindow frame
@@ -639,7 +646,7 @@ static int byte_order(void)
     if (font == nil)
       font = [self font];
     if (font != nil)
-      p.y += [font descender];  // descender is negative
+      p.y += [font descender] * scale;  // descender is negative (points)
     p.y += [[NSUserDefaults standardUserDefaults] floatForKey:@"GSXIMSpotYOffset"];
   }
 
