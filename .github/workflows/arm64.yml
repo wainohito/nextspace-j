@@ -1,0 +1,76 @@
+# NEXTSPACE-J for Debian 13 arm64: the packages and the installer ISO,
+# built on GitHub's arm64 runner in a Debian 13 container (run by hand).
+#
+# Like the amd64 and i386 builds (Packaging/deb/README.md), the packages are
+# built on a Debian where NEXTSPACE-J is installed: the arm64 packages of the
+# apt repository are installed first.  WhiteGate and Inspectan are taken
+# from the repository too.  The packages and the ISO are kept as artifacts;
+# publishing (apt repository: signed; release) is done by hand from them.
+name: arm64 packages and ISO
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  arm64:
+    runs-on: ubuntu-24.04-arm
+    container:
+      image: debian:trixie
+    timeout-minutes: 300
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Base packages
+        run: |
+          apt-get update -q
+          apt-get install -y -q --no-install-recommends git sudo ca-certificates \
+            wget gpgv debian-archive-keyring file binutils xz-utils simple-cdd xorriso
+
+      - uses: actions/checkout@v4
+
+      - name: Build user (build-debs.sh runs as a normal user with sudo)
+        run: |
+          useradd -m builder
+          echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
+          chown -R builder: "$GITHUB_WORKSPACE"
+          git config --system --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: NEXTSPACE-J from the apt repository
+        run: |
+          K=/usr/share/keyrings/nextspace-j-archive-keyring.gpg
+          install -D -m 644 Packaging/deb/nextspace-j-archive-keyring.gpg $K
+          printf 'Types: deb\nURIs: https://wainohito.github.io/nextspace-j-apt/\nSuites: trixie\nComponents: main\nSigned-By: %s\n' $K \
+            > /etc/apt/sources.list.d/nextspace-j.sources
+          install -m 644 Packaging/Sources/extra/apt-preferences-nextspace /etc/apt/preferences.d/nextspace
+          apt-get update -q
+          apt-get install -y -q nextspace-j-core nextspace-j nextspace-j-ja
+
+      - name: Packages
+        run: |
+          mkdir -p /home/builder/debs && chown builder: /home/builder/debs
+          sudo -u builder -H Packaging/deb/build-debs.sh --clean /home/builder/debs
+          cd /home/builder/debs
+          sudo -u builder apt-get download whitegate inspectan inspectan-gnustep
+          ls -l
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debs-arm64
+          path: /home/builder/debs/*.deb
+          retention-days: 14
+
+      - name: Installer ISO
+        run: |
+          rm -rf /var/tmp/nextspace-j-stage
+          sudo -u builder -H env ISO_ARCH=arm64 Packaging/iso/build-iso.sh trixie /home/builder/debs /home/builder/iso
+          ls -l /home/builder/iso
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iso-arm64
+          path: /home/builder/iso/
+          compression-level: 0
+          retention-days: 14
