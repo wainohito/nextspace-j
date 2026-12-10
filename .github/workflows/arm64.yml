@@ -27,7 +27,8 @@ jobs:
         run: |
           apt-get update -q
           apt-get install -y -q --no-install-recommends git sudo ca-certificates \
-            wget gpgv debian-archive-keyring file binutils xz-utils simple-cdd xorriso
+            wget gpgv debian-archive-keyring file binutils xz-utils simple-cdd xorriso \
+            mtools dosfstools dose-distcheck
 
       - uses: actions/checkout@v4
 
