@@ -31,6 +31,13 @@ NSString *OSEPowerLidDidChangeNotification = @"OSEPowerLidDidChangeNotification"
 NSString *OSEPowerDeviceDidAddNotification = @"OSEPowerDeviceDidAddNotification";
 NSString *OSEPowerDeviceDidRemoveNotification = @"OSEPowerDeviceDidRemoveNotification";
 
+#pragma mark - Sleep settings
+
+NSString *OSEPowerSleepAfterOnACKey = @"NXPowerSleepAfterOnAC";
+NSString *OSEPowerSleepAfterOnBatteryKey = @"NXPowerSleepAfterOnBattery";
+NSString *OSEPowerSleepOnLidCloseOnACKey = @"NXPowerSleepOnLidCloseOnAC";
+NSString *OSEPowerSleepOnLidCloseOnBatteryKey = @"NXPowerSleepOnLidCloseOnBattery";
+
 //-------------------------------------------------------------------------------
 #pragma mark - OSEPower implementation
 //-------------------------------------------------------------------------------

@@ -53,6 +53,7 @@
 #import "Viewers/FileViewer.h"
 
 #import "ModuleLoader.h"
+#import "WSPowerManager.h"
 
 #import "WMNotificationCenter.h"
 
@@ -554,6 +555,9 @@ static NSString *installedNextSpaceVersion(void)
   // [systemPower stopEventsMonitor];
   // [systemPower release];
 
+  // Give the lid back to logind
+  [[WSPowerManager sharedManager] stop];
+
   // System Beep
   if (bellSound) {
     [bellSound stop];
@@ -797,6 +801,9 @@ static NSString *installedNextSpaceVersion(void)
 {
   NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
   NSUserDefaults *df = [NSUserDefaults standardUserDefaults];
+
+  // Sleep when idle / when the lid is closed (Preferences > Power)
+  [[WSPowerManager sharedManager] start];
 
   // Services
   [NSApp setServicesProvider:self];

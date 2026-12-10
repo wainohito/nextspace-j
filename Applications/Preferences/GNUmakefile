@@ -21,14 +21,14 @@ SUBPROJECTS = \
 	Modules/Scale \
 	Modules/Network \
 	Modules/Screen \
+	Modules/Power \
 	Modules/Keyboard \
 	Modules/Mouse \
 	Modules/Sound \
 	Modules/Services \
 	Modules/Expert
 #	Modules/Menu \
-#	Modules/Password \
-#	Modules/Power
+#	Modules/Password
 
 #
 # Resource files
@@ -41,14 +41,14 @@ $(APP_NAME)_RESOURCE_FILES = \
 	Modules/Scale/Scale.preferences \
 	Modules/Network/Network.preferences \
 	Modules/Screen/Screen.preferences \
+	Modules/Power/Power.preferences \
 	Modules/Keyboard/Keyboard.preferences \
 	Modules/Mouse/Mouse.preferences \
 	Modules/Sound/Sound.preferences \
 	Modules/Services/Services.preferences \
 	Modules/Expert/Expert.preferences
 #	Modules/Menu/Menu.preferences \
-#	Modules/Password/Password.preferences \
-#	Modules/Power/Power.preferences
+#	Modules/Password/Password.preferences
 
 #
 # Localization

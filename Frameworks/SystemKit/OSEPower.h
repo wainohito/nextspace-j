@@ -30,6 +30,15 @@
 
 #import <SystemKit/OSEBusService.h>
 
+// Sleep settings (global user defaults, OSEDefaults): written by Preferences,
+// applied by Workspace.
+// Minutes without input before the computer sleeps, 0 = never.
+extern NSString *OSEPowerSleepAfterOnACKey;
+extern NSString *OSEPowerSleepAfterOnBatteryKey;
+// Sleep when the lid is closed (YES / NO).
+extern NSString *OSEPowerSleepOnLidCloseOnACKey;
+extern NSString *OSEPowerSleepOnLidCloseOnBatteryKey;
+
 @interface OSEPower : OSEBusService
 {
 }

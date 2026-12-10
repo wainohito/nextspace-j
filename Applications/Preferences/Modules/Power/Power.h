@@ -19,16 +19,20 @@
 // Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111 USA.
 //
 
-#import <AppKit/NSImage.h>
+#import <AppKit/AppKit.h>
 #import <Preferences.h>
 
-@interface Power: NSObject <PrefsModule>
+// Sleep settings, separately for AC power and battery. Workspace applies them.
+@interface Power : NSObject <PrefsModule>
 {
-  id view;
-  id window;
-
+  NSView *view;
+  NSView *frameView;
   NSImage *image;
+
+  NSPopUpButton *sleepAfterAC;
+  NSPopUpButton *sleepAfterBattery;
+  NSButton *lidCloseAC;
+  NSButton *lidCloseBattery;
 }
 
 @end
-

@@ -139,6 +139,7 @@ APPS_BUILD_DEPS="
     libxdamage-dev
     libexif-dev
     libpam0g-dev
+    libxss-dev
 "
 APPS_RUN_DEPS="
     fontconfig
@@ -149,6 +150,7 @@ APPS_RUN_DEPS="
     libxrender1
     libxdamage1
     libexif12
+    libxss1
     xserver-xorg-core
     xserver-xorg-input-evdev
     xserver-xorg-input-synaptics
