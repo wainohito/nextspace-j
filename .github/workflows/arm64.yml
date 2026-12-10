@@ -46,7 +46,7 @@ jobs:
             > /etc/apt/sources.list.d/nextspace-j.sources
           install -m 644 Packaging/Sources/extra/apt-preferences-nextspace /etc/apt/preferences.d/nextspace
           apt-get update -q
-          apt-get install -y -q nextspace-j-core nextspace-j nextspace-j-ja
+          apt-get install -y -q nextspace-j-core nextspace-j nextspace-j-ja nextspace-j-extra nextspace-j-dockapps
 
       - name: Build dependencies (all the lists of debian-13.deps.sh)
         shell: bash
