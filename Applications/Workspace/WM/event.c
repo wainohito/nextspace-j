@@ -74,6 +74,7 @@
 #include "wmspec.h"
 #include "colormap.h"
 #include "screen.h"
+#include "mediakeys.h"
 #include "shutdown.h"
 #include "misc.h"
 #include "event.h"
@@ -1444,6 +1445,11 @@ static void _handleKeyPress(XEvent *event)
   //   scr->flags.modifier_pressed = 0;
   //   wWindowUpdateButtonImages(wwin);
   // }
+
+  /* Volume, brightness and keyboard backlight keys (grabbed on the root) */
+  if (wMediaKeysHandleKeyPress(&event->xkey) == True) {
+    return;
+  }
 
   /* Pass key press to application menu of non-GNUstep applications.
      If application menu has such shortcut function returns `True` */

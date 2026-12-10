@@ -22,6 +22,7 @@
  */
 
 #include "WM.h"
+#include "mediakeys.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -725,6 +726,9 @@ void wStartUp(Bool defaultScreenOnly)
   scr->launching_icons = CFArrayCreateMutable(kCFAllocatorDefault, 0, NULL);
 
   InitializeSwitchMenu(scr);
+
+  /* volume / brightness keys work whatever window has the focus */
+  wMediaKeysGrab(scr->root_win);
 
   /* initialize/restore state for the screens */
   wScreenRestoreState(scr);
