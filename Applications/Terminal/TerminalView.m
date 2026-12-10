@@ -3205,11 +3205,20 @@ static int handled_mask = (NSDragOperationCopy | NSDragOperationPrivate | NSDrag
   }
 
   // Get command from `cmdline`
+  // Arguments may contain non-ASCII text (e.g. Japanese): decode as UTF-8 and
+  // fall back to Latin-1, which accepts any byte sequence. With ASCII the
+  // conversion returned nil and +stringWithString: raised, killing Terminal.
   command = [[NSString alloc] initWithBytes:[cmdData bytes]
                                      length:[cmdData length]
-                                   encoding:NSASCIIStringEncoding];
+                                   encoding:NSUTF8StringEncoding];
+  if (command == nil) {
+    command = [[NSString alloc] initWithBytes:[cmdData bytes]
+                                       length:[cmdData length]
+                                     encoding:NSISOLatin1StringEncoding];
+  }
   // NSLog(@"cmdline: `%@`", command);
-  cmdText = [NSString stringWithString:[command componentsSeparatedByString:@" "].firstObject];
+  cmdText = [[command componentsSeparatedByString:@" "] firstObject];
+  cmdText = cmdText ? [NSString stringWithString:cmdText] : nil;
   [command release];
 
   if (cmdText && [cmdText isEqualToString:@""] == NO) {
