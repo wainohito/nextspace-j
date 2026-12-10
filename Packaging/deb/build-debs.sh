@@ -188,7 +188,15 @@ info "nextspace-j"
 P="$STAGE/nextspace-j"
 if ! staged nextspace; then
   rm -rf "$P"
-  run_sources "$P" 8_build_Frameworks.sh 9_build_Applications.sh
+  run_sources "$P" 8_build_Frameworks.sh
+  # The applications compile and link against the frameworks of the system
+  # (/usr/NextSpace), not the staged ones: put the new ones there first, or
+  # an application that uses something new in a framework does not build
+  # (the installed package is replaced by this build's anyway)
+  sudo cp -dR --preserve=mode,timestamps "$P/usr/NextSpace/Frameworks" \
+       "$P/usr/NextSpace/include" /usr/NextSpace/ && sudo ldconfig ||
+    die "installing the new frameworks failed"
+  run_sources "$P" 9_build_Applications.sh
   done_staging nextspace
 fi
 # fontconfig (cairo backend, GTK...) reads NEXTSPACE's fonts (/Library/Fonts:
