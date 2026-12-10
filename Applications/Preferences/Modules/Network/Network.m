@@ -268,6 +268,7 @@ static NSString *firstLine(NSString *s)
 {
   NSBox *box = [[NSBox alloc] initWithFrame:NSMakeRect(8, 22, 372, 156)];
   [box setTitle:title];
+  [box setTitleFont:[NSFont boldSystemFontOfSize:12]];  // as the boxes made with Gorm
   [box setTitlePosition:NSAtTop];
   [box setBorderType:NSGrooveBorder];
   return box;

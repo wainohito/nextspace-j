@@ -179,6 +179,11 @@ static void fitControl(NSControl *c, BOOL isButton)
   if (excess <= 0 || [text length] == 0) {
     return;
   }
+  // A wrapping label (a note of several lines) fits by wrapping: its
+  // one-line width says nothing, don't shrink it.
+  if (!isButton && [cell wraps]) {
+    return;
+  }
   {
     CGFloat kern = MIN(excess / gaps + 0.1, kMaxKern);
     NSAttributedString *as = kernedString(text, font, color, -kern, [c alignment]);

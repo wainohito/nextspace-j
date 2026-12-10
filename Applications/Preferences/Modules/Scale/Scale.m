@@ -166,6 +166,7 @@ static NSString *percentString(CGFloat v)
 
   box = [[[NSBox alloc] initWithFrame:NSMakeRect(8, 62, 372, 140)] autorelease];
   [box setTitle:_(@"Scale")];
+  [box setTitleFont:[NSFont boldSystemFontOfSize:12]];  // as the boxes made with Gorm
   [box setTitlePosition:NSAtTop];
   [box setBorderType:NSGrooveBorder];
   [view addSubview:box];
