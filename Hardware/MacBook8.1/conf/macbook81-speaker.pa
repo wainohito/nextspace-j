@@ -1,0 +1,20 @@
+### MacBook8,1 built-in audio (installed by macbook81-audio/install.sh)
+# The PCH card is hidden from module-udev-detect (udev PULSE_IGNORE) because
+# its profile probing would open PCM 1 (SPDIF), which shares converter 0x0a
+# with the TDM speaker and breaks it. The devices are loaded explicitly:
+#   mb81_speaker_raw = asound.conf mb81_speaker -> hw:PCH,2 (4ch TDM)
+#   mb81_speaker     = EQ (LADSPA mb81_eq, control = preamp dB) on top of it
+#   mb81_headphones / mb81_mic = hw:PCH,0
+# Headphone switching: mb81-jack-switch (systemd --user service).
+.nofail
+load-module module-alsa-sink device=mb81_speaker sink_name=mb81_speaker_raw sink_properties=device.description="MacBook_Speaker_(no_EQ)" rate=44100 channels=4 channel_map=front-left,front-right,rear-left,rear-right format=float32le tsched=0
+load-module module-ladspa-sink sink_name=mb81_speaker sink_master=mb81_speaker_raw plugin=mb81_eq label=mb81_eq control=10 sink_properties=device.description="MacBook_Speaker"
+load-module module-alsa-sink device=hw:PCH,0 sink_name=mb81_headphones sink_properties=device.description="MacBook_Headphones"
+load-module module-alsa-source device=hw:PCH,0 source_name=mb81_mic source_properties=device.description="MacBook_Microphone"
+# Routing is done by mb81-jack-switch: do not pin apps to a device
+# (moving streams to the headphones would otherwise stick per application).
+unload-module module-stream-restore
+load-module module-stream-restore restore_device=false
+set-default-sink mb81_speaker
+set-default-source mb81_mic
+.fail

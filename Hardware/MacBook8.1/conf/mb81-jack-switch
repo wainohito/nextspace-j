@@ -1,0 +1,76 @@
+#!/bin/bash
+# mb81-jack-switch — MacBook8,1 headphone auto-switch for PulseAudio.
+#
+# Watches the ALSA "Headphone Jack" control of the CS4208 card and
+#   plugged   -> close the speaker PCM, default + streams -> mb81_headphones
+#   unplugged -> close the headphone PCM, default + streams -> mb81_speaker
+# The speaker (TDM converter 0x0a) and headphone DAC (0x02) must never be open
+# at the same time: they collide on the HDA stream tag and the speaker goes
+# silent until it is reopened. "suspend-sink" closes the PCM, so only one of
+# them is ever open.
+#
+# Runs as a systemd --user service (mb81-jack-switch.service).
+set -u
+
+SPK=mb81_speaker          # EQ sink (default for speaker)
+SPK_RAW=mb81_speaker_raw  # ALSA sink behind the EQ (hw:PCH,2)
+HP=mb81_headphones        # ALSA sink hw:PCH,0
+
+log() { echo "mb81-jack-switch: $*"; }
+
+card_index() { awk '$0 ~ /HDA Intel PCH$/ {print $1; exit}' /proc/asound/cards; }
+
+jack_state() {  # -> on|off
+    amixer -c "$1" cget iface=CARD,name='Headphone Jack' 2>/dev/null |
+        sed -n 's/.*: values=\(on\|off\).*/\1/p' | head -1
+}
+
+wait_pulse() {
+    for _ in $(seq 1 40); do
+        pactl list short sinks 2>/dev/null | grep -q "	$SPK_RAW	" && return 0
+        sleep 0.5
+    done
+    return 1
+}
+
+move_all() {
+    pactl set-default-sink "$1"
+    # Only client streams (protocol-native). Never move the EQ filter's own
+    # stream (module-ladspa-sink -> mb81_speaker_raw): moving it to the
+    # headphones left the speaker EQ sink dead.
+    pactl list short sink-inputs | awk '$4 == "protocol-native.c" {print $1}' |
+    while read -r id; do
+        pactl move-sink-input "$id" "$1" 2>/dev/null
+    done
+}
+
+apply() {
+    if [[ $1 == on ]]; then
+        log "headphones plugged -> $HP"
+        pactl suspend-sink "$SPK_RAW" 1
+        pactl suspend-sink "$HP" 0
+        move_all "$HP"
+    else
+        log "headphones unplugged -> $SPK"
+        pactl suspend-sink "$HP" 1
+        pactl suspend-sink "$SPK_RAW" 0
+        move_all "$SPK"
+    fi
+}
+
+CARD="$(card_index)"
+[[ -n $CARD ]] || { log "PCH card not found"; exit 1; }
+wait_pulse || { log "PulseAudio sink $SPK_RAW not found"; exit 1; }
+
+last="$(jack_state "$CARD")"
+log "watching card $CARD, jack=$last"
+apply "${last:-off}"
+
+alsactl monitor "hw:$CARD" 2>/dev/null | while read -r _; do
+    s="$(jack_state "$CARD")"
+    [[ -z $s || $s == "$last" ]] && continue
+    last="$s"
+    apply "$s"
+done
+log "alsactl monitor exited"
+exit 1

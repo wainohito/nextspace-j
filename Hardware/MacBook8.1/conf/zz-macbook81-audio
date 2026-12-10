@@ -1,0 +1,14 @@
+#!/bin/sh
+# Rebuild + install the MacBook8,1 audio modules for a newly installed kernel.
+# Installed into /etc/kernel/postinst.d and /etc/kernel/header_postinst.d.
+K="$1"
+DIR="@DIR@"
+LOG=/var/log/macbook81-audio.log
+[ -n "$K" ] || exit 0
+[ -d "/lib/modules/$K/build" ] || { echo "$(date) $K: no headers yet, skip" >> $LOG; exit 0; }
+[ -f "/lib/modules/$K/updates/macbook81/snd-hda-intel.ko" ] && exit 0
+{
+  echo "=== $(date) building for $K ==="
+  sudo -u @USER@ "$DIR/build.sh" "$K" && "$DIR/install.sh" --modules-only "$K"
+} >> $LOG 2>&1 || echo "$(date) $K: FAILED (see above)" >> $LOG
+exit 0

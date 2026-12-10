@@ -1,0 +1,3 @@
+# MacBook8,1: keep PulseAudio's udev-detect away from the CS4208 card
+# (see /etc/pulse/default.pa.d/macbook81-speaker.pa)
+SUBSYSTEM=="sound", KERNEL=="card*", ATTRS{vendor}=="0x8086", ATTRS{device}=="0x9ca0", ENV{PULSE_IGNORE}="1"

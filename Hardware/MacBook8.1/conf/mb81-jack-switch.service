@@ -1,0 +1,12 @@
+[Unit]
+Description=MacBook8,1 headphone jack auto-switch (PulseAudio)
+After=pulseaudio.service
+BindsTo=pulseaudio.service
+
+[Service]
+ExecStart=/usr/local/bin/mb81-jack-switch
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=pulseaudio.service

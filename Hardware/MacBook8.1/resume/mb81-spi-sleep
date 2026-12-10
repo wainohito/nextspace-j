@@ -1,0 +1,35 @@
+#!/bin/sh
+# /usr/lib/systemd/system-sleep/mb81-spi-sleep
+# MacBook8,1 keyboard/trackpad (applespi on LPSS SPI 00:15.4).
+# The SPI controller does not come back usable when it stays bound across
+# sleep, so detach applespi + the controller before sleep and re-attach after.
+SPI=0000:00:15.4
+DRV=/sys/bus/pci/drivers/pxa2xx_spi_pci
+log() { echo "mb81-spi-sleep: $*" | systemd-cat -t mb81-spi-sleep; }
+
+attach() {
+    [ -e /sys/bus/pci/devices/$SPI/driver ] || echo $SPI > $DRV/bind
+    modprobe applespi
+}
+detach() {
+    modprobe -r applespi
+    [ -e /sys/bus/pci/devices/$SPI/driver ] && echo $SPI > $DRV/unbind
+}
+
+case "$1" in
+pre)
+    detach; log "detached" ;;
+post)
+    for i in 1 2 3; do
+        attach
+        sleep 2
+        if grep -q "Apple SPI Keyboard" /proc/bus/input/devices &&
+           ! dmesg | tail -5 | grep -q "SPI transfer timed out"; then
+            log "attached (try $i)"; exit 0
+        fi
+        log "attach try $i failed, retrying"
+        detach; sleep 1
+    done
+    log "FAILED to restore keyboard" ;;
+esac
+exit 0
