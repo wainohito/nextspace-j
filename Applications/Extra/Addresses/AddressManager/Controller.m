@@ -30,9 +30,63 @@
 - (void) browserAction: (id) sender;
 @end
 
+/* Remove the menu items sending action from menu and its submenus */
+static void removeMenuItemsWithAction(NSMenu *menu, SEL action)
+{
+  NSInteger i;
+
+  for(i = [menu numberOfItems] - 1; i >= 0; i--)
+    {
+      NSMenuItem *item = (NSMenuItem*)[menu itemAtIndex: i];
+
+      if([item action] == action)
+	[menu removeItemAtIndex: i];
+      else if([item hasSubmenu])
+	removeMenuItemsWithAction([item submenu], action);
+    }
+}
+
+/* Is any character of s a CJK ideograph, kana or hangul? */
+static BOOL hasCJK(NSString *s)
+{
+  NSUInteger i, len = [s length];
+
+  for(i = 0; i < len; i++)
+    {
+      unichar c = [s characterAtIndex: i];
+      if((c >= 0x3040 && c <= 0x30ff) || (c >= 0x3400 && c <= 0x9fff) ||
+	 (c >= 0xac00 && c <= 0xd7af) || (c >= 0xf900 && c <= 0xfaff) ||
+	 (c >= 0xff66 && c <= 0xff9f))
+	return YES;
+    }
+  return NO;
+}
+
+/* Country names of ISOCountryCodes.dict, in the user's language */
+static NSString *localizedCountryName(NSString *name)
+{
+  static NSDictionary *names = nil;
+  NSString *s;
+
+  if(!names)
+    names = [[NSDictionary alloc] initWithObjectsAndKeys:
+		 _(@"Germany"), @"Germany",
+	       _(@"Netherlands"), @"Netherlands",
+	       _(@"Slovak Republic"), @"Slovak Republic",
+	       _(@"United States"), @"United States",
+	       _(@"Argentine"), @"Argentine",
+	       _(@"Japan"), @"Japan",
+	       nil];
+  s = [names objectForKey: name];
+  return s ? s : name;
+}
+
 @implementation Controller
 - (void) applicationDidFinishLaunching: (NSNotification*) note
 {
+  // "Merge Persons" is not implemented (doMergePersons: does nothing)
+  removeMenuItemsWithAction([NSApp mainMenu], @selector(doMergePersons:));
+
   if([NSApp isScriptingSupported]) {
     [NSApp initializeApplicationScripting];
   }
@@ -182,9 +236,19 @@ static void fitButtonRows(NSView *view)
 
   filename = [[NSBundle mainBundle] pathForResource: @"ISOCountryCodes"
 				    ofType: @"dict"];
-  _countryCodeDict = [[[NSString stringWithContentsOfFile: filename]
-			propertyList] retain];
+  _countryCodeDict = [[NSString stringWithContentsOfFile: filename]
+			propertyList];
   NSAssert(_countryCodeDict, @"ISOCountryCodes.dict could not be loaded.");
+  {
+    NSMutableDictionary *d = [NSMutableDictionary dictionary];
+    NSEnumerator *e = [_countryCodeDict keyEnumerator];
+    NSString *code;
+
+    while((code = [e nextObject]))
+      [d setObject: localizedCountryName([_countryCodeDict objectForKey: code])
+	    forKey: code];
+    _countryCodeDict = [d retain];
+  }
 
   [self createCache];
   if([_peopleCache count])
@@ -232,6 +296,15 @@ static void fitButtonRows(NSView *view)
       if(index != NSNotFound)
 	[prefsAddressLayoutPopup selectItemAtIndex: index];
       [[personView class] setDefaultISOCountryCode: def];
+    }
+  else
+    {
+      // no preference yet: show the layout chosen by the locale (LANG)
+      NSInteger index = [prefsAddressLayoutPopup
+			  indexOfItemWithRepresentedObject:
+			    [[personView class] isoCountryCodeForCurrentLocale]];
+      if(index != NSNotFound && index >= 0)
+	[prefsAddressLayoutPopup selectItemAtIndex: index];
     }
 
   if([[ADPerson class] screenNameFormat] == ADScreenNameFirstNameFirst)
@@ -1247,6 +1320,9 @@ numberOfRowsInColumn: (NSInteger) column
   if(!last && !first) scrName = _(@"New Person");
   else if(!first) scrName = last;
   else if(!last) scrName = first;
+  else if(hasCJK(first) || hasCJK(last))
+    // CJK names: "family given" (as -[ADPerson screenNameWithFormat:])
+    scrName = [NSString stringWithFormat: @"%@ %@", last, first];
   else if(fmt == ADScreenNameFirstNameFirst)
     scrName = [NSString stringWithFormat: @"%@ %@", first, last];
   else
@@ -1361,11 +1437,8 @@ numberOfRowsInColumn: (NSInteger) column
       return YES;
     }
 
-  if(anItem == mergePersonsItem)
-    {
-      if(count <= 1) return NO;
-      return YES;
-    }
+  if(anItem == mergePersonsItem || [anItem action] == @selector(doMergePersons:))
+    return NO; // not implemented
 
   return YES;
 }

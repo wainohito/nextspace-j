@@ -59,6 +59,13 @@
 	      (POBox),
 	      ("$(", ZIP, "$)", City, "$,", State),
 	      (Country));
+	/* Japan: postal code, prefecture and city, street... */
+	jp = (("$\U3012", ZIP),
+	      (State, City),
+	      (Street),
+	      (ExtAddr),
+	      (POBox),
+	      (Country));
 	Default = (("$POBox", POBox),
                    ("$Street", Street),
                    ("$City", City),

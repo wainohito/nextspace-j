@@ -431,19 +431,16 @@ static NSArray *knownItems;
   *k = [[keyblock lowercaseString] componentsSeparatedByString: @";"];
   
   value = [str substringFromIndex: r.location+r.length];
-  NSLog(@"value: %@", value);
   if([value isEqualToString: @"="]) // escape to next line
     {
       value = [[arr objectAtIndex: (*retLine)++]
 		stringByTrimmingCharactersInSet: wsp];
-		NSLog(@"value2: %@", value);
       *v = [[value stringByQuotedPrintableDecoding]
 	     componentsSeparatedByString: @";"];
     }
   else
     *v = [[value stringByQuotedPrintableDecoding]
 	   componentsSeparatedByString: @";"];
-  NSLog(@"v: %@", *v);
   return YES;
 }
 
@@ -483,6 +480,30 @@ static NSArray *knownItems;
   if (r.location != NSNotFound)
     key = [key substringFromIndex: r.location+1];
 
+  /*
+   * vCard 3.0 writes the types as parameters: "TEL;TYPE=CELL,VOICE" or
+   * "TEL;TYPE=HOME;TYPE=FAX". Split them into single words ("cell",
+   * "voice", "home"...) like the vCard 2.1 form "TEL;CELL;VOICE", which
+   * the code below understands.
+   */
+  {
+    NSMutableArray *params = [NSMutableArray arrayWithObject: key];
+    NSEnumerator *pe = [k objectEnumerator];
+    NSString *param;
+
+    [pe nextObject]; // the key itself
+    while((param = [pe nextObject]))
+      {
+	if([param hasPrefix: @"type="])
+	  [params addObjectsFromArray:
+		    [[param substringFromIndex: 5]
+		      componentsSeparatedByString: @","]];
+	else
+	  [params addObject: param];
+      }
+    k = params;
+  }
+
 #if 0
   if(![knownItems containsObject: key])
     {
@@ -493,10 +514,6 @@ static NSArray *knownItems;
 
   if([key isEqualToString: @"n"])
     {
-      if([v count] != 5)
-	NSLog(@"Value for '%@':'%@' doesn't have enough entries!\n",
-	      k, v);
-
       [p setValue: [v objectAtIndex: 0] forProperty: ADLastNameProperty];
       if([v count] > 1)
 	[p setValue: [v objectAtIndex: 1] forProperty: ADFirstNameProperty];
@@ -599,6 +616,13 @@ static NSArray *knownItems;
 	     autorelease];
 
       dict = [NSMutableDictionary dictionaryWithCapacity: 6];
+      if([v count] < 7)
+	{
+	  NSMutableArray *a = [NSMutableArray arrayWithArray: v];
+	  while([a count] < 7)
+	    [a addObject: @""];
+	  v = a;
+	}
       poBox        = [v objectAtIndex: 0];
       extendedAddr = [v objectAtIndex: 1];
       street       = [v objectAtIndex: 2];
@@ -637,7 +661,6 @@ static NSArray *knownItems;
       NSString *type;
       NSData *data;
       
-      NSLog(@"Photo str found. Keys %@", k);
       
       encoding = [k restOfStringStartingWith: @"encoding="];
       if(![encoding isEqualToString: @"base64"] &&

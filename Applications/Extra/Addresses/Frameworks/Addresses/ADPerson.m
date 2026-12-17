@@ -11,7 +11,37 @@
 #import "ADTypedefs.h"
 #import "ADMultiValue.h"
 
+/* strings of this framework (Addresses.framework/Resources/<lang>.lproj) */
+#define _(s) NSLocalizedStringFromTableInBundle(s, nil, \
+	  [NSBundle bundleForClass: [ADPerson class]], nil)
+
 static NSMutableDictionary *_propTypes;
+
+/* Is any character of s a CJK ideograph, kana or hangul? */
+static BOOL ADHasCJK(NSString *s)
+{
+  NSUInteger i, len = [s length];
+
+  for(i = 0; i < len; i++)
+    {
+      unichar c = [s characterAtIndex: i];
+      if((c >= 0x3040 && c <= 0x30ff) ||  // hiragana, katakana
+	 (c >= 0x3400 && c <= 0x9fff) ||  // CJK ideographs
+	 (c >= 0xac00 && c <= 0xd7af) ||  // hangul
+	 (c >= 0xf900 && c <= 0xfaff) ||  // CJK compatibility ideographs
+	 (c >= 0xff66 && c <= 0xff9f))    // halfwidth katakana
+	return YES;
+    }
+  return NO;
+}
+
+/* Is the user interface in Japanese (first of NSLanguages)? */
+static BOOL ADJapaneseUI(void)
+{
+  NSArray *l = [[NSUserDefaults standardUserDefaults]
+		 stringArrayForKey: @"NSLanguages"];
+  return ([l count] && [[l objectAtIndex: 0] isEqualToString: @"Japanese"]);
+}
 static ADScreenNameFormat _scrNameFormat = ADScreenNameLastNameFirst;
 #define N(x) [NSNumber numberWithInt: x]
 
@@ -279,15 +309,25 @@ static ADScreenNameFormat _scrNameFormat = ADScreenNameLastNameFirst;
     fn = [self valueForProperty: ADFormattedNameProperty];
     if (fn)
       return fn;
-    return @"New Person";
+    return _(@"New Person");
   }
   if (!first)
     return last;
   if (!last)
     return first;
+  // Chinese, Japanese and Korean names: family name first, no comma
+  if(ADHasCJK(first) || ADHasCJK(last))
+    return [NSString stringWithFormat: @"%@ %@", last, first];
   if(aFormat == ADScreenNameFirstNameFirst)
     return [NSString stringWithFormat: @"%@ %@", first, last];
   return [NSString stringWithFormat: @"%@, %@", last, first];
+}
+
+- (BOOL) showsLastNameFirst
+{
+  return (ADJapaneseUI() ||
+	  ADHasCJK([self valueForProperty: ADFirstNameProperty]) ||
+	  ADHasCJK([self valueForProperty: ADLastNameProperty]));
 }
 
 - (NSComparisonResult) compareByScreenName: (ADPerson*) theOtherGuy
@@ -298,9 +338,9 @@ static ADScreenNameFormat _scrNameFormat = ADScreenNameLastNameFirst;
   myName = [self screenName];
   hisName = [theOtherGuy screenName];
   
-  if([myName isEqualToString: @"New Person"])
+  if([myName isEqualToString: _(@"New Person")])
     return NSOrderedAscending;
-  else if([hisName isEqualToString: @"New Person"])
+  else if([hisName isEqualToString: _(@"New Person")])
     return NSOrderedDescending;
   result = [[self screenName] compare: [theOtherGuy screenName]];
   return result;

@@ -140,14 +140,15 @@ static NSString *__defaultCountryCode = nil;
   else
     _imageView = nil;
   
-  // First name
+  // First name (the last name in Japanese and other CJK names)
   v = [[ADPersonPropertyView alloc] initWithFrame: NSMakeRect(x, y, 0, 0)];
   [v setEditable: _editable];
   [v setDelegate: self];
   [v setFontSize: _fontSize*1.5];
   [v setFont: [v boldFont]];
   [v setPerson: _person];
-  [v setProperty: ADFirstNameProperty];
+  [v setProperty: ([_person showsLastNameFirst] ?
+		   ADLastNameProperty : ADFirstNameProperty)];
   [self addSubview: v];
   sizeNeeded = [v frame].size;
   sizeNeeded.width += [[v font] widthOfString: @"f"];
@@ -161,7 +162,8 @@ static NSString *__defaultCountryCode = nil;
   [v setFontSize: _fontSize*1.5];
   [v setFont: [v boldFont]];
   [v setPerson: _person];
-  [v setProperty: ADLastNameProperty];
+  [v setProperty: ([_person showsLastNameFirst] ?
+		   ADFirstNameProperty : ADLastNameProperty)];
   [self addSubview: v];
   sizeNeeded.width += [v frame].size.width;
   sizeNeeded.height = MAX(sizeNeeded.height, [v frame].size.height);
@@ -1305,7 +1307,6 @@ changedHeightFrom: (float) oldH
     if([[_isoCodeDict objectForKey: key] containsObject: name])
       return key;
   
-  NSLog(@"No default set\n");
   return [self isoCountryCodeForCurrentLocale];
 }
 
@@ -1321,6 +1322,14 @@ changedHeightFrom: (float) oldH
 
   lang = [[[NSProcessInfo processInfo] environment] objectForKey: @"LANG"];
   if(!lang) return @"us"; // hard-coded default!!
+
+  // "ja_JP.UTF-8" or "de_DE@euro": drop the encoding and the modifier
+  range = [lang rangeOfString: @"."];
+  if(range.location != NSNotFound)
+    lang = [lang substringToIndex: range.location];
+  range = [lang rangeOfString: @"@"];
+  if(range.location != NSNotFound)
+    lang = [lang substringToIndex: range.location];
 
   range = [lang rangeOfString: @"_"];
   if(range.location != NSNotFound)

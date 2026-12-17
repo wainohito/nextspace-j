@@ -52,6 +52,9 @@
 + (void) setScreenNameFormat: (ADScreenNameFormat) aFormat;
 - (NSString*) screenName;
 - (NSString*) screenNameWithFormat: (ADScreenNameFormat) aFormat;
+/* YES when the family name comes first in the name (the user interface
+   is in Japanese, or the name is written in CJK characters) */
+- (BOOL) showsLastNameFirst;
 - (NSComparisonResult) compareByScreenName: (ADPerson*) theOtherGuy;
 
 - (BOOL) shared;
