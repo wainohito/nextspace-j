@@ -83,7 +83,6 @@ enum {
   int i;
   NSPoint p;
 
-  NSLog(@"WMPermissions: mode: %lo nochange: %lo", mode, nochange);
   
   // user
   p = NSMakePoint(xslot*0.5 - 22, yslot * 0.5 + 8);

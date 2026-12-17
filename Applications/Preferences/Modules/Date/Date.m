@@ -75,8 +75,19 @@
   [hour24Button setIntValue:[clockView is24HourFormat] ? 1 : 0];
 
   [timeField
-      setStringValue:[NSString stringWithFormat:@"%lu:%lu:%lu", nowDate.hourOfDay,
+      setStringValue:[NSString stringWithFormat:@"%02lu:%02lu:%02lu", nowDate.hourOfDay,
                                                 nowDate.minuteOfHour, nowDate.secondOfMinute]];
+  /* NEXTSPACE-J: the nib's Times lacks the Japanese month names ("12月"):
+     a CJK serif of the same size */
+  {
+    NSFont *font = [NSFont fontWithName:@"NotoSerifCJKjp-Regular"
+                                   size:[[monthField font] pointSize]];
+    if (font == nil) {
+      font = [NSFont systemFontOfSize:[[monthField font] pointSize]];
+    }
+    [monthField setFont:font];
+    [yearField setFont:font];
+  }
   [monthField setStringValue:[nowDate descriptionWithCalendarFormat:@"%B"]];
   [yearField setStringValue:[nowDate descriptionWithCalendarFormat:@"%Y"]];
 
@@ -261,6 +272,19 @@ static NSString *timeZoneNames[] = {
     return;
   }
 
+  /* GNUstep takes the "Local Time Zone" default before /etc/localtime:
+     if one is set, keep it the same as the system's or the clock stays in
+     the old zone. */
+  {
+    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    NSMutableDictionary *global =
+        [[[ud persistentDomainForName:NSGlobalDomain] mutableCopy] autorelease];
+    if ([global objectForKey:@"Local Time Zone"] != nil) {
+      [global setObject:name forKey:@"Local Time Zone"];
+      [ud setPersistentDomain:global forName:NSGlobalDomain];
+      [ud synchronize];
+    }
+  }
   [NSTimeZone resetSystemTimeZone];
   [NSTimeZone setDefaultTimeZone:[NSTimeZone timeZoneWithName:name]];
   [clockView setCalendarDate:[NSCalendarDate now]];

@@ -18,6 +18,9 @@ $(BUNDLE_NAME)_HEADERS= \
 
 $(BUNDLE_NAME)_RESOURCE_FILES = \
 	Resources/Expert.tiff \
+	Resources/PermYes.tiff \
+	Resources/PermNo.tiff \
+	Resources/PermNoChange.tiff \
 	Resources/bundle.registry
 
 $(BUNDLE_NAME)_LANGUAGES = \

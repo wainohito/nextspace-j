@@ -315,7 +315,8 @@
 - (void)setBeepRadio:(id)sender
 {
   NSString *type = [defaults objectForKey:@"NXSystemBeepType"];
-  NSString *title = [[sender selectedCell] title];
+  // The titles are translated: tag 0 is "Audio", 1 is "Visual" (as read above)
+  NSString *title = ([[sender selectedCell] tag] == 0) ? @"Audio" : @"Visual";
 
   if ([title isEqualToString:type]) {
     return;

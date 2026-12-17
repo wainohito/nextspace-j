@@ -519,7 +519,7 @@
   if (column > 0)
     return @"";
 
-  return @"Monitors";
+  return NSLocalizedString(@"Monitors", @"");
 }
 
 - (void)browser:(NSBrowser *)sender

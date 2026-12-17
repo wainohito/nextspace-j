@@ -151,8 +151,21 @@ static NSMutableDictionary      *domain = nil;
   format = [defaults objectForKey:@"NSPositiveCurrencyFormatString"];
   [numbersExample setStringValue:format];
 
-  /* Measurement Units */
-  [unitsBtn selectItemWithTitle:[domain objectForKey:@"NSMeasurementUnit"]];
+  /* Measurement Units: the item titles are the defaults values, shown
+     translated */
+  for (NSMenuItem *item in [unitsBtn itemArray]) {
+    [item setRepresentedObject:[item title]];
+    [item setTitle:[[NSBundle mainBundle] localizedStringForKey:[item title]
+                                                          value:nil
+                                                          table:nil]];
+  }
+  {
+    NSInteger idx = [unitsBtn indexOfItemWithRepresentedObject:
+                                  [domain objectForKey:@"NSMeasurementUnit"]];
+    if (idx >= 0) {
+      [unitsBtn selectItemAtIndex:idx];
+    }
+  }
 }
 
 - (NSView *)view
@@ -222,7 +235,7 @@ static NSMutableDictionary      *domain = nil;
 
 - (void)measurementUnitChanged:(id)sender
 {
-  [domain setObject:[unitsBtn stringValue] forKey:@"NSMeasurementUnit"];
+  [domain setObject:[[unitsBtn selectedItem] representedObject] forKey:@"NSMeasurementUnit"];
   [defaults setPersistentDomain:domain forName:@"NSGlobalDomain"];
   [defaults synchronize];
 }

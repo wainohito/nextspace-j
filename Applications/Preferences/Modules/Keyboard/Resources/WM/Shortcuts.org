@@ -29,10 +29,10 @@
 | Window Close                 | CloseKey            | Mod1+W            |                      | Command + w           |
 | Application Hide             | HideKey             | Mod1+H            |                      | Command + h           |
 | Hide Other Applications      | HideOthersKey       | Mod1+Shift+H      |                      | Command + H           |
-| Focus Next Window            | FocusNextKey        | Mod1+Tab          |                      | Command + Tab         |
-| Focus Previous Window        | FocusPrevKey        | Mod1+Shift+Tab    |                      | Command + Shift + Tab |
-| Focus Next Application       | GroupNextKey        | Mod1+grave        |                      | Command + `           |
-| Focus Previous Application   | GroupPrevKey        | Mod1+Shift+grave  |                      | Command + ~           |
+| Focus Next Window            | FocusNextKey        | Mod1+grave        |                      | Command + `           |
+| Focus Previous Window        | FocusPrevKey        | Mod1+Shift+grave  |                      | Command + ~           |
+| Focus Next Application       | GroupNextKey        | Mod1+Tab          |                      | Command + Tab         |
+| Focus Previous Application   | GroupPrevKey        | Mod1+Shift+Tab    |                      | Command + Shift + Tab |
 |------------------------------+---------------------+-------------------+----------------------+-----------------------|
 |------------------------------+---------------------+-------------------+----------------------+-----------------------|
 | Dock, Icon Yard              |                     |                   |                      |                       |

@@ -151,7 +151,8 @@
 
   [setMainBtn setEnabled:(![sender isMain] && [sender isActive])];
 
-  [setStateBtn setTitle:[sender isActive] ? @"Disable" : @"Enable"];
+  [setStateBtn setTitle:[sender isActive] ? NSLocalizedString(@"Disable", @"")
+                                           : NSLocalizedString(@"Enable", @"")];
 
   if (([sender isActive] && [[systemScreen activeDisplays] count] > 1) ||
       (![sender isActive] && ![systemScreen isLidClosed])) {

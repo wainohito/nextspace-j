@@ -23,6 +23,9 @@
 #import <SystemKit/OSEFileManager.h>
 
 #import "Expert.h"
+#import "WMPermissions.h"
+
+#include <sys/stat.h>
 
 @implementation Expert
 
@@ -40,7 +43,6 @@
 
 - (void)dealloc
 {
-  NSLog(@"Expert -dealloc");
   [image release];
   if (view) {
     [view release];
@@ -82,12 +84,39 @@ static void collectHeaderLabels(NSView *v, NSMutableArray *out)
   }
 }
 
+static WMPermissions *findPermissionsView(NSView *v)
+{
+  for (NSView *s in [v subviews]) {
+    WMPermissions *p = [s isKindOfClass:[WMPermissions class]] ? (WMPermissions *)s
+                                                                : findPermissionsView(s);
+    if (p != nil) {
+      return p;
+    }
+  }
+  return nil;
+}
+
+// Show the permissions new files get from the current file creation mask
+// (umask).  Nothing stores a changed mask (Login sets 022 for the
+// session), so the table is shown read-only.
+- (void)_showFileCreationMask
+{
+  WMPermissions *perms = findPermissionsView(view);
+  mode_t mask = umask(022);
+
+  umask(mask);
+  [perms setDisplaysExecute:YES];
+  [perms setMode:(0777 & ~mask)];
+  [perms setEditable:NO];
+}
+
 - (void)awakeFromNib
 {
   [view retain];
   [window release];
 
   [self _alignPermissionTitles];
+  [self _showFileCreationMask];
 
   [sortByBtn setRefusesFirstResponder:YES];
   [showHiddenFilesBtn setRefusesFirstResponder:YES];

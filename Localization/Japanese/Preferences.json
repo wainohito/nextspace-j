@@ -1,10 +1,6 @@
 {
 "_comment": "Preferences.app and its modules.",
 "_exclude": {
-"Sound.gorm": [
-"Audio",
-"Visual"
-],
 "Localization.gorm": [
 "Centimeters",
 "Inches",
@@ -51,7 +47,11 @@
 "System Font",
 "Bold System Font",
 "Tool Tips Font",
-"Login Window Preferences"
+"Login Window Preferences",
+"Centimeters",
+"Inches",
+"Points",
+"Picas"
 ],
 " Mute": " 消音",
 "%.1f hr": "%.1f 時間",
@@ -99,7 +99,7 @@
 "Does nothing (disabled)": "何もしない (無効)",
 "Double-Click Delay": "ダブルクリックの間隔",
 "Down": "下",
-"Drag languages into your preferred order.": "言語をドラッグして優先順に並べてください。",
+"Drag languages into your preferred order.": "ドラッグで優先順に並べ替え",
 "Enable LCD font smoothing": "LCD 用フォントスムージング",
 "Enabled": "有効",
 "Enegry efficiency": "省電力優先",
@@ -226,7 +226,7 @@
 "Reflect X": "左右反転",
 "Reflect Y": "上下反転",
 "Reflection": "反転",
-"Refresh Rate": "リフレッシュレート",
+"Refresh Rate": "周波数",
 "Resolution": "解像度",
 "Right": "右",
 "Rotate 180": "180° 回転",
@@ -277,5 +277,12 @@
 "Logout Hook": "ログアウトフック",
 "No Title": "タイトルなし",
 "Off": "オフ",
-"Restore Last Logged In User Name": "前回のユーザ名を表示"
+"Restore Last Logged In User Name": "前回のユーザ名を表示",
+"Audio": "音",
+"Visual": "画面",
+"Centimeters": "センチメートル",
+"Inches": "インチ",
+"Points": "ポイント",
+"Picas": "パイカ",
+"Monitors": "モニタ"
 }
