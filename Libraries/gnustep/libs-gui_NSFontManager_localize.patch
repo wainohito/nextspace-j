@@ -1,0 +1,106 @@
+--- a/Source/NSFontManager.m
++++ b/Source/NSFontManager.m
+@@ -36,6 +36,7 @@
+ #import <Foundation/NSDebug.h>
+ #import "AppKit/NSFontDescriptor.h"
+ #import "AppKit/NSFontManager.h"
++#import "GSGuiPrivate.h"
+ #import "AppKit/NSApplication.h"
+ #import "AppKit/NSFont.h"
+ #import "AppKit/NSFontPanel.h"
+@@ -242,7 +243,7 @@
+           menuItem = [_fontMenu itemWithTag: NSItalicFontMask];
+           if (menuItem != nil)
+             {
+-              [menuItem setTitle: @"Unitalic"];
++              [menuItem setTitle: _(@"Unitalic")];
+               [menuItem setAction: @selector(removeFontTrait:)];
+             }
+         }
+@@ -251,7 +252,7 @@
+           menuItem = [_fontMenu itemWithTag: NSItalicFontMask];
+           if (menuItem != nil)
+             {
+-              [menuItem setTitle: @"Italic"];
++              [menuItem setTitle: _(@"Italic")];
+               [menuItem setAction: @selector(addFontTrait:)];
+             }
+         }
+@@ -261,7 +262,7 @@
+           menuItem = [_fontMenu itemWithTag: NSBoldFontMask];
+           if (menuItem != nil)
+             {
+-              [menuItem setTitle: @"Unbold"];
++              [menuItem setTitle: _(@"Unbold")];
+               [menuItem setAction: @selector(removeFontTrait:)];
+             }
+         }
+@@ -270,7 +271,7 @@
+           menuItem = [_fontMenu itemWithTag: NSBoldFontMask];
+           if (menuItem != nil)
+             {
+-              [menuItem setTitle: @"Bold"];
++              [menuItem setTitle: _(@"Bold")];
+               [menuItem setAction: @selector(addFontTrait:)];
+             }
+         }
+@@ -898,51 +899,51 @@
+       // As the font menu is stored in a instance variable we 
+       // dont autorelease it
+       _fontMenu = [NSMenu new];
+-      [_fontMenu setTitle: @"Font Menu"];
++      [_fontMenu setTitle: _(@"Font Menu")];
+ 
+       // First an entry to start the font panel
+-      menuItem = [_fontMenu addItemWithTitle: @"Font Panel"
++      menuItem = [_fontMenu addItemWithTitle: _(@"Font Panel")
+                             action: @selector(orderFrontFontPanel:)
+                             keyEquivalent: @"t"];
+       [menuItem setTarget: self];
+ 
+       // Entry for italic
+-      menuItem = [_fontMenu addItemWithTitle: @"Italic"
++      menuItem = [_fontMenu addItemWithTitle: _(@"Italic")
+                             action: @selector(addFontTrait:)
+                             keyEquivalent: @"i"];
+       [menuItem setTag: NSItalicFontMask];
+       [menuItem setTarget: self];
+ 
+       // Entry for bold
+-      menuItem = [_fontMenu addItemWithTitle: @"Bold"
++      menuItem = [_fontMenu addItemWithTitle: _(@"Bold")
+                             action: @selector(addFontTrait:)
+                             keyEquivalent: @"b"];
+       [menuItem setTag: NSBoldFontMask];
+       [menuItem setTarget: self];
+ 
+       // Entry to increase weight
+-      menuItem = [_fontMenu addItemWithTitle: @"Heavier"
++      menuItem = [_fontMenu addItemWithTitle: _(@"Heavier")
+                             action: @selector(modifyFont:)
+                             keyEquivalent: @""];
+       [menuItem setTag: NSHeavierFontAction];
+       [menuItem setTarget: self];
+  
+       // Entry to decrease weight
+-      menuItem = [_fontMenu addItemWithTitle: @"Lighter"
++      menuItem = [_fontMenu addItemWithTitle: _(@"Lighter")
+                             action: @selector(modifyFont:)
+                             keyEquivalent: @""];
+       [menuItem setTag: NSLighterFontAction];
+       [menuItem setTarget: self];
+  
+       // Entry to increase size
+-      menuItem = [_fontMenu addItemWithTitle: @"Larger"
++      menuItem = [_fontMenu addItemWithTitle: _(@"Larger")
+                             action: @selector(modifyFont:)
+                             keyEquivalent: @"+"];
+       [menuItem setTag: NSSizeUpFontAction];
+       [menuItem setTarget: self];
+ 
+       // Entry to decrease size
+-      menuItem = [_fontMenu addItemWithTitle: @"Smaller"
++      menuItem = [_fontMenu addItemWithTitle: _(@"Smaller")
+                             action: @selector(modifyFont:)
+                             keyEquivalent: @"-"];
+       [menuItem setTag: NSSizeDownFontAction];

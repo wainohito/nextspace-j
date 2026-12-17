@@ -1,0 +1,143 @@
+--- a/Source/NSApplication.m
++++ b/Source/NSApplication.m
+@@ -758,6 +758,8 @@
+  * -run when the method described above is not sufficient, or to intercept
+  * events by overriding -sendEvent: .</p>
+  */
++extern void GSConnectHelpMenuItems(NSMenu *menu);
++
+ @implementation NSApplication
+ 
+ static BOOL _isAutolaunchChecked = NO;
+@@ -1018,6 +1020,10 @@
+   [nc postNotificationName: NSApplicationWillFinishLaunchingNotification
+       object: self];
+ 
++  /* NEXTSPACE-J: menu items titled "Help..." without an action open the
++     application help (HelpViewer) instead of staying disabled. */
++  GSConnectHelpMenuItems([self mainMenu]);
++
+   /* Register our listener to incoming services requests etc. */
+   [_listener registerAsServiceProvider];
+ 
+--- a/Source/NSHelpManager.m
++++ b/Source/NSHelpManager.m
+@@ -35,11 +35,18 @@
+ #import <Foundation/NSNotification.h>
+ #import <Foundation/NSString.h>
+ #import <Foundation/NSUserDefaults.h>
++#import <Foundation/NSConnection.h>
++#import <Foundation/NSDistributedNotificationCenter.h>
++#import <Foundation/NSException.h>
++#import <Foundation/NSProcessInfo.h>
++#import <Foundation/NSTask.h>
+ #import "AppKit/NSAttributedString.h"
+ #import "AppKit/NSApplication.h"
+ #import "AppKit/NSWorkspace.h"
+ #import "AppKit/NSFileWrapper.h"
+ #import "AppKit/NSHelpManager.h"
++#import "AppKit/NSMenu.h"
++#import "AppKit/NSMenuItem.h"
+ #import "AppKit/NSHelpPanel.h"
+ #import "AppKit/NSHelpPanel.h"
+ #import "AppKit/NSCursor.h"
+@@ -165,6 +172,88 @@
+ 
+ @end
+ 
++/* NEXTSPACE-J: an application without help of its own shows its page of
++   the system help (NEXTSPACE-J.help) in HelpViewer.  A running HelpViewer
++   is asked with a distributed notification, otherwise it is started with
++   -HVSection <application name>. */
++static BOOL
++showHelpViewerSection(NSString *name)
++{
++  NSWorkspace *ws = [NSWorkspace sharedWorkspace];
++  NSString    *appPath;
++  NSString    *exePath;
++
++  if ([name isEqualToString: @"HelpViewer"])
++    {
++      return NO;
++    }
++  appPath = [ws fullPathForApplication: @"HelpViewer"];
++  if (appPath == nil)
++    {
++      return NO;
++    }
++  if ([NSConnection connectionWithRegisteredName: @"HelpViewer"
++                                            host: @""] != nil)
++    {
++      [[NSDistributedNotificationCenter defaultCenter]
++        postNotificationName: @"HelpViewerShowSection"
++                      object: name
++                    userInfo: nil
++          deliverImmediately: YES];
++      return [ws launchApplication: @"HelpViewer"];
++    }
++  exePath = [appPath stringByAppendingPathComponent: @"HelpViewer"];
++  if ([[NSFileManager defaultManager] isExecutableFileAtPath: exePath] == NO)
++    {
++      return NO;
++    }
++  NS_DURING
++    {
++      [NSTask launchedTaskWithLaunchPath: exePath
++                               arguments: [NSArray arrayWithObjects:
++                                                     @"-HVSection", name, nil]];
++    }
++  NS_HANDLER
++    {
++      NS_VALUERETURN(NO, BOOL);
++    }
++  NS_ENDHANDLER
++  return YES;
++}
++
++/* NEXTSPACE-J: connect "Help..." menu items that have no action. */
++void
++GSConnectHelpMenuItems(NSMenu *menu)
++{
++  NSEnumerator *e;
++  NSMenuItem   *item;
++
++  if (menu == nil)
++    return;
++  e = [[menu itemArray] objectEnumerator];
++  while ((item = [e nextObject]) != nil)
++    {
++      if ([item hasSubmenu])
++        {
++          GSConnectHelpMenuItems([item submenu]);
++        }
++      else if ([item action] == NULL)
++        {
++          NSString *title = [item title];
++
++          if ([title hasPrefix: @"Help"]
++              || [title hasPrefix: [NSString stringWithFormat: @"%C%C%C",
++                                  (unichar)0x30d8, (unichar)0x30eb,
++                                  (unichar)0x30d7]]
++              || [[item keyEquivalent] isEqualToString: @"?"])
++            {
++              [item setTarget: nil];
++              [item setAction: @selector(showHelp:)];
++            }
++        }
++    }
++}
++
+ @implementation NSApplication (NSHelpManager)
+ 
+ - (void) showHelp: (id)sender
+@@ -272,6 +361,10 @@
+ 	}
+     }
+   
++  if (showHelpViewerSection([[NSProcessInfo processInfo] processName]))
++    {
++      return;
++    }
+   NSBeep();
+ }
+ 

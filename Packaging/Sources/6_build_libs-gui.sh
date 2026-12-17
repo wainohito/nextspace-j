@@ -34,6 +34,8 @@ if [ ! -d ${BUILD_ROOT}/${GIT_PKG_NAME} ]; then
 	patch -p1 < ${SOURCES_DIR}/libs-gui_NSWindow_savedframe.patch
 	patch -p1 < ${SOURCES_DIR}/libs-gui_NSView_invalidRect.patch
 	patch -p1 < ${SOURCES_DIR}/libs-gui_NSScreen_scale.patch
+	patch -p1 < ${SOURCES_DIR}/libs-gui_NSHelpManager_HelpViewer.patch
+	patch -p1 < ${SOURCES_DIR}/libs-gui_NSFontManager_localize.patch
 	patch -p1 < ${SOURCES_DIR}/libs-gui_NSAlert_title.patch
 	patch -p1 < ${SOURCES_DIR}/libs-gui_NSMenu_onscreen.patch
 	# Japanese localization (NextSpace fork)
