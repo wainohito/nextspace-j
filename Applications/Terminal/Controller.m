@@ -337,6 +337,99 @@
   [[NSFontManager sharedFontManager] modifyFont:sender];
 }
 
+// "Run Command...": ask for a command line and run it with /bin/sh in a new
+// window that stays open after the command ends.
+- (void)runCommand:(id)sender
+{
+  NSPanel *panel;
+  NSTextField *label, *field;
+  NSButton *okBtn, *cancelBtn;
+  NSView *content;
+  NSString *command = nil;
+  TerminalWindowController *twc;
+  Defaults *prefs;
+
+  panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 400, 105)
+                                     styleMask:NSTitledWindowMask
+                                       backing:NSBackingStoreRetained
+                                         defer:YES];
+  [panel setTitle:_(@"Run Command")];
+  content = [panel contentView];
+
+  label = [[NSTextField alloc] initWithFrame:NSMakeRect(12, 72, 376, 21)];
+  [label setStringValue:_(@"Command line:")];
+  [label setEditable:NO];
+  [label setSelectable:NO];
+  [label setBezeled:NO];
+  [label setDrawsBackground:NO];
+  [content addSubview:label];
+  [label release];
+
+  field = [[NSTextField alloc] initWithFrame:NSMakeRect(12, 46, 376, 22)];
+  [content addSubview:field];
+  [field release];
+
+  cancelBtn = [[NSButton alloc] initWithFrame:NSMakeRect(206, 10, 88, 24)];
+  [cancelBtn setTitle:_(@"Cancel")];
+  [cancelBtn setTarget:NSApp];
+  [cancelBtn setAction:@selector(abortModal)];
+  [content addSubview:cancelBtn];
+  [cancelBtn release];
+
+  okBtn = [[NSButton alloc] initWithFrame:NSMakeRect(300, 10, 88, 24)];
+  [okBtn setTitle:_(@"Run")];
+  [okBtn setImage:[NSImage imageNamed:@"common_ret"]];
+  [okBtn setAlternateImage:[NSImage imageNamed:@"common_retH"]];
+  [okBtn setImagePosition:NSImageRight];
+  [okBtn setKeyEquivalent:@"\r"];
+  [okBtn setTarget:NSApp];
+  [okBtn setAction:@selector(stopModal)];
+  [content addSubview:okBtn];
+  [okBtn release];
+
+  [panel setInitialFirstResponder:field];
+  [panel center];
+  if ([NSApp runModalForWindow:panel] == NSRunStoppedResponse) {
+    command = [[[field stringValue] stringByTrimmingCharactersInSet:
+                                        [NSCharacterSet whitespaceCharacterSet]] copy];
+  }
+  [panel close];
+  [panel release];
+
+  if ([command length] > 0) {
+    twc = [self newWindowWithProgram:@"/bin/sh"
+                           arguments:@[ @"-c", command ]
+                               input:nil];
+    // Keep the window to show the output
+    prefs = [[Defaults alloc] initEmpty];
+    [prefs setWindowCloseBehavior:WindowCloseNever];
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:TerminalPreferencesDidChangeNotification
+                      object:[twc window]
+                    userInfo:@{@"Preferences" : prefs}];
+    [prefs release];
+    [twc showWindow:self];
+  }
+  [command release];
+}
+
+// Find a main menu item by its (localized) title.
+static NSMenuItem *findMenuItem(NSMenu *menu, NSString *title)
+{
+  for (NSMenuItem *item in [menu itemArray]) {
+    if ([[item title] isEqualToString:title]) {
+      return item;
+    }
+    if ([item hasSubmenu]) {
+      NSMenuItem *found = findMenuItem([item submenu], title);
+      if (found != nil) {
+        return found;
+      }
+    }
+  }
+  return nil;
+}
+
 - (BOOL)validateMenuItem:(id<NSMenuItem>)menuItem
 {
   NSString *menuTitle = [[menuItem menu] title];
@@ -367,6 +460,22 @@
   idleList = [[NSMutableArray alloc] init];
 
   [TerminalView registerPasteboardTypes];
+
+  // The nib leaves "Run Command..." without an action: connect it.
+  // "Steal Keys" was never implemented: remove it.
+  {
+    NSMenuItem *item;
+
+    item = findMenuItem([NSApp mainMenu], _(@"Run Command..."));
+    if (item != nil && [item action] == NULL) {
+      [item setTarget:self];
+      [item setAction:@selector(runCommand:)];
+    }
+    item = findMenuItem([NSApp mainMenu], _(@"Steal Keys"));
+    if (item != nil && [item action] == NULL) {
+      [[item menu] removeItem:item];
+    }
+  }
 
   [[NSNotificationCenter defaultCenter] addObserver:self
                                            selector:@selector(noMoreActiveTerminalWindows:)

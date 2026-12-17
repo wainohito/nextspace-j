@@ -30,6 +30,39 @@
 #import "ActivityPrefs.h"
 
 // This class manages key/main window state for FontPanel opening
+static BOOL hasNonASCII(NSString *s)
+{
+  for (NSUInteger i = 0; i < [s length]; i++) {
+    if ([s characterAtIndex:i] > 0x7f) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+void TerminalPrefsUseSystemFonts(NSView *aView)
+{
+  NSString *systemFamily = [[NSFont systemFontOfSize:0] familyName];
+  NSString *boldFamily = [[NSFont boldSystemFontOfSize:0] familyName];
+
+  for (NSView *v in [aView subviews]) {
+    if ([v isKindOfClass:[NSTextField class]] || [v isKindOfClass:[NSButton class]]) {
+      NSControl *c = (NSControl *)v;
+      NSFont *font = [c font];
+      NSString *family = [font familyName];
+      NSString *text = [v isKindOfClass:[NSButton class]] ? [(NSButton *)v title] : [c stringValue];
+
+      if (font != nil && hasNonASCII(text) && ![family isEqualToString:systemFamily] &&
+          ![family isEqualToString:boldFamily]) {
+        BOOL bold = ([[NSFontManager sharedFontManager] traitsOfFont:font] & NSBoldFontMask) != 0;
+        [c setFont:bold ? [NSFont boldSystemFontOfSize:[font pointSize]]
+                        : [NSFont systemFontOfSize:[font pointSize]]];
+      }
+    }
+    TerminalPrefsUseSystemFonts(v);
+  }
+}
+
 @implementation PreferencesPanel
 - (BOOL)canBecomeMainWindow
 {

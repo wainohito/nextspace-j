@@ -79,6 +79,8 @@
   NSUInteger elementsMask = [self _elementsMaskFromButtons];
   NSString *title;
   TerminalWindowController *twc = [[NSApp mainWindow] windowController];
+  // A window that shows no file (a shell) has no file name: show the sample
+  NSString *fileName = (twc == nil || [twc fileName] == nil) ? @"Default" : [twc fileName];
 
   title = [NSString new];
 
@@ -101,10 +103,10 @@
   }
   if (elementsMask & TitleBarFileName) {
     if ([title length] == 0) {
-      title = [NSString stringWithFormat:@"%@ ", (twc == nil) ? @"Default" : [twc fileName]];
+      title = [NSString stringWithFormat:@"%@ ", fileName];
     } else {
       title =
-          [title stringByAppendingFormat:@"\u2014 %@ ", (twc == nil) ? @"Default" : [twc fileName]];
+          [title stringByAppendingFormat:@"\u2014 %@ ", fileName];
     }
   }
   if (elementsMask & TitleBarXTermTitle) {

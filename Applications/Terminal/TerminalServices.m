@@ -27,10 +27,9 @@ static NSDictionary *servicesDictionary = nil;
 
   udServices = [[NSUserDefaults standardUserDefaults] dictionaryForKey:@"TerminalServices"];
   if (udServices == nil && servicesDictionary == nil) {  // no defs, no decision
-    if (NXTRunAlertPanel(@"Terminal Services",
-                         @"No services are define. "
-                         @"Would you like to load a set of example services?",
-                         @"Load Examples", @"Don't Load", nil) == NSOKButton) {
+    if (NXTRunAlertPanel(_(@"Terminal Services"),
+                         _(@"No services are defined. Would you like to load a set of example services?"),
+                         _(@"Load Examples"), _(@"Don't Load"), nil) == NSOKButton) {
       NSString *dPath = [[NSBundle mainBundle] pathForResource:@"ExampleServices" ofType:@"svcs"];
       servicesDictionary = [[[NSDictionary dictionaryWithContentsOfFile:dPath]
           objectForKey:@"TerminalServices"] copy];

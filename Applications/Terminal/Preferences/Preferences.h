@@ -48,6 +48,10 @@
 
 @end
 
+// NEXTSPACE-J: give the labels of a nib view whose fonts lack Japanese
+// (Helvetica, Courier...) the system font of the same size and weight.
+extern void TerminalPrefsUseSystemFonts(NSView *aView);
+
 @interface PreferencesPanel : NSPanel
 {
   BOOL fontPanelOpened;

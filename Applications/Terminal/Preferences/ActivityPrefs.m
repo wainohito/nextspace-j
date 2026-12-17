@@ -60,6 +60,7 @@
   [view removeFromSuperview];
   [window release];
 
+  TerminalPrefsUseSystemFonts(view);
   [cleanCommandsList loadColumnZero];
   [cleanCommandsList setHasHorizontalScroller:NO];
   [cleanCommandField setStringValue:@""];
@@ -112,7 +113,7 @@
 
 - (NSString *)browser:(NSBrowser *)sender titleOfColumn:(NSInteger)column
 {
-  return @"\"Clean\" Commands";
+  return NSLocalizedString(@"\"Clean\" Commands", @"");
 }
 
 - (NSInteger)browser:(NSBrowser *)sender numberOfRowsInColumn:(NSInteger)column

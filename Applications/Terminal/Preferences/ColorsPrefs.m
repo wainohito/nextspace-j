@@ -42,6 +42,7 @@
   [[cursorStyleMatrix cellWithTag:2] setRefusesFirstResponder:YES];
   [[cursorStyleMatrix cellWithTag:3] setRefusesFirstResponder:YES];
 
+  TerminalPrefsUseSystemFonts(view);
   [view retain];
 }
 
