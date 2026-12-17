@@ -302,7 +302,7 @@ static void useSystemFonts(NSView *aView)
     // for each key in the dictionary
     // check if there is a value already registered for it
     // and if there isn't, then register the value that was in the file
-    if (![defaults stringForKey:eachDefault])
+    if (![defaults objectForKey:eachDefault])  // the value may be a boolean
       [defaults setObject:[defaultsPlist objectForKey:eachDefault] forKey:eachDefault];
   }
 
@@ -310,6 +310,20 @@ static void useSystemFonts(NSView *aView)
   [defaults synchronize];
   [preferencesDeleteFilesCheckbox
       setIntValue:[[NSUserDefaults standardUserDefaults] boolForKey:@"DeleteTempFilesOnQuit"]];
+  // The checkbox is not connected in the nib
+  [preferencesDeleteFilesCheckbox setTarget:self];
+  [preferencesDeleteFilesCheckbox setAction:@selector(selectedDeleteTempFilesOnQuit:)];
+  // Make the checkbox tall enough for its image (it was cut at the top)
+  {
+    NSRect frame = [preferencesDeleteFilesCheckbox frame];
+    CGFloat height = [[preferencesDeleteFilesCheckbox cell] cellSize].height;
+
+    if (NSHeight(frame) < height) {
+      frame.origin.y -= floor((height - NSHeight(frame)) / 2);
+      frame.size.height = height;
+      [preferencesDeleteFilesCheckbox setFrame:frame];
+    }
+  }
 }
 
 // - (void)dealloc;
