@@ -356,7 +356,10 @@ int main(int argc, const char **argv)
     setupDisplays();
 
     gpbs_pid = runCommand(@"/Library/bin/gpbs --daemon", NO);
-    plymouthQuit(YES);
+    // NEXTSPACE-J: keeping the splash is only safe when we started Xorg (it
+    // sets the mode and takes over the display). A reused Xorg does not, so
+    // a retained splash would stay on the screen.
+    plymouthQuit(xorgTask != nil ? YES : NO);
 
     //--- StartupHook -----------------------------------------------------------
     // StartupHook defined only system defaults (root user or app bundle)
@@ -391,7 +394,11 @@ int main(int argc, const char **argv)
     }
 
     // Show shutdown Plymouth splash screen
-    if (panelExitCode != QuitExitCode) {
+    // NEXTSPACE-J: only when the system is really going down. On `systemctl
+    // stop/restart loginwindow` (SIGQUIT, exit code 0) plymouthd was started
+    // and kept the display: the next Login reuses the running Xorg, which
+    // never sets the mode again, so the screen stayed black.
+    if (panelExitCode == ShutdownExitCode || panelExitCode == RebootExitCode) {
       plymouthStart(1);
     }
 
