@@ -83,6 +83,64 @@ Application Controller
 {
 }
 
+// NEXTSPACE-J: NotMon.gorm has an "Info" and a "Windows" menu but no main
+// menu holding them, so NotMon had no menu at all (and could not be quit
+// from the screen).  Build a small main menu: Info Panel, the standard
+// window commands, Hide and Quit.  There are no preferences.
+- (NSMenuItem*) addItem:(NSString*) title
+                 action:(SEL) action
+                    key:(NSString*) key
+                 toMenu:(NSMenu*) menu
+{
+  return [menu addItemWithTitle:title action:action keyEquivalent:key];
+}
+
+- (void) buildMainMenu
+{
+  NSMenu* main;
+  NSMenu* info;
+  NSMenu* windows;
+  NSMenuItem* item;
+
+  if ([[NSApp mainMenu] numberOfItems] > 0) return;
+
+  main = [[NSMenu alloc] initWithTitle:@"NotMon"];
+
+  info = [[NSMenu alloc] initWithTitle:NSLocalizedString(@"Info", @"")];
+  [self addItem:NSLocalizedString(@"Info Panel...", @"")
+         action:@selector(orderFrontStandardInfoPanel:) key:@"" toMenu:info];
+  item = [self addItem:NSLocalizedString(@"Info", @"")
+                action:NULL key:@"" toMenu:main];
+  [main setSubmenu:info forItem:item];
+  [info release];
+
+  windows = [[NSMenu alloc] initWithTitle:NSLocalizedString(@"Windows", @"")];
+  [self addItem:NSLocalizedString(@"Arrange In Front", @"")
+         action:@selector(arrangeInFront:) key:@"" toMenu:windows];
+  [self addItem:NSLocalizedString(@"Miniaturize Window", @"")
+         action:@selector(performMiniaturize:) key:@"m" toMenu:windows];
+  [self addItem:NSLocalizedString(@"Close Window", @"")
+         action:@selector(performClose:) key:@"w" toMenu:windows];
+  item = [self addItem:NSLocalizedString(@"Windows", @"")
+                action:NULL key:@"" toMenu:main];
+  [main setSubmenu:windows forItem:item];
+  [NSApp setWindowsMenu:windows];
+  [windows release];
+
+  [self addItem:NSLocalizedString(@"Hide", @"")
+         action:@selector(hide:) key:@"h" toMenu:main];
+  [self addItem:NSLocalizedString(@"Quit", @"")
+         action:@selector(terminate:) key:@"q" toMenu:main];
+
+  [NSApp setMainMenu:main];
+  [main release];
+}
+
+- (void) applicationWillFinishLaunching: (NSNotification *)aNotif
+{
+  [self buildMainMenu];
+}
+
 - (void) applicationDidFinishLaunching: (NSNotification *)aNotif
 {
   launched = YES;
