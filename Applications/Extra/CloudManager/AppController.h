@@ -26,6 +26,7 @@
 
   IBOutlet NSWindow* window;
   
+  NSButton* autostartButton;
   BOOL launched;
   ServiceManager* serviceManager;
 

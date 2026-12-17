@@ -88,7 +88,6 @@
   
   //NSDate* limit = [NSDate dateWithTimeIntervalSinceNow:0.3];
   //[[NSRunLoop currentRunLoop] runUntilDate: limit];
-  NSLog(@"start %@ [%@]", exec, args);
   
   NSPipe* pipe = [NSPipe pipe];
   fh = [[pipe fileHandleForReading] retain];
@@ -96,6 +95,8 @@
   [task setLaunchPath:exec];
   [task setArguments:args];
   [task setStandardOutput:pipe];
+  /* rclone reports its errors on stderr: show them in the message field */
+  [task setStandardError:pipe];
   //[task setCurrentDirectoryPath:wp];
 
   [[NSNotificationCenter defaultCenter] 
@@ -119,7 +120,7 @@
 }
 
 - (void) taskDidTerminate:(NSNotification*) not {
-  [log appendString:@"task terminated!\n"];
+  [log appendString:_(@"Task terminated.\n")];
 
   NSDate* limit = [NSDate dateWithTimeIntervalSinceNow:0.1];
   [[NSRunLoop currentRunLoop] runUntilDate: limit];
@@ -165,7 +166,6 @@
 }
 
 - (void) processLine:(NSString*) line {
-  NSLog(@"task:[%@]", line);
   [log appendString:line];
   [log appendString:@"\n"];
 

@@ -48,6 +48,7 @@
 - (void) setMountPoint:(NSString*) mp;
 - (NSString*) mountPoint;
 
+- (void) execTask;
 - (void) startTask;
 - (void) stopTask;
 

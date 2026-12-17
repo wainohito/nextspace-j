@@ -50,17 +50,76 @@
    [serviceListView setCellSize:NSMakeSize(r.size.width-23,48)];
    [serviceListView setPrototype:cell];
    [serviceListView setMode:NSRadioModeMatrix];
+   [[serviceDescription cell] setWraps:YES];
+
+   /* The "Autostart" switch has no connection in the gorm: it is the only
+      button of the panel without an action. */
+   autostartButton = [self findButtonWithoutActionIn:[window contentView]];
+   [autostartButton setTarget:self];
+   [autostartButton setAction:@selector(toggleAutostart:)];
+   [autostartButton setEnabled:NO];
+}
+
+- (NSButton*) findButtonWithoutActionIn:(NSView*) view {
+  for (NSView* v in [view subviews]) {
+    if ([v isKindOfClass:[NSButton class]] && [(NSButton*)v action] == NULL) {
+      return (NSButton*)v;
+    }
+    NSButton* b = [self findButtonWithoutActionIn:v];
+    if (b) return b;
+  }
+  return nil;
+}
+
+- (NSArray*) autostartServices {
+  NSArray* a = [[NSUserDefaults standardUserDefaults] arrayForKey:@"autostart_services"];
+  return a ? a : [NSArray array];
+}
+
+- (void) startAutostartServices {
+  NSArray* names = [self autostartServices];
+  for (ServiceTask* task in [serviceManager listServices]) {
+    if ([names containsObject:[task name]] && [task status] != 1) {
+      [task startTask];
+    }
+  }
+}
+
+- (ServiceTask*) selectedTask {
+  NSInteger p = [serviceListView selectedRow];
+  NSArray* list = [serviceManager listServices];
+  if (p < 0 || p >= (NSInteger)[list count]) return nil;
+  return [list objectAtIndex:p];
+}
+
+- (IBAction) toggleAutostart:(id) sender {
+  ServiceTask* task = [self selectedTask];
+  if (!task) return;
+
+  NSMutableArray* names = [NSMutableArray arrayWithArray:[self autostartServices]];
+  [names removeObject:[task name]];
+  if ([sender state] == NSOnState) [names addObject:[task name]];
+
+  NSUserDefaults* cfg = [NSUserDefaults standardUserDefaults];
+  [cfg setObject:names forKey:@"autostart_services"];
+  [cfg synchronize];
 }
 
 - (void) applicationDidFinishLaunching: (NSNotification *)aNotif {
   [serviceManager configureAllServices];
 
    [self refreshServiceListView];
+   [self startAutostartServices];
+
+   launched = YES;
+   /* show the control panel, unless started by the Workspace at login */
+   if (![[NSUserDefaults standardUserDefaults] boolForKey:@"autolaunch"]) {
+     [self showPrefPanel:nil];
+   }
 }
 
 - (void) applicationDidBecomeActive:(NSNotification*) not {
   if (launched) [self showPrefPanel:nil];
-  launched = YES;
 }
 
 - (BOOL) applicationShouldTerminate: (id)sender {
@@ -104,19 +163,26 @@
 }
 
 - (IBAction) showServiceInfo:(id) sender {
-  NSInteger p = [serviceListView selectedRow];
-  ServiceTask* task = [[serviceManager listServices] objectAtIndex:p];
+  ServiceTask* task = [self selectedTask];
+  if (!task) {
+    [autostartButton setState:NSOffState];
+    [autostartButton setEnabled:NO];
+    return;
+  }
   
-  NSString* stat = @"unknown";
-  if ([task status] == -1) stat = @"no started";
-  if ([task status] ==  1) stat = @"running";
-  if ([task status] ==  0) stat = @"terminated";  
+  NSString* stat = _(@"Unknown");
+  if ([task status] == -1) stat = _(@"Not started");
+  if ([task status] ==  1) stat = _(@"Running");
+  if ([task status] ==  0) stat = _(@"Terminated");
   
   [serviceName setStringValue:[task name]];
   [serviceStatus setStringValue:stat];
   [serviceDescription setStringValue:[task message]];
   [serviceRemoteName setStringValue:[task remoteName]];
   [serviceMountPoint setStringValue:[task mountPoint]];
+  [autostartButton setEnabled:YES];
+  [autostartButton setState:[[self autostartServices] containsObject:[task name]]
+                              ? NSOnState : NSOffState];
 }
 
 - (IBAction) configRCloneService:(id)sender {
@@ -126,8 +192,7 @@
 }
 
 - (IBAction) openMountPoint:(id)sender {
-  NSInteger p = [serviceListView selectedRow];
-  ServiceTask* task = [[serviceManager listServices] objectAtIndex:p];
+  ServiceTask* task = [self selectedTask];
   NSString* mp = [task mountPoint];
   if (mp) {
     NSWorkspace* ws = [NSWorkspace sharedWorkspace];
@@ -136,8 +201,8 @@
 }
 
 - (IBAction) controlService:(id)sender {
-  NSInteger p = [serviceListView selectedRow];
-  ServiceTask* task = [[serviceManager listServices] objectAtIndex:p];
+  ServiceTask* task = [self selectedTask];
+  if (!task) return;
 
   if ([sender tag] == 1) {
     [task startTask];
@@ -156,10 +221,11 @@
   [serviceManager configureAllServices];
 
   [self refreshServiceListView];
+  [self showServiceInfo:self];
+  [self startAutostartServices];
 }
 
 - (void) serviceStatusHasChanged:(NSNotification*) not {
-  NSLog(@"service has changed: %@", not);
   [self showServiceInfo:self];
 }
 

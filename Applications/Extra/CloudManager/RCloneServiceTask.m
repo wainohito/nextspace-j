@@ -42,6 +42,11 @@
   return args;
 }
 
+- (void) execTask {
+  [log appendString:_(@"Use the mount point below to access this cloud service.\n")];
+  [super execTask];
+}
+
 - (NSString*) serviceTaskExec {
   NSString* exec = [[[NSBundle mainBundle] resourcePath] stringByAppendingPathComponent:@"services/rclone-proc"];
   return exec;

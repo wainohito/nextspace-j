@@ -114,8 +114,10 @@
 }
 
 - (void) viewBecameIdle:(NSNotification*) n {
+  /* "rclone config" has exited: pick up the remotes it created (or
+     removed) and close the panel. */
   [terminalView closeProgram];
-  [panel close];
+  [self registerServices:self];
 }
 
 - (void) showPanelAndRunSetup:(id)sender {
