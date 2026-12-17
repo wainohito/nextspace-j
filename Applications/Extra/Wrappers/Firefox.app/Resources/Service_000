@@ -1,1 +1,8 @@
-firefox "$1"
+# Service "Open URL in Firefox": the selected text (the URL) is written to
+# standard input; the arguments carry only file names.  Firefox is detached
+# from our output, which the wrapper reads until it is closed.
+read -r URL || [ -n "$URL" ] || exit 0
+URL=`printf "%s" "$URL" | sed -e "s/^[[:space:]]*//" -e "s/[[:space:]]*$//"`
+[ -n "$URL" ] || exit 0
+case "$URL" in -*) exit 0 ;; esac   # not an option
+firefox --class Wrapper_Firefox --new-tab "$URL" >/dev/null 2>&1 </dev/null &

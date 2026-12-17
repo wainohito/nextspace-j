@@ -1,1 +1,1 @@
-chromium "$1"
+chromium --class=Wrapper_Chromium "$1"

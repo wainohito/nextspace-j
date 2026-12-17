@@ -1,1 +1,8 @@
-firefox "$1"
+# Service "Open URL in Chromium": the selected text (the URL) is written to
+# standard input; the arguments carry only file names.  Chromium is detached
+# from our output, which the wrapper reads until it is closed.
+read -r URL || [ -n "$URL" ] || exit 0
+URL=`printf "%s" "$URL" | sed -e "s/^[[:space:]]*//" -e "s/[[:space:]]*$//"`
+[ -n "$URL" ] || exit 0
+case "$URL" in -*) exit 0 ;; esac   # not an option
+chromium --class=Wrapper_Chromium "$URL" >/dev/null 2>&1 </dev/null &
