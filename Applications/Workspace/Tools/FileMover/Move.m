@@ -83,10 +83,14 @@ void MoveOperation(NSString *sourceDir, NSArray *files, NSString *destDir)
         [comm howToHandleProblem:MoveError argument:[NSString stringWithCString:strerror(errno)]];
       }
     } else {
-      // Copy then Delete
-      if (CopyOperation(sourceDir, [NSArray arrayWithObject:file], destDir, MoveOp) == YES) {
+      // Copy then Delete. Source is deleted only if everything was copied:
+      // a skipped or failed file (or Stop) leaves the source untouched.
+      if (CopyOperation(sourceDir, [NSArray arrayWithObject:file], destDir, MoveOp) == YES &&
+          !isStopped) {
         NSDebugLLog(@"Tools", @"Move: Copy operation successfull");
         DeleteOperation(sourceDir, [NSArray arrayWithObject:file]);
+      } else {
+        NSDebugLLog(@"Tools", @"Move: %@ was not copied completely, source is kept", file);
       }
     }
   }

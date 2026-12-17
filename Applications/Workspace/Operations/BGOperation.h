@@ -42,6 +42,10 @@ typedef enum {
   UnknownFile
 } OperationProblem;
 
+// Translate messages printed by FileMover.tool and Sizer.tool
+// ("Copying <file>", "Copy Operation Completed", ...)
+NSString *BGLocalizedToolMessage(NSString *message, NSString *file);
+
 @interface BGOperation : NSObject
 {
   // Background operations manager.

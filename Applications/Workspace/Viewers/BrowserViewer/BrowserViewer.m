@@ -106,7 +106,22 @@
 {
   NSInteger selectedRow;
   NSInteger selectedRowNew;
-  unichar   c = [[event characters] characterAtIndex:0];
+  unichar   c;
+
+  if ([[event characters] length] == 0) {
+    [super keyDown:event];
+    return;
+  }
+  c = [[event characters] characterAtIndex:0];
+
+  // Return/Enter opens selected items (NSMatrix just selects text on Return)
+  if (c == NSCarriageReturnCharacter || c == NSNewlineCharacter || c == NSEnterCharacter) {
+    if ([_delegate respondsToSelector:@selector(doDoubleClick:)] &&
+        [self selectedCell] != nil) {
+      [_delegate doDoubleClick:self];
+    }
+    return;
+  }
 
   if (([event modifierFlags] & NSShiftKeyMask) ||
       (c != NSDownArrowFunctionKey && c != NSUpArrowFunctionKey)) {

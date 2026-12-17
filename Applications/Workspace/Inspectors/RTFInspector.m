@@ -90,7 +90,7 @@ static inline NSUInteger numberOfLinesInString(NSString *string)
 
   [linesField setStringValue:[NSString stringWithFormat:@"%lu/%lu", showedLines, allLines]];
 
-  [[[self okButton] cell] setTitle:@"Edit"];
+  [[[self okButton] cell] setTitle:_(@"Edit")];
   [[self okButton] setEnabled:YES];
 }
 
@@ -172,7 +172,7 @@ static id contentsInspector = nil;
                                                                       [newTextStorage string])]];
     [newTextStorage release];
 
-    [[[self okButton] cell] setTitle:@"Edit"];
+    [[[self okButton] cell] setTitle:_(@"Edit")];
     [[self okButton] setEnabled:YES];
   }
 

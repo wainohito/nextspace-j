@@ -268,7 +268,7 @@ static id toolsInspector = nil;
   [self appSelected:appMatrix];
   [appMatrix sizeToCells];
   [super revert:self];
-  [[[self okButton] cell] setTitle:@"Set Default"];
+  [[[self okButton] cell] setTitle:_(@"Set Default")];
 
   return self;
 }

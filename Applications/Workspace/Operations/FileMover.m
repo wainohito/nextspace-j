@@ -114,7 +114,7 @@ static inline void ReportGarbage(NSString *garbage)
   ASSIGN(problemDesc,
          ([NSString stringWithFormat:_(@"%@/%@ is a symbolic link"), currSourceDir, currFile]));
   ASSIGN(problemSolutionDesc, _(@"You can create new link, skip this link, "
-                                @"copy the original, or stop the entire opertaion"));
+                                @"copy the original, or stop the entire operation"));
   ASSIGN(solutions, (@[ _(@"Copy"), _(@"Skip"), _(@"New Link") ]));
 
   [self setState:OperationAlert];
@@ -138,7 +138,7 @@ static inline void ReportGarbage(NSString *garbage)
 
   ASSIGN(problemDesc, ([NSString stringWithFormat:_(@"%@/%@ already exists"), target, currFile]));
   ASSIGN(problemSolutionDesc, _(@"You can skip this file to proceed with operation"
-                                @" or ovewrite existig file with the new one"));
+                                @" or overwrite existing file with the new one"));
   ASSIGN(solutions, (@[ _(@"Overwrite"), _(@"Skip") ]));
 
   [self setState:OperationAlert];
@@ -590,7 +590,7 @@ static inline void ReportGarbage(NSString *garbage)
           NSDebugLLog(@"FileMover", @"0: not enought args: %@", args);
           continue;
         }
-        ASSIGN(message, [args objectAtIndex:1]);
+        ASSIGN(message, BGLocalizedToolMessage([args objectAtIndex:1], nil));
         ASSIGN(currFile, @"");
         ASSIGN(currSourceDir, @"");
         ASSIGN(currTargetDir, @"");
@@ -604,7 +604,7 @@ static inline void ReportGarbage(NSString *garbage)
           NSDebugLLog(@"FileMover", @"0: not enought args: %@", args);
           continue;
         }
-        ASSIGN(message, [args objectAtIndex:1]);
+        ASSIGN(message, BGLocalizedToolMessage([args objectAtIndex:1], nil));
         ASSIGN(currFile, @"");
         ASSIGN(currSourceDir, @"");
         ASSIGN(currTargetDir, @"");
@@ -620,7 +620,7 @@ static inline void ReportGarbage(NSString *garbage)
           NSDebugLLog(@"FileMover", @"F: not enought args: %@", args);
           continue;
         }
-        ASSIGN(message, [args objectAtIndex:1]);
+        ASSIGN(message, BGLocalizedToolMessage([args objectAtIndex:1], [args objectAtIndex:2]));
         ASSIGN(currFile, [args objectAtIndex:2]);
         ASSIGN(currSourceDir, [args objectAtIndex:3]);
         ASSIGN(currTargetDir, [args objectAtIndex:4]);
@@ -758,12 +758,14 @@ static inline void ReportGarbage(NSString *garbage)
 {
   NSDebugLLog(@"FileMover", @"FileMover: Sizer task terminated");
 
-  if (state != OperationStopped) {
+  // stop: sets OperationStopping and interrupts Sizer - don't start copying then
+  if (state != OperationStopped && state != OperationStopping) {
     [self readInput:nil];
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     isSizing = NO;
     [self startFileMover];
   } else {
+    [self setState:OperationStopped];
     [NSTimer scheduledTimerWithTimeInterval:1.0
                                      target:self
                                    selector:@selector(destroyOperation)

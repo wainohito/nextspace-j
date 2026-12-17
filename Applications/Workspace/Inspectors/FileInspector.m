@@ -133,7 +133,7 @@ NSUInteger numberOfLinesInString(NSString *string)
 
   [linesField setStringValue:[NSString stringWithFormat:@"%i/%i", showedLines, allLines]];
 
-  [[[self okButton] cell] setTitle:@"Edit"];
+  [[[self okButton] cell] setTitle:_(@"Edit")];
   [[self okButton] setEnabled:YES];
 }
 

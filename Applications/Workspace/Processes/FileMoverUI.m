@@ -62,7 +62,7 @@
 
   [fromField setStringValue:[operation source]];
   if ([operation type] == DeleteOperation) {
-    [fromLabel setStringValue:@"In:"];
+    [fromLabel setStringValue:_(@"In:")];
   } else {
     [toField setStringValue:[operation currentTargetDirectory]];
   }
@@ -186,17 +186,17 @@
 
   switch (operationState) {
     case OperationPrepare:
-      currMessage = @"File Operation preparing...";
+      currMessage = _(@"File Operation preparing...");
       stopOn = NO;
       pauseOn = NO;
       break;
     case OperationStopping:
-      currMessage = @"File Operation stopping...";
+      currMessage = _(@"File Operation stopping...");
       stopOn = NO;
       pauseOn = NO;
       break;
     case OperationStopped:
-      currMessage = @"File Operation stopped.";
+      currMessage = _(@"File Operation stopped.");
       stopOn = NO;
       pauseOn = NO;
       break;
@@ -205,10 +205,10 @@
       pauseOn = NO;
       break;
     case OperationPaused:
-      [pauseButton setTitle:@"Resume"];
+      [pauseButton setTitle:_(@"Resume")];
       break;
     case OperationRunning:
-      [pauseButton setTitle:@"Pause"];
+      [pauseButton setTitle:_(@"Pause")];
       break;
     case OperationAlert:
       break;

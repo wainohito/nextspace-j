@@ -236,7 +236,7 @@ static inline void ReportGarbage(NSString *garbage)
         }
         [self setState:OperationCompleted];
         if (processUI) {
-          [processUI updateWithMessage:[args objectAtIndex:1]
+          [processUI updateWithMessage:BGLocalizedToolMessage([args objectAtIndex:1], nil)
                                   file:@""
                                 source:@""
                                 target:@""
@@ -250,7 +250,7 @@ static inline void ReportGarbage(NSString *garbage)
         }
         [self setState:OperationStopped];
         if (processUI) {
-          [processUI updateWithMessage:[args objectAtIndex:1]
+          [processUI updateWithMessage:BGLocalizedToolMessage([args objectAtIndex:1], nil)
                                   file:@""
                                 source:@""
                                 target:@""
@@ -263,7 +263,7 @@ static inline void ReportGarbage(NSString *garbage)
           NSDebugLLog(@"Sizer", @"F: not enought args: %@", args);
           continue;
         }
-        ASSIGN(message, [args objectAtIndex:1]);
+        ASSIGN(message, BGLocalizedToolMessage([args objectAtIndex:1], [args objectAtIndex:2]));
         ASSIGN(currFile, [args objectAtIndex:2]);
         ASSIGN(currSourceDir, [args objectAtIndex:3]);
 

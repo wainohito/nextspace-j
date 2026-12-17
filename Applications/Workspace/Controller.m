@@ -961,7 +961,7 @@ static NSString *installedNextSpaceVersion(void)
         [self _saveRunningApplications];
         _isQuitting = [procManager terminateAllApps];
         if (_isQuitting == NO) {
-          NXTRunAlertPanel(terminateMode, @"'%@' application requested to cancel %@.", @"Dismiss",
+          NXTRunAlertPanel(terminateMode, _(@"'%@' application requested to cancel %@."), _(@"Dismiss"),
                            nil, nil, [self activeApplication][@"NSApplicationName"], terminateMode);
           terminateReply = NSTerminateCancel;
         } else {
@@ -1492,7 +1492,7 @@ static NSString *installedNextSpaceVersion(void)
   } else if ([menuTitle isEqualToString:_(@"Disk")]) {
     if ([[menuItem title] isEqualToString:_(@"Initialize...")])
       return NO;
-    if ([[menuItem title] isEqualToString:_(@"Check For Disks")] && !mediaAdaptor)
+    if ([[menuItem title] isEqualToString:_(@"Check for Disks")] && !mediaAdaptor)
       return NO;
   } else if ([menuTitle isEqualToString:_(@"View")]) {
     if ([[menuItem representedObject] isEqual:[[[fileViewer viewer] class] viewerType]]) {

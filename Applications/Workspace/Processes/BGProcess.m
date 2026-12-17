@@ -101,6 +101,16 @@
     [alertDescription setSelectable:NO];
 
     [alertRepeatButton setRefusesFirstResponder:YES];
+    {
+      // Localized title may not fit: widen to the left, keep right edge
+      NSRect f = [alertRepeatButton frame];
+      CGFloat need = ceil([[alertRepeatButton cell] cellSize].width) + 2;
+      if (need > f.size.width) {
+        f.origin.x -= need - f.size.width;
+        f.size.width = need;
+        [alertRepeatButton setFrame:f];
+      }
+    }
 
     alertButtons = [[NSArray alloc] initWithObjects:alertButton0, alertButton1, alertButton2, nil];
     [alertButton0 setRefusesFirstResponder:YES];
@@ -111,7 +121,7 @@
     [processBox removeFromSuperview];
     DESTROY(window);
 
-    [currentField setStringValue:@"Preparing for operation..."];
+    [currentField setStringValue:_(@"Preparing for operation...")];
 
     if ([operation isProgressSupported] == YES) {
       [progressPie setRatio:0.0];

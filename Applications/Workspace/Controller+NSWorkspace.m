@@ -1559,8 +1559,8 @@ static NSLock *raceLock = nil;
         int result;
 
         DESTROY(when);
-        result = NXTRunAlertPanel(appName, @"Application seems to have hung", @"Continue",
-                                  @"Terminate", @"Wait");
+        result = NXTRunAlertPanel(appName, _(@"Application seems to have hung"), _(@"Continue"),
+                                  _(@"Terminate"), _(@"Wait"));
 
         if (result == NSAlertDefaultReturn) {
           break;  // Finished without app

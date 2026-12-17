@@ -1283,7 +1283,7 @@
   NSString *sizeString;
 
   sizeString = [OSEFileSystem fileSystemFreeSizeAtPath:[self absolutePath]];
-  labelstr = [NSString stringWithFormat:@"%@ available on hard disk", sizeString];
+  labelstr = [NSString stringWithFormat:_(@"%@ available on hard disk"), sizeString];
 
   [diskInfo setStringValue:labelstr];
   [diskInfo setNeedsDisplay:YES];
@@ -1787,10 +1787,195 @@
                                    manager:processManager];
 }
 
-// TODO
+// File -> Compress / Decompress.
+// Compress: selected files are packed into "<name>.tar.gz" (one file) or
+// "Archive.tar.gz" (several files) in the same folder.
+// Decompress (selection is a tar archive): archive contents are extracted
+// into the same folder. If archive contains more than one item at top level
+// they are placed into a new folder named after archive.
+
+static NSString *ArchiveStem(NSString *name)
+{
+  NSString *lower = [name lowercaseString];
+
+  for (NSString *ext in @[ @".tar.gz", @".tar.bz2", @".tar.xz", @".tgz", @".tbz2", @".txz",
+                           @".tar" ]) {
+    if ([lower hasSuffix:ext] && [name length] > [ext length]) {
+      return [name substringToIndex:[name length] - [ext length]];
+    }
+  }
+  return nil;
+}
+
+// Running tar tasks: task -> info. Class (not viewer) observes task
+// termination - viewer may be closed before task finishes.
+static NSMutableDictionary *compressTasks = nil;
+
+static NSString *UniquePath(NSString *dir, NSString *base, NSString *ext)
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSString *path = [dir stringByAppendingPathComponent:[base stringByAppendingString:ext]];
+  int idx;
+
+  for (idx = 1; [fm fileExistsAtPath:path]; idx++) {
+    path = [dir stringByAppendingPathComponent:[NSString stringWithFormat:@"%@%d%@", base, idx,
+                                                                          ext]];
+  }
+  return path;
+}
+
+- (BOOL)_selectionIsArchive
+{
+  NSArray *files = selection;
+  NSString *dir = [self absolutePath];
+  BOOL isDir = NO;
+
+  if ([files count] == 0) {
+    files = @[ [dir lastPathComponent] ];
+    dir = [dir stringByDeletingLastPathComponent];
+  }
+  if ([files count] != 1 || ArchiveStem([files lastObject]) == nil) {
+    return NO;
+  }
+  if (![[NSFileManager defaultManager]
+          fileExistsAtPath:[dir stringByAppendingPathComponent:[files lastObject]]
+               isDirectory:&isDir] ||
+      isDir) {
+    return NO;
+  }
+  return YES;
+}
+
++ (void)_archiveTaskDidTerminate:(NSNotification *)aNotif
+{
+  NSTask *task = [aNotif object];
+  NSDictionary *info = [[[compressTasks objectForKey:[NSValue valueWithPointer:task]] retain]
+      autorelease];
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSString *result = info[@"Result"];
+  BOOL isDecompress = [info[@"Decompress"] boolValue];
+
+  if (info == nil) {
+    return;
+  }
+  [[NSNotificationCenter defaultCenter] removeObserver:self
+                                                  name:NSTaskDidTerminateNotification
+                                                object:task];
+  [compressTasks removeObjectForKey:[NSValue valueWithPointer:task]];
+
+  if ([task terminationStatus] != 0) {
+    [fm removeFileAtPath:result handler:nil];
+    NXTRunAlertPanel(isDecompress ? _(@"Decompress") : _(@"Compress"),
+                     isDecompress ? _(@"Failed to decompress %@.")
+                                  : _(@"Failed to compress %@."),
+                     nil, nil, nil, info[@"Name"]);
+  } else if (isDecompress) {
+    // Archive with single top level item: move it out of temporary folder
+    NSArray *contents = [fm directoryContentsAtPath:result];
+    NSString *parent = [result stringByDeletingLastPathComponent];
+    NSString *item, *target;
+
+    if ([contents count] == 1) {
+      item = [contents lastObject];
+      target = [parent stringByAppendingPathComponent:item];
+      if (![fm fileExistsAtPath:target] &&
+          [fm movePath:[result stringByAppendingPathComponent:item] toPath:target handler:nil]) {
+        [fm removeFileAtPath:result handler:nil];
+      }
+    } else if ([contents count] > 1 && info[@"FinalName"] &&
+               ![fm fileExistsAtPath:info[@"FinalName"]]) {
+      [fm movePath:result toPath:info[@"FinalName"] handler:nil];
+    }
+  }
+  [task release];
+}
+
++ (void)_startArchiveTask:(NSArray *)args
+                   inDirectory:(NSString *)dir
+                        result:(NSString *)result
+                          info:(NSDictionary *)extraInfo
+{
+  NSTask *task = [NSTask new];
+  NSMutableDictionary *info = [NSMutableDictionary dictionaryWithDictionary:extraInfo];
+
+  info[@"Result"] = result;
+  if (compressTasks == nil) {
+    compressTasks = [NSMutableDictionary new];
+  }
+  [compressTasks setObject:info forKey:[NSValue valueWithPointer:task]];
+
+  [task setLaunchPath:@"/usr/bin/tar"];
+  [task setArguments:args];
+  [task setCurrentDirectoryPath:dir];
+  [task setStandardInput:[NSFileHandle fileHandleWithNullDevice]];
+  [[NSNotificationCenter defaultCenter] addObserver:self
+                                           selector:@selector(_archiveTaskDidTerminate:)
+                                               name:NSTaskDidTerminateNotification
+                                             object:task];
+  NS_DURING
+    [task launch];
+  NS_HANDLER
+    [[NSNotificationCenter defaultCenter] removeObserver:self
+                                                    name:NSTaskDidTerminateNotification
+                                                  object:task];
+    [compressTasks removeObjectForKey:[NSValue valueWithPointer:task]];
+    [task release];
+    NXTRunAlertPanel(_(@"Compress"), @"%@", nil, nil, nil, [localException reason]);
+  NS_ENDHANDLER
+}
+
 - (void)compress:(id)sender
 {
-  // TODO
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSString *dir = [self absolutePath];
+  NSArray *files = selection;
+  NSString *base, *result;
+  NSMutableArray *args;
+
+  if ([files count] == 0) {
+    files = @[ [dir lastPathComponent] ];
+    dir = [dir stringByDeletingLastPathComponent];
+  }
+  if ([files count] == 0 || [dir length] == 0) {
+    return;
+  }
+
+  if ([self _selectionIsArchive]) {
+    NSString *name = [files lastObject];
+    NSString *stem = ArchiveStem(name);
+
+    // Extract into a new (temporary named) folder first
+    result = UniquePath(dir, [stem stringByAppendingString:@".extract"], @"");
+    if (![fm createDirectoryAtPath:result attributes:nil]) {
+      NXTRunAlertPanel(_(@"Decompress"), _(@"Failed to decompress %@."), nil, nil, nil, name);
+      return;
+    }
+    args = [NSMutableArray arrayWithObjects:@"-x", @"-f",
+                           [dir stringByAppendingPathComponent:name], @"-C", result, nil];
+    [[self class] _startArchiveTask:args
+                inDirectory:dir
+                     result:result
+                       info:@{
+                         @"Name" : name,
+                         @"Decompress" : @YES,
+                         @"FinalName" : UniquePath(dir, stem, @"")
+                       }];
+    return;
+  }
+
+  if ([files count] == 1) {
+    base = [files lastObject];
+  } else {
+    base = _(@"Archive");
+  }
+  result = UniquePath(dir, base, @".tar.gz");
+
+  args = [NSMutableArray arrayWithObjects:@"-c", @"-z", @"-f", result, @"--", nil];
+  [args addObjectsFromArray:files];
+  [[self class] _startArchiveTask:args
+              inDirectory:dir
+                   result:result
+                     info:@{@"Name" : ([files count] == 1) ? [files lastObject] : base}];
 }
 
 - (void)destroy:(id)sender
@@ -1799,7 +1984,7 @@
   NSArray *files = nil;
   BOOL started;
 
-  if (NXTRunAlertPanel(@"Destroy", @"Do you want to destroy selected files?", @"Destroy", @"Cancel",
+  if (NXTRunAlertPanel(_(@"Destroy"), _(@"Do you want to destroy selected files?"), _(@"Destroy"), _(@"Cancel"),
                        nil) != NSAlertDefaultReturn) {
     return;
   }
@@ -1870,9 +2055,19 @@
     if ([[menuItem title] isEqualToString:_(@"New Folder")] && ![fm isWritableFileAtPath:selectedPath])
       return NO;
 
+    if ([[menuItem title] isEqualToString:_(@"Compress")] ||
+        [[menuItem title] isEqualToString:_(@"Decompress")]) {
+      if ([self _selectionIsArchive]) {
+        [menuItem setTitle:_(@"Decompress")];
+      } else {
+        [menuItem setTitle:_(@"Compress")];
+      }
+    }
+
     if ([[menuItem title] isEqualToString:_(@"Destroy")] ||
         [[menuItem title] isEqualToString:_(@"Duplicate")] ||
-        [[menuItem title] isEqualToString:_(@"Compress")]) {
+        [[menuItem title] isEqualToString:_(@"Compress")] ||
+        [[menuItem title] isEqualToString:_(@"Decompress")]) {
       if ([selection count] > 0 && ![fm isWritableFileAtPath:selectedPath]) {
         return NO;
       }

@@ -73,10 +73,51 @@ static Processes *shared = nil;
   return self;
 }
 
+// Widen a view to "width" around its center
+static void widenCentered(NSView *view, CGFloat width)
+{
+  NSRect f = [view frame];
+
+  if (width > f.size.width) {
+    f.origin.x -= (width - f.size.width) / 2;
+    f.size.width = width;
+    [view setFrame:f];
+  }
+}
+
 - (void)awakeFromNib
 {
+  NSView *infoView;
+  CGFloat labelsRight = 0, labelsNeed = 0;
+
   [procWindow setDelegate:self];
   [procPopup setRefusesFirstResponder:YES];
+
+  // Localized titles are wider than the English ones the gorm was laid out for
+  widenCentered(procPopup, ceil([[procPopup cell] cellSize].width) + 4);
+  // backNoFopLabel is a box with "No Background Process" text field inside
+  for (NSView *v in [[backNoFopLabel contentView] subviews]) {
+    if ([v isKindOfClass:[NSTextField class]]) {
+      widenCentered(v, ceil([[(NSTextField *)v cell] cellSize].width) + 4);
+    }
+  }
+  // "Path:", "Process ID:", "Status:" labels: right aligned, left of values
+  infoView = [appPID superview];
+  for (NSView *v in [infoView subviews]) {
+    if ([v isKindOfClass:[NSTextField class]] && NSMinX([v frame]) < 2) {
+      labelsRight = MAX(labelsRight, NSMaxX([v frame]));
+      labelsNeed = MAX(labelsNeed, ceil([[(NSTextField *)v cell] cellSize].width) + 1);
+    }
+  }
+  if (labelsNeed > labelsRight && labelsNeed + 4 < NSMinX([appPID frame])) {
+    for (NSView *v in [infoView subviews]) {
+      if ([v isKindOfClass:[NSTextField class]] && NSMinX([v frame]) < 2) {
+        NSRect f = [v frame];
+        f.size.width = labelsNeed;
+        [v setFrame:f];
+      }
+    }
+  }
 
   // Applications
   RETAIN(appBox);
@@ -206,7 +247,7 @@ static Processes *shared = nil;
       return NXTShortenString([bgop titleString], [aTableColumn width] - 4,
                               [[aTableColumn dataCell] font], NXPathElement, NXTDotsAtLeft);
     } else if ([identifier isEqualToString:@"OperationState"]) {
-      return [bgop stateString];
+      return _([bgop stateString]);
     } else {
       return [[bgop userInterface] miniIcon];
     }
@@ -242,6 +283,9 @@ static Processes *shared = nil;
 }
 
 @end
+
+// YES while application list is updated by updateAppList
+static BOOL keepCurrentView = NO;
 
 @implementation Processes (Applications)
 
@@ -322,8 +366,12 @@ static Processes *shared = nil;
     [appKillBtn setHidden:NO];
   }
 
-  [procPopup selectItemAtIndex:0];
-  [self setView:procPopup];
+  // Application list was updated (app launched or terminated) while
+  // background operations are displayed: don't switch the panel away from them.
+  if (keepCurrentView == NO) {
+    [procPopup selectItemAtIndex:0];
+    [self setView:procPopup];
+  }
 
   // [self show];
 }
@@ -367,7 +415,9 @@ static Processes *shared = nil;
 {
   if (appList != nil) {
     [appList reloadData];
+    keepCurrentView = ([procPopup indexOfSelectedItem] != 0);
     [self showApp:self];
+    keepCurrentView = NO;
   }
 }
 

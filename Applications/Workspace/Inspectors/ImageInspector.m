@@ -150,7 +150,7 @@ static inline NSSize scaleProportionally(NSSize imageSize, NSSize canvasSize, BO
   // Buttons state and title, window edited state
   [super revert:self];
 
-  [[[self okButton] cell] setTitle:@"Display"];
+  [[[self okButton] cell] setTitle:_(@"Display")];
   [[self okButton] setEnabled:YES];
 
   return self;

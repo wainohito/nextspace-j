@@ -139,14 +139,41 @@
   NSFileHandle *handle = [NSFileHandle fileHandleForReadingAtPath:filePath];
   NSData *dataChunk;
   NSString *text;
+  NSAutoreleasePool *pool;
   // NSUInteger   patternLength = [[expression pattern] length];
   NSUInteger offset;
 
   // NSDebugLLog(@"Finder", @"Search for contents in file:%@", filePath);
 
+  // Chunks and strings are autoreleased: drain them on every iteration,
+  // otherwise a big file is kept in memory as a whole (several times).
+  pool = [NSAutoreleasePool new];
   dataChunk = [handle readDataOfLength:1024 * 1024];
-  while ([dataChunk length] > 0) {
+  while ([dataChunk length] > 0 && ![self isCancelled]) {
     text = [[NSString alloc] initWithData:dataChunk encoding:NSUTF8StringEncoding];
+    // Chunk may end in the middle of UTF-8 sequence
+    for (NSUInteger cut = 1; text == nil && cut <= 3 && cut < [dataChunk length]; cut++) {
+      text = [[NSString alloc]
+          initWithData:[dataChunk subdataWithRange:NSMakeRange(0, [dataChunk length] - cut)]
+              encoding:NSUTF8StringEncoding];
+    }
+    // Not UTF-8: try Japanese encodings, then Latin-1 (never fails) so
+    // that at least ASCII text can be found.
+    if (text == nil) {
+      text = [[NSString alloc] initWithData:dataChunk encoding:NSJapaneseEUCStringEncoding];
+    }
+    if (text == nil) {
+      text = [[NSString alloc] initWithData:dataChunk encoding:NSShiftJISStringEncoding];
+    }
+    if (text == nil) {
+      text = [[NSString alloc] initWithData:dataChunk encoding:NSISOLatin1StringEncoding];
+    }
+    if (text == nil) {
+      [pool release];
+      pool = [NSAutoreleasePool new];
+      dataChunk = [handle readDataOfLength:1024 * 1024];
+      continue;
+    }
     [text autorelease];
     if ([self isTextMatched:text]) {
       isMatched = YES;
@@ -158,8 +185,11 @@
     // if (offset )
     // [handle seekToFileOffset:offset-patternLength];
 
+    [pool release];
+    pool = [NSAutoreleasePool new];
     dataChunk = [handle readDataOfLength:1024 * 1024];
   }
+  [pool release];
 
   [handle closeFile];
   return isMatched;
@@ -180,9 +210,12 @@
   itemFormat = ([dirPath isEqualToString:@"/"] == NO) ? @"%@/%@" : @"%@%@";
 
   for (NSString *item in dirContents) {
+    NSAutoreleasePool *pool;
+
     if ([self isCancelled]) {
       break;
     }
+    pool = [NSAutoreleasePool new];
     itemPath = [NSString stringWithFormat:itemFormat, dirPath, item];
     [fm fileExistsAtPath:itemPath isDirectory:&isDir];
     attrs = [fm fileAttributesAtPath:itemPath traverseLink:NO];
@@ -190,7 +223,8 @@
     if ([[attrs fileType] isEqualToString:NSFileTypeSymbolicLink] == NO) {
       if ([[attrs fileType] isEqualToString:NSFileTypeDirectory] != NO) {
         [self findInDirectory:itemPath];
-      } else if (isContentSearch != NO) {
+      } else if (isContentSearch != NO &&
+                 [[attrs fileType] isEqualToString:NSFileTypeRegular] != NO) {
         if ([self isFileMatched:itemPath]) {
           [finder performSelectorOnMainThread:@selector(addResult:)
                                    withObject:itemPath
@@ -203,6 +237,7 @@
                               waitUntilDone:NO];
       }
     }
+    [pool release];
   }
 }
 
@@ -247,6 +282,15 @@
                        context:(void *)context
 {
   NSDebugLLog(@"Finder", @"Finder operation was finished.");
+  // Worker is released by the queue right after it finishes: stop observing
+  // now, otherwise it's deallocated with observer registered (exception
+  // in the worker thread terminates Workspace).
+  if ([object isKindOfClass:[NSOperation class]] && [object isFinished]) {
+    NS_DURING
+      [object removeObserver:self forKeyPath:@"isFinished"];
+    NS_HANDLER
+    NS_ENDHANDLER
+  }
   [self performSelectorOnMainThread:@selector(finishFind) withObject:nil waitUntilDone:YES];
 }
 
@@ -422,21 +466,26 @@
       return;
     }
 
+    regex = [NSRegularExpression regularExpressionWithPattern:enteredText
+                                                      options:NSRegularExpressionCaseInsensitive
+                                                        error:&error];
+    if (regex == nil) {
+      [self finishFind];
+      NXTRunAlertPanel(_(@"Finder"), _(@"Invalid search pattern: %@"), nil, nil, nil, enteredText);
+      return;
+    }
+
     [self reset];
 
     [findButton setImagePosition:NSImageOnly];
     [findButton setImage:[findButton alternateImage]];
-    [statusField setStringValue:@"Searching..."];
+    [statusField setStringValue:_(@"Searching...")];
 
     searchPaths = [NSMutableArray array];
 
     for (PathIcon *icon in [shelf selectedIcons]) {
       [searchPaths addObjectsFromArray:[icon paths]];
     }
-
-    regex = [NSRegularExpression regularExpressionWithPattern:enteredText
-                                                      options:NSRegularExpressionCaseInsensitive
-                                                        error:&error];
 
     [self runWorkerWithPaths:searchPaths expression:regex];
   }
@@ -445,7 +494,7 @@
 - (void)addResult:(NSString *)resultString
 {
   [variantList addObject:resultString];
-  [resultsFound setStringValue:[NSString stringWithFormat:@"%lu found", [variantList count]]];
+  [resultsFound setStringValue:[NSString stringWithFormat:_(@"%lu found"), [variantList count]]];
   if ([variantList count] == 1) {
     [resultList reloadColumn:0];
   } else {
@@ -496,7 +545,7 @@
     [variantList addObjectsFromArray:[fm completionForPath:enteredText isAbsolute:NO]];
   }
 
-  [resultsFound setStringValue:[NSString stringWithFormat:@"%lu found", [variantList count]]];
+  [resultsFound setStringValue:[NSString stringWithFormat:_(@"%lu found"), [variantList count]]];
 
   if ([variantList count] > 0) {
     NSString *path = [findField stringValue];
@@ -513,7 +562,12 @@
     // Set field value to first variant
     if ([variantList count] == 1) {
       variant = [variantList objectAtIndex:0];
-      newPath = [[path stringByDeletingLastPathComponent] stringByAppendingPathComponent:variant];
+      if ([path hasSuffix:@"/"]) {
+        // "path" is a directory: variant is the item inside it
+        newPath = [path stringByAppendingString:variant];
+      } else {
+        newPath = [[path stringByDeletingLastPathComponent] stringByAppendingPathComponent:variant];
+      }
 
       if ([fm directoryExistsAtPath:[fm absolutePathForPath:newPath]] != NO) {
         newPath = [newPath stringByAppendingString:@"/"];
@@ -564,7 +618,12 @@
 
 - (void)findFieldKeyUp:(NSEvent *)theEvent
 {
-  unichar c = [[theEvent characters] characterAtIndex:0];
+  unichar c;
+
+  if ([[theEvent characters] length] == 0) {
+    return;
+  }
+  c = [[theEvent characters] characterAtIndex:0];
 
   switch (c) {
     case NSTabCharacter:
@@ -611,6 +670,9 @@
     case NSCarriageReturnCharacter:
     case NSEnterCharacter: {
       NSString *enteredText = [findField stringValue];
+      if ([enteredText length] == 0) {
+        break;
+      }
       if ([enteredText characterAtIndex:0] == '/' || [enteredText characterAtIndex:0] == '~') {
         [fileViewer displayPath:[enteredText stringByExpandingTildeInPath]
                       selection:nil

@@ -21,6 +21,45 @@
 
 #import "Operations/BGOperation.h"
 
+NSString *BGLocalizedToolMessage(NSString *message, NSString *file)
+{
+  NSString *opName;
+
+  if (message == nil || [message length] == 0) {
+    return message;
+  }
+
+  // "<Verb> <file>" (Communicator.m -showProcessingFilename:...)
+  if (file != nil && [file length] > 0) {
+    if ([message isEqualToString:[NSString stringWithFormat:@"Copying %@", file]])
+      return [NSString stringWithFormat:_(@"Copying %@"), file];
+    if ([message isEqualToString:[NSString stringWithFormat:@"Duplicating %@", file]])
+      return [NSString stringWithFormat:_(@"Duplicating %@"), file];
+    if ([message isEqualToString:[NSString stringWithFormat:@"Moving %@", file]])
+      return [NSString stringWithFormat:_(@"Moving %@"), file];
+    if ([message isEqualToString:[NSString stringWithFormat:@"Linking %@", file]])
+      return [NSString stringWithFormat:_(@"Linking %@"), file];
+    if ([message isEqualToString:[NSString stringWithFormat:@"Destroying %@", file]])
+      return [NSString stringWithFormat:_(@"Destroying %@"), file];
+    if ([message isEqualToString:[NSString stringWithFormat:@"Computing size of %@", file]])
+      return [NSString stringWithFormat:_(@"Computing size of %@"), file];
+    return message;
+  }
+
+  // "<Op> Operation Completed" / "<Op> Operation Stopped"
+  // (Communicator.m -finishOperation:stopped:)
+  if ([message hasSuffix:@" Operation Completed"]) {
+    opName = [message substringToIndex:[message length] - [@" Operation Completed" length]];
+    return [NSString stringWithFormat:_(@"%@ Operation Completed"), _(opName)];
+  }
+  if ([message hasSuffix:@" Operation Stopped"]) {
+    opName = [message substringToIndex:[message length] - [@" Operation Stopped" length]];
+    return [NSString stringWithFormat:_(@"%@ Operation Stopped"), _(opName)];
+  }
+
+  return _(message);
+}
+
 @implementation BGOperation : NSObject
 
 - (id)initWithOperationType:(OperationType)opType
@@ -220,10 +259,11 @@
   if (filesCount == 1) {
     path = [source stringByAppendingPathComponent:[files objectAtIndex:0]];
   } else if (filesCount > 1) {
-    path = [NSString stringWithFormat:@"%@/(%lu items)", source, filesCount];
+    path = [NSString stringWithFormat:_(@"%@/(%lu items)"), source, filesCount];
   }
 
-  return [NSString stringWithFormat:@"%@ %@", [self typeString], path];
+  // typeString is also passed to FileMover.tool: localize only for display
+  return [NSString stringWithFormat:@"%@ %@", _([self typeString]), path];
 }
 
 - (NSString *)currentSourceDirectory

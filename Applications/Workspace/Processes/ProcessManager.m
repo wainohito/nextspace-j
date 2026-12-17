@@ -596,13 +596,13 @@ static BOOL _workspaceQuitting = NO;
     case MoveOperation: {
       if ([dest isEqualToString:[[[NSApp delegate] recycler] path]]) {
         if ([files count] > 1) {
-          message = @"Do you really want to recycle selected files?";
+          message = _(@"Do you really want to recycle selected files?");
         } else {
           if (files && [files count] > 0)
             object = [files lastObject];
           else
             object = src;
-          format = @"Do you really want to recycle \n%@?";
+          format = _(@"Do you really want to recycle \n%@?");
           message = [NSString stringWithFormat:format, object];
         }
         if (NXTRunAlertPanel(_(@"Workspace"), message, _(@"Recycle"), _(@"Cancel"), nil) !=
@@ -619,16 +619,16 @@ static BOOL _workspaceQuitting = NO;
     } break;
     case DeleteOperation: {
       if ([src isEqualToString:[[[NSApp delegate] recycler] path]]) {
-        message = @"Do you really want to destroy items in Recycler?";
+        message = _(@"Do you really want to destroy items in Recycler?");
       } else if (files && [files count] > 1) {
-        format = @"Do you really want to destroy selected files in \n%@?";
+        format = _(@"Do you really want to destroy selected files in \n%@?");
         message = [NSString stringWithFormat:format, src];
       } else {
         if (files && [files count] > 0)
           object = [files lastObject];
         else
           object = src;
-        format = @"Do you really want to destroy \n%@?";
+        format = _(@"Do you really want to destroy \n%@?");
         message = [NSString stringWithFormat:format, object];
       }
 
@@ -699,10 +699,10 @@ static BOOL _workspaceQuitting = NO;
     return YES;
   }
 
-  switch (NXTRunAlertPanel(@"Log Out",
-                           @"You have background file operations running.\n"
-                           @"Do you want to stop all operations and quit?",
-                           @"Cancel", @"Review operations", @"Stop and quit", nil)) {
+  switch (NXTRunAlertPanel(_(@"Log Out"),
+                           _(@"You have background file operations running.\n"
+                             @"Do you want to stop all operations and quit?"),
+                           _(@"Cancel"), _(@"Review operations"), _(@"Stop and quit"), nil)) {
     case NSAlertDefaultReturn:  // Cancel
       NSDebugLLog(@"Processes", @"Workspace quit: cancel terminating running background operations.");
       break;
@@ -768,30 +768,30 @@ static BOOL _workspaceQuitting = NO;
 {
   switch ([op type]) {
     case CopyOperation:
-      return @"Copying...";
+      return _(@"Copying...");
     case DuplicateOperation:
-      return @"Duplicating...";
+      return _(@"Duplicating...");
     case MoveOperation:
-      return @"Moving...";
+      return _(@"Moving...");
     case LinkOperation:
-      return @"Linking...";
+      return _(@"Linking...");
     case DeleteOperation:
-      return @"Destroying...";
+      return _(@"Destroying...");
     case RecycleOperation:
-      return @"Recycling...";
+      return _(@"Recycling...");
     case MountOperation:
-      return @"Mounting media...";
+      return _(@"Mounting media...");
     case UnmountOperation:
-      return @"Unmounting media...";
+      return _(@"Unmounting media...");
     case EjectOperation:
-      return @"Ejecting media...";
+      return _(@"Ejecting media...");
     case SizeOperation:
-      return @"Sizing...";
+      return _(@"Sizing...");
     case PermissionOperation:
-      return @"Changing permissions...";
+      return _(@"Changing permissions...");
   }
 
-  return @"Performing background operation...";
+  return _(@"Performing background operation...");
 }
 
 - (void)updateBackInfoLabel

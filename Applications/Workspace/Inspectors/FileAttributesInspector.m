@@ -32,6 +32,9 @@
 #import <grp.h>
 #import <pwd.h>
 #import <unistd.h>
+#import <sys/stat.h>
+#import <errno.h>
+#import <string.h>
 
 //#ifdef Linux
 //#import <sys/capability.h>
@@ -336,9 +339,78 @@ static id attributesInspector = nil;
   return attributesInspector;
 }
 
+// Localized labels may be wider than the English ones the gorm was laid out
+// for. Right aligned labels of the left column ("Link To:", "Group:"...) are
+// widened (and the controls next to them are moved right); column titles of
+// the permissions matrix ("Owner", "Group", "Other") get a smaller font.
+static void fitLeftLabels(NSView *view)
+{
+  NSMutableArray *labels = [NSMutableArray array];
+  CGFloat right = 0, need = 0;
+
+  for (NSView *v in [view subviews]) {
+    if ([v isKindOfClass:[NSTextField class]] && ![(NSTextField *)v isEditable] &&
+        ![(NSTextField *)v isBezeled] && [(NSTextField *)v alignment] == NSRightTextAlignment &&
+        NSMinX([v frame]) < 10) {
+      [labels addObject:v];
+      right = MAX(right, NSMaxX([v frame]));
+      need = MAX(need, ceil([[(NSTextField *)v cell] cellSize].width) + 1);
+    }
+  }
+  if ([labels count] == 0 || need <= right) {
+    return;
+  }
+  for (NSView *v in labels) {
+    NSRect f = [v frame];
+    f.origin.x = 0;
+    f.size.width = need;
+    [v setFrame:f];
+  }
+  for (NSView *v in [view subviews]) {
+    NSRect f = [v frame];
+    if ([labels containsObject:v] || NSMinX(f) < right - 4 || NSMinX(f) >= need + 3) {
+      continue;
+    }
+    f.size.width -= need + 3 - NSMinX(f);
+    f.origin.x = need + 3;
+    [v setFrame:f];
+  }
+}
+
+static void fitColumnTitles(NSView *view, CGFloat slot)
+{
+  NSMutableArray *titles = [NSMutableArray array];
+  CGFloat need = 0;
+  NSFont *font = nil;
+
+  for (NSView *v in [view subviews]) {
+    if ([v isKindOfClass:[NSTextField class]] && ![(NSTextField *)v isEditable] &&
+        [(NSTextField *)v alignment] == NSCenterTextAlignment) {
+      [titles addObject:v];
+      need = MAX(need, ceil([[(NSTextField *)v cell] cellSize].width));
+      font = [(NSTextField *)v font];
+    }
+  }
+  if (font == nil || need <= slot - 2) {
+    return;
+  }
+  font = [NSFont fontWithName:[font fontName]
+                         size:floor([font pointSize] * (slot - 2) / need)];
+  for (NSTextField *t in titles) {
+    NSRect f = [t frame];
+    [t setFont:font];
+    f.origin.x = NSMidX(f) - slot / 2;
+    f.size.width = slot;
+    [t setFrame:f];
+  }
+}
+
 - (void)awakeFromNib
 {
   NSDebugLLog(@"Ispector", @"[FileAttributesInspector] awakeFromNib");
+
+  fitLeftLabels([fileGroupBtn superview]);
+  fitColumnTitles([permissionsView superview], 42);
 
   [linkToField setTextColor:[NSColor darkGrayColor]];
 
@@ -399,7 +471,7 @@ static id attributesInspector = nil;
 - (void)computeSize:sender
 {
   [fileSizeField setTextColor:[NSColor darkGrayColor]];
-  [fileSizeField setStringValue:@"Computing..."];
+  [fileSizeField setStringValue:_(@"Computing...")];
   [computeSizeBtn setImage:computeSizeBtnAlternateImage];
   [computeSizeBtn setEnabled:NO];
 
@@ -471,14 +543,32 @@ static id attributesInspector = nil;
 
     // Permissions changed
     if (mode != oldMode) {
-      fattrs = [[fm fileAttributesAtPath:fp traverseLink:NO] mutableCopy];
+      fattrs = [[NSMutableDictionary alloc] init];
       [fattrs setObject:[NSNumber numberWithInt:mode] forKey:NSFilePosixPermissions];
-      [fm changeFileAttributes:fattrs atPath:fp];
+      if ([fm changeFileAttributes:fattrs atPath:fp] == NO) {
+        NXTRunAlertPanel(_(@"Workspace Inspector"), _(@"Couldn't change permissions for \n%@."),
+                         nil, nil, nil, fp);
+      }
       RELEASE(fattrs);
     }
 
-    // Owner and group
-    chown([fp cString], uid, gid);
+    // Owner and group: change only if differ (chown to the same owner of
+    // other user's file would fail)
+    {
+      struct stat st;
+      int fuid = uid, fgid = gid;
+
+      if (stat([fp fileSystemRepresentation], &st) == 0) {
+        if (fuid == (int)st.st_uid) fuid = -1;
+        if (fgid == (int)st.st_gid) fgid = -1;
+      }
+      if ((fuid != -1 || fgid != -1) && chown([fp fileSystemRepresentation], fuid, fgid) != 0) {
+        NSString *reason = [NSString stringWithCString:strerror(errno)];
+        NXTRunAlertPanel(_(@"Workspace Inspector"),
+                         _(@"Couldn't change owner or group for \n%@:\n%@"), nil, nil, nil, fp,
+                         reason);
+      }
+    }
   }
 
   [super revert:self];

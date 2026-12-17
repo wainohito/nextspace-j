@@ -10,6 +10,7 @@
       NSMessage = openFileViewerService;
       NSSendTypes = ( NSStringPboardType );
       NSMenuItem = {
+        Japanese = "Workspace \U3067\U958B\U304F";
         default = "Open in Workspace";
       };
     }

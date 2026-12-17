@@ -516,22 +516,22 @@ static Inspector *inspectorPanel = nil;
 
   switch ([popUpButton indexOfSelectedItem]) {
     case 0:  // attributes
-      [noInspectorField setStringValue:@"No Attributes Inspector"];
+      [noInspectorField setStringValue:_(@"No Attributes Inspector")];
       mode = @"attributes";
       break;
 
     case 1:  // contents
-      [noInspectorField setStringValue:@"No Contents Inspector"];
+      [noInspectorField setStringValue:_(@"No Contents Inspector")];
       mode = @"contents";
       break;
 
     case 2:  // tools
-      [noInspectorField setStringValue:@"No Tools Inspector"];
+      [noInspectorField setStringValue:_(@"No Tools Inspector")];
       mode = @"tools";
       break;
 
     case 3:  // permissions
-      [noInspectorField setStringValue:@"No Access Inspector"];
+      [noInspectorField setStringValue:_(@"No Access Inspector")];
       mode = @"access";
       break;
   }

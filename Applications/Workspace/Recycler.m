@@ -326,9 +326,9 @@ static NSMutableArray *fileList = nil;
   // Panel icon image
   [panelIcon setImage:[self iconImage]];
   if (_itemsCount != 1)
-    iconLabel = [NSString stringWithFormat:@"%lu items", _itemsCount];
+    iconLabel = [NSString stringWithFormat:_(@"%lu items"), _itemsCount];
   else
-    iconLabel = @"1 item";
+    iconLabel = _(@"1 item");
   [panelItems setStringValue:iconLabel];
 
   if (itemsLoader != nil) {
@@ -337,7 +337,7 @@ static NSMutableArray *fileList = nil;
     [itemsLoader release];
   }
 
-  [panelItems setStringValue:@"Busy..."];
+  [panelItems setStringValue:_(@"Busy...")];
 
   itemsLoader = [[ItemsLoader alloc] initWithIconView:filesView
                                                status:nil
@@ -461,10 +461,10 @@ static NSMutableArray *fileList = nil;
   }
 
   if ([missedItems count] > 0) {
-    NXTRunAlertPanel(@"Restore from Recycler",
-                     @"The are items with unknown original location.\n"
-                     @"These items will be left selected in Recyler panel.",
-                     @"OK", nil, nil);
+    NXTRunAlertPanel(_(@"Restore from Recycler"),
+                     _(@"There are items with unknown original location.\n"
+                       @"These items will be left selected in Recycler panel."),
+                     _(@"OK"), nil, nil);
   }
 
   for (NSString *key in [restoreDict allKeys]) {
@@ -493,7 +493,7 @@ static NSMutableArray *fileList = nil;
                        context:(void *)context
 {
   NSDebugLLog(@"Recycler", @"Observer of '%@' was called.", keyPath);
-  [panelItems setStringValue:[NSString stringWithFormat:@"%lu items", itemsLoader.itemsCount]];
+  [panelItems setStringValue:[NSString stringWithFormat:_(@"%lu items"), itemsLoader.itemsCount]];
   for (NXTIcon *icon in [filesView icons]) {
     [icon setEditable:NO];
     [icon setDelegate:self];

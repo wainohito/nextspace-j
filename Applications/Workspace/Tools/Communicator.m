@@ -27,6 +27,18 @@
 
 BOOL makeCleanupOnStop;
 
+// Read answer from Workspace. If Workspace has gone (EOF) - stop operation
+// instead of looping forever.
+static char ReadAnswer(void)
+{
+  int c = fgetc(stdin);
+
+  if (c == EOF) {
+    return 't';
+  }
+  return (char)c;
+}
+
 @implementation Communicator
 
 static Communicator *shared = nil;
@@ -52,6 +64,30 @@ static Communicator *shared = nil;
   defaultAttrsAction = NOT_SET;
   defaultFileExistsAction = NOT_SET;
   defaultUnknownFileAction = NOT_SET;
+
+  // "File Copy Options" preferences of Workspace (FileCopyPrefs.m):
+  // DefaultSymlinkAction = ask | NEWLINK | COPY | SKIP
+  {
+    NSArray *libs = NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES);
+    NSString *path;
+    NSDictionary *wsDefaults;
+    id action;
+
+    if ([libs count] > 0) {
+      path = [[libs objectAtIndex:0] stringByAppendingPathComponent:@"Preferences/.NextSpace/Workspace"];
+      wsDefaults = [NSDictionary dictionaryWithContentsOfFile:path];
+      action = [wsDefaults objectForKey:@"DefaultSymlinkAction"];
+      if ([action isKindOfClass:[NSString class]]) {
+        if ([action isEqualToString:@"NEWLINK"]) {
+          defaultSymlinkAction = NewLink;
+        } else if ([action isEqualToString:@"COPY"]) {
+          defaultSymlinkAction = CopyOriginal;
+        } else if ([action isEqualToString:@"SKIP"]) {
+          defaultSymlinkAction = SkipFile;
+        }
+      }
+    }
+  }
 
   makeCleanupOnStop = YES;
 
@@ -154,7 +190,7 @@ static Communicator *shared = nil;
       printf("R%s\n", message != nil ? [message cString] : "");
       fflush(stdout);
       do {
-        answer = fgetc(stdin);
+        answer = ReadAnswer();
       } while (answer != 's' && answer != 'S' && answer != 't');
 
       switch (answer) {
@@ -176,7 +212,7 @@ static Communicator *shared = nil;
       printf("W%s\n", message != nil ? [message cString] : "");
       fflush(stdout);
       do {
-        answer = fgetc(stdin);
+        answer = ReadAnswer();
       } while (answer != 's' && answer != 'S' && answer != 't');
 
       switch (answer) {
@@ -198,7 +234,7 @@ static Communicator *shared = nil;
       printf("D%s\n", message != nil ? [message cString] : "");
       fflush(stdout);
       do {
-        answer = fgetc(stdin);
+        answer = ReadAnswer();
       } while (answer != 's' && answer != 'S' && answer != 't');
 
       switch (answer) {
@@ -220,7 +256,7 @@ static Communicator *shared = nil;
       printf("M%s\n", message != nil ? [message cString] : "");
       fflush(stdout);
       do {
-        answer = fgetc(stdin);
+        answer = ReadAnswer();
       } while (answer != 's' && answer != 'S' && answer != 't');
 
       switch (answer) {
@@ -245,7 +281,7 @@ static Communicator *shared = nil;
       printf("S%s\n", message != nil ? [message cString] : "");
       fflush(stdout);
       do {
-        answer = fgetc(stdin);
+        answer = ReadAnswer();
       } while (answer != 's' && answer != 'S' && answer != 'n' && answer != 'N' && answer != 'c' &&
                answer != 'C' && answer != 't');
 
@@ -280,7 +316,7 @@ static Communicator *shared = nil;
       // Nn - New Link
       // Ss - Skip
       do {
-        answer = fgetc(stdin);
+        answer = ReadAnswer();
       } while (answer != 's' && answer != 'S' && answer != 'n' && answer != 'N' && answer != 't');
 
       switch (answer) {
@@ -309,7 +345,7 @@ static Communicator *shared = nil;
       printf("A%s\n", message != nil ? [message cString] : "");
       fflush(stdout);
       do {
-        answer = fgetc(stdin);
+        answer = ReadAnswer();
       } while (answer != 'i' && answer != 'I' && answer != 't');
 
       switch (answer) {
@@ -330,7 +366,7 @@ static Communicator *shared = nil;
       printf("E%s\n", message != nil ? [message cString] : "");
       fflush(stdout);
       do {
-        answer = fgetc(stdin);
+        answer = ReadAnswer();
       } while (answer != 's' && answer != 'S' && answer != 'o' && answer != 'O' && answer != 't');
 
       switch (answer) {
@@ -357,7 +393,7 @@ static Communicator *shared = nil;
       printf("U%s\n", message != nil ? [message cString] : "");
       fflush(stdout);
       do {
-        answer = fgetc(stdin);
+        answer = ReadAnswer();
       } while (answer != 'S' && answer != 's' && answer != 't');
 
       switch (answer) {

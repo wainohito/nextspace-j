@@ -25,6 +25,9 @@
 
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <unistd.h>
 
 // --- Copy
 
@@ -49,11 +52,18 @@ BOOL CopyOperation(NSString *sourceDir, NSArray *files, NSString *destDir, Opera
   NSString *file;
   BOOL opResult = YES;
 
+  // A skipped or failed file must not stop copying of the rest of files.
+  // Result is YES only if all files were copied completely.
   e = [files objectEnumerator];
-  while (((file = [e nextObject]) != nil) && !isStopped && (opResult == YES)) {
+  while (((file = [e nextObject]) != nil) && !isStopped) {
     NSDebugLLog(@"Tools", @"Copy operation START");
-    opResult = CopyFile(file, sourceDir, destDir, NO, opType);
+    if (CopyFile(file, sourceDir, destDir, NO, opType) == NO) {
+      opResult = NO;
+    }
     NSDebugLLog(@"Tools", @"Copy operation END");
+  }
+  if (isStopped) {
+    opResult = NO;
   }
 
   // We received SIGTERM signal or 'Stop' command
@@ -75,6 +85,7 @@ BOOL CopyDirectory(NSString *sourceDir, NSString *targetDir, NSDictionary *fileA
   NSEnumerator *e;
   NSString *filename;
   BOOL dir;
+  BOOL result = YES;
   Communicator *comm = [Communicator shared];
 
   NSDebugLLog(@"Tools", @"Copy directory: %@ to %@", sourceDir, targetDir);
@@ -92,6 +103,10 @@ BOOL CopyDirectory(NSString *sourceDir, NSString *targetDir, NSDictionary *fileA
         return NO;
       } else if (![fm removeFileAtPath:targetDir handler:nil]) {
         [comm howToHandleProblem:WriteError];
+        return NO;
+      } else if (![fm createDirectoryAtPath:targetDir attributes:nil]) {
+        [comm howToHandleProblem:WriteError];
+        return NO;
       }
     }
   } else if (![fm createDirectoryAtPath:targetDir attributes:nil]) {
@@ -106,21 +121,29 @@ BOOL CopyDirectory(NSString *sourceDir, NSString *targetDir, NSDictionary *fileA
   }
 
   e = [contents objectEnumerator];
+  // Result is NO if any file inside was skipped or failed - Move operation
+  // must not delete source directory in this case.
   while (((filename = [e nextObject]) != nil) && !isStopped) {
-    CopyFile(filename, sourceDir, targetDir, NO, opType);
+    if (CopyFile(filename, sourceDir, targetDir, NO, opType) == NO) {
+      result = NO;
+    }
+  }
+  if (isStopped) {
+    result = NO;
   }
 
   if (chmod([targetDir cString], [fileAttributes filePosixPermissions]) == -1) {
     [comm howToHandleProblem:AttributesUnchangeable argument:[NSString errnoDescription]];
   }
 
-  return YES;
+  return result;
 }
 
 BOOL CopyRegular(NSString *sourceFile, NSString *targetFile, NSDictionary *fileAttributes,
                  OperationType opType)
 {
   NSUInteger doneSize = 0;
+  BOOL ioError = NO;
   NSString *sourceDir = [sourceFile stringByDeletingLastPathComponent];
   NSString *targetDir = [targetFile stringByDeletingLastPathComponent];
   NSFileManager *fm = [NSFileManager defaultManager];
@@ -156,21 +179,47 @@ BOOL CopyRegular(NSString *sourceFile, NSString *targetFile, NSDictionary *fileA
 
     read_fd = open([sourceFile cString], O_RDONLY);
     if (read_fd < 0) {
-      [comm howToHandleProblem:ReadError];
+      [comm howToHandleProblem:ReadError argument:[NSString errnoDescription]];
+      [fm removeFileAtPath:targetFile handler:nil];
       return NO;
     }
     write_fd = open([targetFile cString], O_WRONLY);
     if (write_fd < 0) {
-      [comm howToHandleProblem:WriteError];
+      [comm howToHandleProblem:WriteError argument:[NSString errnoDescription]];
       close(read_fd);
+      [fm removeFileAtPath:targetFile handler:nil];
       return NO;
     }
     buf = malloc(64 * 1024);
 
     while (!isStopped && bytes_read) {
       bytes_read = read(read_fd, buf, block_size);
+      if (bytes_read < 0) {
+        if (errno == EINTR) {
+          bytes_read = 1;
+          continue;
+        }
+        [comm howToHandleProblem:ReadError argument:[NSString errnoDescription]];
+        ioError = YES;
+        break;
+      }
       if (bytes_read > 0) {
-        write(write_fd, buf, bytes_read);
+        ssize_t written = 0;
+        while (written < bytes_read) {
+          ssize_t w = write(write_fd, (char *)buf + written, bytes_read - written);
+          if (w < 0 && errno == EINTR) {
+            continue;
+          }
+          if (w <= 0) {
+            break;
+          }
+          written += w;
+        }
+        if (written < bytes_read) {
+          [comm howToHandleProblem:WriteError argument:[NSString errnoDescription]];
+          ioError = YES;
+          break;
+        }
       }
       doneSize += bytes_read;
       [comm showProcessingFilename:[sourceFile lastPathComponent]
@@ -180,8 +229,17 @@ BOOL CopyRegular(NSString *sourceFile, NSString *targetFile, NSDictionary *fileA
                      operationType:opType];
     }
     close(read_fd);
-    close(write_fd);
+    if (close(write_fd) < 0 && !ioError) {
+      [comm howToHandleProblem:WriteError argument:[NSString errnoDescription]];
+      ioError = YES;
+    }
     free(buf);
+  }
+
+  if (ioError) {
+    // Don't leave incomplete copy
+    [fm removeFileAtPath:targetFile handler:nil];
+    return NO;
   }
 
   if (!isStopped) {
@@ -199,7 +257,7 @@ BOOL CopyRegular(NSString *sourceFile, NSString *targetFile, NSDictionary *fileA
     }
   }
 
-  return YES;
+  return isStopped ? NO : YES;
 }
 
 BOOL CopySymbolicLink(NSString *sourceFile, NSString *targetFile, NSDictionary *fattrs,
@@ -211,6 +269,7 @@ BOOL CopySymbolicLink(NSString *sourceFile, NSString *targetFile, NSDictionary *
   NSFileManager *fm = [NSFileManager defaultManager];
   Communicator *comm = [Communicator shared];
   NSString *pathContent;
+  BOOL result = NO;
 
   NSDebugLLog(@"Tools", @"Copy symlink: %@ to: %@", sourceFile, targetFile);
 
@@ -222,7 +281,10 @@ BOOL CopySymbolicLink(NSString *sourceFile, NSString *targetFile, NSDictionary *
   if ([pathContent isEqualToString:@"."] || [pathContent isEqualToString:@"./"] ||
       [pathContent isEqualToString:@"/."] || [pathContent isEqualToString:@"./."]) {
     s = NewLink;
-  } else if (s == CopyOriginal && ![fm fileExistsAtPath:pathContent]) {
+  } else if (s == CopyOriginal &&
+             ![fm fileExistsAtPath:([pathContent isAbsolutePath]
+                                        ? pathContent
+                                        : [sourceDir stringByAppendingPathComponent:pathContent])]) {
     NSString *message;
 
     message = [NSString stringWithFormat:@"Symlink target of %@ doesn't exist", sourceFile];
@@ -257,6 +319,7 @@ BOOL CopySymbolicLink(NSString *sourceFile, NSString *targetFile, NSDictionary *
       [comm howToHandleProblem:WriteError];
       goto copySymlinkEnd;
     }
+    result = YES;
   } else  // Skip
   {
     goto copySymlinkEnd;
@@ -269,7 +332,8 @@ copySymlinkEnd:
                  bytesAdvanced:[fattrs fileSize]
                  operationType:opType];
 
-  return YES;
+  // NO if link was skipped or not created - Move must keep the source
+  return result;
 }
 
 BOOL CopyFile(NSString *filename, NSString *sourcePrefix, NSString *targetPrefix, BOOL traverseLink,
