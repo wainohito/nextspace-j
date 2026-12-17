@@ -76,6 +76,9 @@
   if([NSApp isScriptingSupported]) {
     [NSApp initializeApplicationScripting];
   }
+  else {
+    [NSApp removeScriptsMenuItemIfUnsupported];
+  }
 
   [[[NSApp iconWindow] contentView] addSubview:controlView];
   [controlView setFrame:NSMakeRect(8, 8, 48, 48)];

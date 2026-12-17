@@ -52,6 +52,9 @@
   {
       [NSApp initializeApplicationScripting];
   }
+  else {
+    [NSApp removeScriptsMenuItemIfUnsupported];
+  }
 
   // NEXTSPACE-J: there are no preferences: remove the empty menu item
   {

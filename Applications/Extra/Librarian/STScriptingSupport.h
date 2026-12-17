@@ -43,4 +43,11 @@
 - (NSMenu *) scriptingMenu;
 @end
 
+/* NEXTSPACE-J: when the application scripting bundle (StepTalk) is not
+   installed, the "Scripts" item of the main menu has nothing to do and
+   stays disabled: remove it. */
+@interface NSApplication(STScriptsMenuItem)
+- (void)removeScriptsMenuItemIfUnsupported;
+@end
+
 #endif

@@ -90,6 +90,9 @@ static NSString *localizedCountryName(NSString *name)
   if([NSApp isScriptingSupported]) {
     [NSApp initializeApplicationScripting];
   }
+  else {
+    [NSApp removeScriptsMenuItemIfUnsupported];
+  }
 
   NSUserDefaults *def;
   NSString *uid;

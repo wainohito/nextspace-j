@@ -34,6 +34,8 @@
 
 #include <AppKit/NSApplication.h>
 #include <AppKit/NSPanel.h>
+#include <AppKit/NSMenu.h>
+#include <AppKit/NSMenuItem.h>
 
 #include <Foundation/NSArray.h>
 #include <Foundation/NSBundle.h>
@@ -192,4 +194,30 @@
     return [self _loadAppTalkAndRetryAction:_cmd];
 }
 */
+@end
+
+/* NEXTSPACE-J: remove the "Scripts" item of the main menu when scripting is
+   not supported.  The item has neither an action nor a submenu (it is
+   connected by the scripting bundle), so it is always disabled without
+   StepTalk. */
+@implementation NSApplication(STScriptsMenuItem)
+- (void)removeScriptsMenuItemIfUnsupported
+{
+  NSMenu    *menu = [self mainMenu];
+  NSInteger i;
+
+  if (menu == nil || [self isScriptingSupported])
+    return;
+
+  for (i = [menu numberOfItems] - 1; i >= 0; i--) {
+    NSMenuItem *item = (NSMenuItem *)[menu itemAtIndex:i];
+    if ([item isSeparatorItem] || [item hasSubmenu] || [item action] != NULL)
+      continue;
+    if ([[item title] isEqualToString:@"Scripts"] ||
+        [[item title] isEqualToString:
+                        NSLocalizedString(@"Scripts", @"Main menu item")]) {
+      [menu removeItemAtIndex:i];
+    }
+  }
+}
 @end

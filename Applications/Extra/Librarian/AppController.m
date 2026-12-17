@@ -9,6 +9,7 @@
 */
 
 #import "AppController.h"
+#import "STScriptingSupport.h"
 #import "Document.h"
 
 @implementation AppController
@@ -59,6 +60,9 @@
 - (void) applicationDidFinishLaunching:(NSNotification *) aNotif {
   if([NSApp isScriptingSupported]) {
     [NSApp initializeApplicationScripting];
+  }
+  else {
+    [NSApp removeScriptsMenuItemIfUnsupported];
   }
 
   [NSApp setServicesProvider:self];

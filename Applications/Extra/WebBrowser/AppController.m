@@ -70,6 +70,9 @@
   if([NSApp isScriptingSupported]) {
     [NSApp initializeApplicationScripting];
   }
+  else {
+    [NSApp removeScriptsMenuItemIfUnsupported];
+  }
   
   if ([homeURL length]) {
     NSURL* url = [NSURL URLWithString:homeURL];

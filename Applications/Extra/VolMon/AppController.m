@@ -56,6 +56,9 @@
   if ([NSApp isScriptingSupported]) {
     [NSApp initializeApplicationScripting];
   }
+  else {
+    [NSApp removeScriptsMenuItemIfUnsupported];
+  }
 
   // The preferences panel is not implemented: remove "Preferences..." from
   // the Info menu (the audio settings are in the Preferences application).

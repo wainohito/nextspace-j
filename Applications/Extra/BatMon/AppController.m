@@ -78,6 +78,9 @@
   if([NSApp isScriptingSupported]) {
     [NSApp initializeApplicationScripting];
   }
+  else {
+    [NSApp removeScriptsMenuItemIfUnsupported];
+  }
 
   NSTimer *timer;
   NSMenu *mainMenu = [NSApp mainMenu];
