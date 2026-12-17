@@ -40,30 +40,40 @@
 
 - (void) loadFile:(NSString*) path {
   [window setTitle:path];
-  [statusField setStringValue:@"loading pdf"];
-
-  [pdfView loadFile:path];
-  
-  [self displayNavigation];
-  [self displayPage:1];
 
   ASSIGN (fileName, path);
+  if (![pdfView loadFile:path]) {
+    [statusField setStringValue:@""];
+    return;
+  }
+
+  [self displayNavigation];
+  [self displayPage:1];
 }
 
 - (void) displayPage:(NSInteger) page {
-  if (isWorking) return;
+  if ([self pageCount] < 1) return;
 
-  isWorking = YES;
+  page = [self validPage:page];
   pageToShow = page;
-
   [super displayPage:page];
+  [statusField setStringValue:[NSString stringWithFormat:_(@"Page %ld of %ld"),
+                                        (long)page, (long)[self pageCount]]];
 
-  [self performSelector:@selector(refreshCurrentPage) withObject:nil afterDelay:0.1];
+  /* render after the click has been handled; a newer request replaces an
+     older one that has not been drawn yet */
+  if (isWorking) return;
+  isWorking = YES;
+  [self performSelector:@selector(refreshCurrentPage) withObject:nil afterDelay:0.0
+                inModes:[NSArray arrayWithObjects:NSDefaultRunLoopMode,
+                                 NSModalPanelRunLoopMode,
+                                 NSEventTrackingRunLoopMode, nil]];
 }
 
 - (void) refreshCurrentPage {
-  [pdfView displayPage:pageToShow];
   isWorking = NO;
+  [pdfView displayPage:pageToShow];
+  [window displayIfNeeded];
 }
 
 - (NSInteger) currentPage {

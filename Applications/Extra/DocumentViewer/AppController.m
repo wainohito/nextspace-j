@@ -77,6 +77,44 @@ static NSMenu *findSubmenu(NSMenu *menu, NSString *title)
 - (void) applicationWillTerminate: (NSNotification *)aNotif {
 }
 
+/* Opens a PDF file in the frontmost document window when the
+   "reuse_document_window" preference is set, in a new window otherwise.
+   Returns nil if the file can't be read as PDF. */
+- (Document*) pdfDocumentForFile:(NSString*) fileName {
+  PdfDocument* doc = nil;
+  BOOL reused = NO;
+  PDFDocument* pdf = [PDFDocument documentFromFile:fileName];
+
+  if (!pdf || ![pdf isOk] || [pdf errorCode] != 0 || [pdf countPages] < 1) {
+    return nil;
+  }
+
+  if ([[NSUserDefaults standardUserDefaults] boolForKey:@"reuse_document_window"]) {
+    id d = [[NSApp mainWindow] delegate];
+    if (![d isKindOfClass:[PdfDocument class]]) {
+      for (NSWindow* win in [NSApp orderedWindows]) {
+        if ([win isVisible] && [[win delegate] isKindOfClass:[PdfDocument class]]) {
+          d = [win delegate];
+          break;
+        }
+      }
+    }
+    if ([d isKindOfClass:[PdfDocument class]]) {
+      doc = d;
+      reused = YES;
+    }
+  }
+
+  if (!doc) doc = [[PdfDocument alloc] init];
+  [doc loadFile:fileName];
+
+  if ([doc pageCount] < 1) {
+    if (!reused) [doc close];
+    return nil;
+  }
+  return doc;
+}
+
 - (Document*) documentForFile:(NSString*) fileName {
 
   for (NSWindow* win in [NSApp windows]) {
@@ -90,11 +128,8 @@ static NSMenu *findSubmenu(NSMenu *menu, NSString *title)
   }
 
   NSString* ext = [fileName pathExtension];
-  if ([ext isEqualToString:@"pdf"]) {
-    PdfDocument* doc = [[PdfDocument alloc] init];
-    [doc loadFile:fileName];
-
-    return doc;
+  if ([[ext lowercaseString] isEqualToString:@"pdf"]) {
+    return [self pdfDocumentForFile:fileName];
   }
 #ifdef DOCVIEWER_HTML
   else if ([ext isEqualToString:@"html"]) {
@@ -105,7 +140,6 @@ static NSMenu *findSubmenu(NSMenu *menu, NSString *title)
   }
 #endif
   else {    
-    NSLog(@"try to convert %@ as PDF", fileName);
     NSString* ptype = [NSString stringWithFormat:@"NSFilenamesPboardType:%@", ext];
     NSData* fdata = [fileName dataUsingEncoding:NSUTF8StringEncoding];
 
@@ -123,14 +157,10 @@ static NSMenu *findSubmenu(NSMenu *menu, NSString *title)
       NSString* tfile = [NSString stringWithFormat:@"%@/temp.%lx.pdf", NSTemporaryDirectory(), [data hash]];
       [data writeToFile:tfile atomically:NO];
 
-      PdfDocument* doc = [[PdfDocument alloc] init];
-      [doc loadFile:tfile];
-
-      return doc;
+      return [self pdfDocumentForFile:tfile];
     }
     
 #ifdef DOCVIEWER_HTML
-    NSLog(@"try to convert %@ as HTML", fileName);
     data = [pboard dataForType:NSHTMLPboardType];
 
     // try filter to HTML
@@ -146,7 +176,6 @@ static NSMenu *findSubmenu(NSMenu *menu, NSString *title)
     else
 #endif
     {
-      NSLog(@"not sure how to open %@", fileName);
     }
   }
 
@@ -157,8 +186,14 @@ static NSMenu *findSubmenu(NSMenu *menu, NSString *title)
             openFile: (NSString *)fileName {
 
   Document* doc = [self documentForFile:fileName];
+  if (!doc) {
+    NSRunAlertPanel(_(@"Open Document"),
+                    _(@"Couldn't open %@.\nDocViewer can show PDF documents and files that can be converted to PDF."),
+                    _(@"OK"), nil, nil, [fileName lastPathComponent]);
+    return NO;
+  }
   [doc showWindow];
-  return NO;
+  return YES;
 }
 
 - (void) openDocument:(id)sender {

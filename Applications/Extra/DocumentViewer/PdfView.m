@@ -59,6 +59,10 @@ const double PDFResolution = 72.0;
 }
 
 - (BOOL) loadFile:(NSString *)path {  
+  DESTROY (imageRep);
+  DESTROY (doc);
+  currentPage = 0;
+
   doc = [[PDFDocument documentFromFile:path] retain];
 
   if ([doc isOk] && ([doc errorCode] == 0)) {
@@ -66,11 +70,13 @@ const double PDFResolution = 72.0;
       return YES;
   }
   else {
+    DESTROY (doc);
     return NO;
   }
 }
 
 - (NSInteger) countPages {
+  if (!doc) return 0;
   return [doc countPages];
 }
 
@@ -86,15 +92,20 @@ const double PDFResolution = 72.0;
   [imageRep setResolution:72];
   [imageRep setPageNum:page];
   
-  NSLog(@"1");
   NSImage* image = [[[NSImage alloc] initWithSize:imageSize] autorelease];
   [image setBackgroundColor: [NSColor whiteColor]];
   [image addRepresentation:imageRep];
   [imageView setFrameSize:imageSize];
   [imageView setImageScaling:NSImageScaleNone];
   [imageView setImage:image];
-  
-  NSLog(@"2");
+
+  /* show the top of the page (the image view is not flipped) */
+  NSClipView* clip = [scrollView contentView];
+  NSRect visible = [clip documentVisibleRect];
+  [clip scrollToPoint:[clip constrainScrollPoint:
+                         NSMakePoint(0, imageSize.height - visible.size.height)]];
+  [scrollView reflectScrolledClipView:clip];
+
   currentPage = page;
 }
 

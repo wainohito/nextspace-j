@@ -33,6 +33,11 @@ static Preferences* __sharedinstance;
   [NSBundle loadNibNamed:@"Preferences" owner:self];
   [panel setFrameAutosaveName:@"preferences_window"]; 
 
+  [reuseDocumentButton setState:[[NSUserDefaults standardUserDefaults]
+                                  boolForKey:@"reuse_document_window"] ? NSOnState : NSOffState];
+  [reuseDocumentButton setTarget:self];
+  [reuseDocumentButton setAction:@selector(changeReuseDocument:)];
+
   return self;
 }
 
@@ -45,6 +50,12 @@ static Preferences* __sharedinstance;
 
 - (NSPanel*) panel {
   return panel;
+}
+
+- (void) changeReuseDocument:(id) sender {
+  NSUserDefaults* defs = [NSUserDefaults standardUserDefaults];
+  [defs setBool:([sender state] == NSOnState) forKey:@"reuse_document_window"];
+  [defs synchronize];
 }
 
 @end

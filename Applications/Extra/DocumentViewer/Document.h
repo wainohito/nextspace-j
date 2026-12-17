@@ -48,6 +48,8 @@
 - (NSInteger) pageCount;
 - (NSString*) fileName;
 - (void) showWindow;
+- (void) close;
+- (NSInteger) validPage:(NSInteger) page;
 
 @end
 

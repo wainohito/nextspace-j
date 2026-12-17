@@ -69,9 +69,22 @@ static NSWindow* _lastMainWindow;
   [navScroll setHasVerticalScroller:NO];
 }
 
+- (NSInteger) validPage:(NSInteger) page {
+  NSInteger count = [self pageCount];
+  if (page > count) page = count;
+  if (page < 1) page = 1;
+  return page;
+}
+
 - (void) displayPage:(NSInteger) page {
   NSMatrix* matrix = [navScroll documentView];
-  [matrix selectCellAtRow:0 column:page-1];
+  if ([self pageCount] < 1) return;
+  [matrix selectCellAtRow:0 column:[self validPage:page]-1];
+  [matrix scrollCellToVisibleAtRow:0 column:[self validPage:page]-1];
+}
+
+- (void) close {
+  [window close];
 }
 
 - (void) displayNavigation {
@@ -80,10 +93,11 @@ static NSWindow* _lastMainWindow;
   [cell setImagePosition:NSImageOverlaps];
   NSMatrix* matrix = [[NSMatrix alloc] initWithFrame:NSZeroRect mode:NSRadioModeMatrix
                                            prototype:cell numberOfRows: 0 numberOfColumns: 0];
+  AUTORELEASE(matrix);
 
   [matrix setIntercellSpacing:NSZeroSize];
   [matrix setCellSize:NSMakeSize(26,[[navScroll contentView] bounds].size.height)];
-  [matrix setAllowsEmptySelection:YES];
+  [matrix setAllowsEmptySelection:NO];
   [matrix setTarget:self];
   [matrix setAction: @selector(goToPage:)];
   [navScroll setDocumentView:matrix];
@@ -109,22 +123,18 @@ static NSWindow* _lastMainWindow;
 }
 
 - (IBAction) goToPage:(id) sender {
-  NSInteger p = [sender selectedColumn] + 1;
+  NSInteger c = [sender selectedColumn];
+  /* clicking the current page button again leaves nothing selected */
+  NSInteger p = (c < 0) ? [self currentPage] : c + 1;
   [self displayPage:p];
 }
 
 - (IBAction) nextPage:(id) sender {
-  NSUInteger p = [self currentPage] + 1;
-  if (p > [self pageCount]) p = [self pageCount];
-
-  [self displayPage:p];
+  [self displayPage:[self validPage:[self currentPage] + 1]];
 }
 
 - (IBAction) previousPage:(id) sender {
-  NSUInteger p = [self currentPage] - 1;
-  if (p < 1) p = 1;
-  
-  [self displayPage:p];
+  [self displayPage:[self validPage:[self currentPage] - 1]];
 }
 
 - (NSInteger) currentPage {
