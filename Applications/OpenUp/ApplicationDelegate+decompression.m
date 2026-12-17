@@ -39,6 +39,37 @@
   }
 }
 
+// Services: "OpenUp/Open Archive" (NSMessage = open) with the selected
+// files (or a path as text).
+- (void)open:(NSPasteboard *)pboard userData:(NSString *)userData error:(NSString **)error
+{
+  NSArray *types = [pboard types];
+  NSArray *files = nil;
+
+  if ([types containsObject:NSFilenamesPboardType]) {
+    files = [pboard propertyListForType:NSFilenamesPboardType];
+  } else if ([types containsObject:NSStringPboardType]) {
+    NSString *string = [pboard stringForType:NSStringPboardType];
+    NSCharacterSet *newlines = [NSCharacterSet newlineCharacterSet];
+
+    files = [[string stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]
+        componentsSeparatedByCharactersInSet:newlines];
+  }
+  if ([files isKindOfClass:[NSArray class]] == NO || [files count] == 0) {
+    if (error) {
+      *error = @"OpenUp: no file names on the pasteboard";
+    }
+    return;
+  }
+  for (NSString *path in files) {
+    path = [[path stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]]
+        stringByStandardizingPath];
+    if ([path length] > 0 && [[NSFileManager defaultManager] fileExistsAtPath:path]) {
+      [self decompressFile:path];
+    }
+  }
+}
+
 - (NSArray *)allSupportedFileExtensions
 {
   NSEnumerator *overFileTypes;
@@ -280,22 +311,33 @@
                         inDirectory:unarchiveDirectoryPath
                            withArgs:launchArguments];
 
-  if (([[taskResults objectForKey:@"StandardError"] length] > 0) ||
-      ([[taskResults objectForKey:@"TerminationStatus"] intValue] != 0)) {
+  if ([[taskResults objectForKey:@"TerminationStatus"] intValue] != 0) {
     // If the termination status non zero, then we've encountered
     // an error during the decompression.  We'll do the right
     // thing and throw up a panel with the error note, as well
     // as a textview with all the details that have been returned
     // to us on stderr above.
-    [errorTextField setStringValue:[NSString stringWithFormat:NSLocalizedString(
-                                                                  @"ErrorWhileDecompressing",
-                                                                  @"Error while decompressing %@"),
-                                                              archivePath]];
+    NSString *message = [NSString stringWithFormat:NSLocalizedString(@"ErrorWhileDecompressing",
+                                                                     @"Error while decompressing %@"),
+                                                   archivePath];
+    NSString *details = [taskResults objectForKey:@"StandardError"];
 
-    NSLog(@"%@", [taskResults objectForKey:@"StandardError"]);
-    /*      [errorTextView setString:[taskResults objectForKey:@"StandardError"]];
-          [errorWindow makeKeyAndOrderFront:self];*/
-  };
+    NSLog(@"%@", details);
+    if (errorWindow != nil) {
+      [errorTextField setStringValue:message];
+      [errorTextView setString:(details != nil) ? details : @""];
+      [errorWindow makeKeyAndOrderFront:self];
+    } else {
+      NXTRunAlertPanel(@"OpenUp", @"%@\n%@", NSLocalizedString(@"DecompressionFailedOK", @"OK"),
+                       nil, nil, message, (details != nil) ? details : @"");
+    }
+    // Nothing (useful) was extracted: don't leave an empty folder behind
+    if ([[[NSFileManager defaultManager] directoryContentsAtPath:unarchiveDirectoryPath] count] ==
+        0) {
+      [[NSFileManager defaultManager] removeFileAtPath:unarchiveDirectoryPath handler:nil];
+      return;
+    }
+  }
 
   if ([[[NSFileManager defaultManager] directoryContentsAtPath:unarchiveDirectoryPath] count] > 0) {
     // the file is decompressed!  we'll message the workspace

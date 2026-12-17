@@ -5,6 +5,8 @@
  * Copyright:  Copyright 1997 by Scott Anguish, all rights reserved.
  */
 
+#import <DesktopKit/NXTOpenPanel.h>
+
 #include "ApplicationDelegate.h"
 #include "NSArray+utils.h"
 #include "NSFileManager+unique.h"
@@ -80,6 +82,51 @@
     }
   }
   return NO;
+}
+
+// Archive > Create...: choose the files, then the archive name.  The type
+// follows the extension given (.zip or .tgz; .tgz if none).
+- (void)createArchive:(id)sender
+{
+  NXTOpenPanel *openPanel = [NXTOpenPanel openPanel];
+  NSSavePanel *savePanel;
+  NSArray *files;
+  NSString *archivePath;
+  NSString *extension;
+  NSDictionary *config;
+
+  [openPanel setTitle:NSLocalizedString(@"Files to Archive", @"")];
+  [openPanel setAllowsMultipleSelection:YES];
+  [openPanel setCanChooseFiles:YES];
+  [openPanel setCanChooseDirectories:YES];
+  if ([openPanel runModalForDirectory:NSHomeDirectory() file:nil types:nil] != NSOKButton) {
+    return;
+  }
+  files = [openPanel filenames];
+  if ([files count] == 0) {
+    return;
+  }
+
+  savePanel = [NSSavePanel savePanel];
+  [savePanel setAccessoryView:nil];
+  [savePanel setRequiredFileType:@""];
+  [savePanel setTitle:NSLocalizedString(@"Archive Name (.tgz or .zip)", @"")];
+  if ([savePanel runModalForDirectory:[[files objectAtIndex:0] stringByDeletingLastPathComponent]
+                                 file:@""] != NSOKButton) {
+    return;
+  }
+  archivePath = [savePanel filename];
+  if ([archivePath length] == 0) {
+    return;
+  }
+
+  extension = [NSString stringWithFormat:@".%@", [archivePath pathExtension]];
+  config = [servicesDictionary objectForKey:extension];
+  if (config == nil) {
+    archivePath = [archivePath stringByAppendingPathExtension:@"tgz"];
+    config = [servicesDictionary objectForKey:@".tgz"];
+  }
+  [self compressFiles:files intoArchive:archivePath usingConfig:config];
 }
 
 - (void)compressFiles:(NSArray *)files

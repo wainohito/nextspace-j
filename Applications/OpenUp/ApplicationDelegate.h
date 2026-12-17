@@ -43,6 +43,7 @@
 
 @interface ApplicationDelegate (compression)
 - (void)compressFiles:(NSPasteboard *)pboard userData:(NSString *)data error:(NSString **)error;
+- (void)createArchive:(id)sender;
 - (BOOL)compressFiles:(NSArray *)files withFileExtension:(NSString *)extension;
 - (void)compressFiles:(NSArray *)files
           intoArchive:(NSString *)archivePath
@@ -51,6 +52,7 @@
 
 @interface ApplicationDelegate (decompression)
 - (void)openArchive:(id)sender;
+- (void)open:(NSPasteboard *)pboard userData:(NSString *)userData error:(NSString **)error;
 - (NSArray *)allSupportedFileExtensions;
 - (NSString *)fileExtensionIn:extensions matchingString:(NSString *)theString;
 - (NSDictionary *)matchFileToConfig:(NSString *)archivePath;

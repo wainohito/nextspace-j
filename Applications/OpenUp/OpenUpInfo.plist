@@ -21,8 +21,7 @@
     {
       NSPortName = OpenUp;
       NSMessage = open;
-      NSSendTypes = ( NSStringPboardType );
-      NSReturnTypes = ( NSStringPboardType );
+      NSSendTypes = ( NSFilenamesPboardType, NSStringPboardType );
       NSMenuItem = {
         Japanese = "OpenUp/\U30A2\U30FC\U30AB\U30A4\U30D6\U3092\U958B\U304F"; default = "OpenUp/Open Archive";
       };
@@ -31,6 +30,26 @@
         default = Z;
       };
       NSUserData = "LaLaLa";
+    },
+    {
+      NSPortName = OpenUp;
+      NSMessage = compressFiles;
+      NSSendTypes = ( NSFilenamesPboardType );
+      NSMenuItem = {
+        Japanese = "OpenUp/.tgz \U306B\U5727\U7E2E"; default = "OpenUp/Compress to .tgz";
+      };
+      NSTimeout = 600000;
+      NSUserData = ".tgz";
+    },
+    {
+      NSPortName = OpenUp;
+      NSMessage = compressFiles;
+      NSSendTypes = ( NSFilenamesPboardType );
+      NSMenuItem = {
+        Japanese = "OpenUp/.zip \U306B\U5727\U7E2E"; default = "OpenUp/Compress to .zip";
+      };
+      NSTimeout = 600000;
+      NSUserData = ".zip";
     }
   );
 }

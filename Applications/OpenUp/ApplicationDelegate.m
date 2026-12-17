@@ -190,6 +190,10 @@
 
   // lets set up some other UI bits now too
   //
+  useSystemFonts([preferencesWindow contentView]);
+  useSystemFonts([errorWindow contentView]);
+  useSystemFonts([infoPanel contentView]);
+
   [errorTextView setFont:[NSFont userFixedPitchFontOfSize:10]];
   [errorTextView setBackgroundColor:[NSColor tanTextBackgroundColor]];
   [debugTextView setFont:[NSFont userFixedPitchFontOfSize:10]];
@@ -203,9 +207,59 @@
 // to notify and register a request for notification on
 // windowDidBecomeMain:
 
+// Find a main menu item by its (localized) title.
+static NSMenuItem *findMenuItem(NSMenu *menu, NSString *title)
+{
+  for (NSMenuItem *item in [menu itemArray]) {
+    if ([[item title] isEqualToString:title]) {
+      return item;
+    }
+    if ([item hasSubmenu]) {
+      NSMenuItem *found = findMenuItem([item submenu], title);
+      if (found != nil) {
+        return found;
+      }
+    }
+  }
+  return nil;
+}
+
+// NEXTSPACE-J: labels whose nib font lacks Japanese get the system font
+static void useSystemFonts(NSView *aView)
+{
+  NSString *systemFamily = [[NSFont systemFontOfSize:0] familyName];
+  NSString *boldFamily = [[NSFont boldSystemFontOfSize:0] familyName];
+
+  for (NSView *v in [aView subviews]) {
+    if ([v isKindOfClass:[NSTextField class]]) {
+      NSTextField *field = (NSTextField *)v;
+      NSFont *font = [field font];
+      NSString *family = [font familyName];
+
+      if (font != nil && ![family isEqualToString:systemFamily] &&
+          ![family isEqualToString:boldFamily] &&
+          [[field stringValue] canBeConvertedToEncoding:NSASCIIStringEncoding] == NO) {
+        BOOL bold = ([[NSFontManager sharedFontManager] traitsOfFont:font] & NSBoldFontMask) != 0;
+        [field setFont:bold ? [NSFont boldSystemFontOfSize:[font pointSize]]
+                            : [NSFont systemFontOfSize:[font pointSize]]];
+      }
+    }
+    useSystemFonts(v);
+  }
+}
+
 - (void)applicationDidFinishLaunching:(NSNotification *)aNotification;
 {
+  NSMenuItem *createItem;
+
   [NSApp setServicesProvider:self];
+
+  // The nib leaves Archive > Create... without an action
+  createItem = findMenuItem([NSApp mainMenu], NSLocalizedString(@"Create...", @""));
+  if (createItem != nil && [createItem action] == NULL) {
+    [createItem setTarget:self];
+    [createItem setAction:@selector(createArchive:)];
+  }
 
   // Localized gorms saved by gormtool may lose the "NSServicesMenu" name:
   // make sure the Services submenu is still registered.
