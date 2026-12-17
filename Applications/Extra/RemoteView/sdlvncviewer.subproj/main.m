@@ -435,19 +435,38 @@ static rfbCredential* get_credential(rfbClient* cl, int credentialType){
 
 	if(credentialType != rfbCredentialTypeUser) {
 		printf("E:something else than username and password required for authentication\n");
+		fflush(stdout);
 	    return NULL;
 	}
 
 	printf("G:user\n");
-	fgets(c->userCredential.username, RFB_BUF_SIZE, stdin);
+	fflush(stdout);
+	if (!fgets(c->userCredential.username, RFB_BUF_SIZE, stdin))
+		c->userCredential.username[0] = 0;
 	printf("G:pass\n");
-	fgets(c->userCredential.password, RFB_BUF_SIZE, stdin);
+	fflush(stdout);
+	if (!fgets(c->userCredential.password, RFB_BUF_SIZE, stdin))
+		c->userCredential.password[0] = 0;
 
 	/* remove trailing newlines */
 	c->userCredential.username[strcspn(c->userCredential.username, "\n")] = 0;
 	c->userCredential.password[strcspn(c->userCredential.password, "\n")] = 0;
 
 	return c;
+}
+
+/* VNC password authentication: ask RemoteView (one line on stdin) */
+static char* get_password(rfbClient* cl)
+{
+	char *p = malloc(RFB_BUF_SIZE);
+
+	printf("G:password\n");
+	fflush(stdout);
+	if (!fgets(p, RFB_BUF_SIZE, stdin))
+		p[0] = 0;
+	p[strcspn(p, "\n")] = 0;
+
+	return p;
 }
 
 int main(int argc,char** argv) {
@@ -494,6 +513,7 @@ int main(int argc,char** argv) {
 
 	  cl->GotXCutText = got_selection_latin1;
 	  cl->GetCredential = get_credential;
+	  cl->GetPassword = get_password;
 	  cl->listenPort = LISTEN_PORT_OFFSET;
 	  cl->listen6Port = LISTEN_PORT_OFFSET;
 

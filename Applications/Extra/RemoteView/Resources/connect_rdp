@@ -1,7 +1,10 @@
 #!/bin/bash
 
+# connect_rdp <parent window> /v:host[:port] [/u:user] [/p:password]
 # Debian 13 ships FreeRDP 3 as xfreerdp3
 RDP=xfreerdp3
 command -v $RDP >/dev/null 2>&1 || RDP=xfreerdp
 
-exec $RDP /v:$1 /parent-window:$2 /dynamic-resolution
+XID="$1"
+shift
+exec $RDP /parent-window:$XID /dynamic-resolution /cert:tofu "$@"

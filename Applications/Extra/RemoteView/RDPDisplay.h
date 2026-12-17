@@ -35,6 +35,8 @@
   RDPDisplayView* displayView;
 
   NSURL* displayURL;
+  NSString* password;
+  NSMutableArray* messages;
 
   NSTask* task;
   NSFileHandle* fin;
@@ -43,6 +45,7 @@
 }
 - (void) connect;
 - (void) setURL:(NSURL*) url;
+- (void) setPassword:(NSString*) pass;
 - (void) showWindow;
 
 @end

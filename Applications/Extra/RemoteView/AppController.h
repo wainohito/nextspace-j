@@ -39,6 +39,7 @@
 	    openFile: (NSString *)fileName;
 
 - (void) showPrefPanel: (id)sender;
+- (BOOL) commandExists:(NSString*) name;
 
 @end
 

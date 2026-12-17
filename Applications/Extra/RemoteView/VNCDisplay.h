@@ -35,6 +35,8 @@
   VNCDisplayView* displayView;
 
   NSURL* displayURL;
+  NSString* password;
+  NSString* errorMessage;
 
   NSTask* task;
   NSFileHandle* fin;
@@ -42,6 +44,7 @@
   NSMutableData* buff;
 }
 - (void) connect:(NSURL*) url;
+- (void) connect:(NSURL*) url password:(NSString*) pass;
 - (void) showWindow;
 
 @end

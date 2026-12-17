@@ -17,11 +17,19 @@
 - (void) dealloc {
   [task terminate];
   [buff release];
+  [displayURL release];
+  [password release];
+  [errorMessage release];
   [super dealloc];
 }
 
 - (void) connect:(NSURL*) url {
+  [self connect:url password:[url password]];
+}
+
+- (void) connect:(NSURL*) url password:(NSString*) pass {
   ASSIGN(displayURL, url);
+  ASSIGN(password, pass);
 
   [self execTask];
 }
@@ -41,6 +49,10 @@
   
   NSString* host = [displayURL host];
   NSString* cmd = [[[NSBundle mainBundle] resourcePath] stringByAppendingPathComponent:@"sdlvncviewer"];
+  // libvncclient takes host:port (a port below 5900 is a display number)
+  if ([displayURL port]) {
+    host = [NSString stringWithFormat:@"%@:%@", host, [displayURL port]];
+  }
   [args addObject:host];
   
   //NSDate* limit = [NSDate dateWithTimeIntervalSinceNow:0.3];
@@ -57,6 +69,7 @@
   [task setLaunchPath:cmd];
   [task setArguments:args];
   [task setStandardOutput:ipipe];
+  [task setStandardError:ipipe];   // libvncclient reports errors there
   [task setStandardInput:opipe];
   //[task setCurrentDirectoryPath:wp];
 
@@ -77,7 +90,8 @@
 }
 
 - (void) windowWillClose:(NSWindow*) win {
-  NSLog(@"will close");
+  [NSObject cancelPreviousPerformRequestsWithTarget:window];
+  [[NSNotificationCenter defaultCenter] removeObserver:self];
   [task interrupt];
 
   NSDate* limit = [NSDate dateWithTimeIntervalSinceNow:0.3];
@@ -88,6 +102,9 @@
 
 - (void) taskDidTerminate:(NSNotification*) not {
   NSNotificationCenter* nc = [NSNotificationCenter defaultCenter];
+
+  // let the last lines of output arrive
+  [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
 
   [fin closeFile];
   [fin release];
@@ -104,7 +121,16 @@
   [nc removeObserver:self name:NSFileHandleReadCompletionNotification object:nil];
   [nc removeObserver:self name:NSTaskDidTerminateNotification object:nil];
 
-  NSLog(@"TERMINATED");
+  if (!connected) {
+    NSString* msg = errorMessage;
+    if ([msg length] == 0) msg = _(@"The connection was closed.");
+    NSRunAlertPanel(_(@"VNC"),
+                    _(@"Could not connect to %@.\n%@"),
+                    _(@"OK"), nil, nil, [displayURL host], msg);
+  }
+  connected = NO;
+  // nothing to show any more: close the window (releases self)
+  [window performSelector:@selector(close) withObject:nil afterDelay:0.0];
 }
 
 - (void) dataReceived:(NSNotification*) not {
@@ -131,19 +157,46 @@
 }
 
 - (void) writeCommand:(NSString*) cmd {
+  if (!fout) return;
   NSString* line = [NSString stringWithFormat:@"%@\n", cmd];
   NSData* data = [line dataUsingEncoding:NSUTF8StringEncoding];
   [fout writeData:data];
 }
 
 - (void) processCommand:(NSString*) line {
-  if ([line hasPrefix:@"S:"]) {
+  if ([line isEqualToString:@"G:password"] || [line isEqualToString:@"G:pass"]) {
+    [self writeCommand:(password ? password : @"")];
+  }
+  else if ([line isEqualToString:@"G:user"]) {
+    NSString* user = [displayURL user];
+    [self writeCommand:(user ? user : @"")];
+  }
+  else if ([line hasPrefix:@"E:"]) {
+    if ([line hasPrefix:@"E:failed to connect"]) {
+      if (!errorMessage) {
+        ASSIGN(errorMessage, _(@"The server did not answer, or the password is wrong."));
+      }
+    }
+    else {
+      ASSIGN(errorMessage, [line substringFromIndex:2]);
+    }
+  }
+  else if ([line hasPrefix:@"S:"]) {
     connected = YES;
     Window xwinid = [[line substringFromIndex:2] integerValue];
     [displayView reparentXWindowID:xwinid];
   }
   else if ([line hasPrefix:@"Q:"]) {
     connected = NO;
+  }
+  else if (!connected && ([line rangeOfString:@"fail" options:NSCaseInsensitiveSearch].location != NSNotFound
+                          || [line rangeOfString:@"unable" options:NSCaseInsensitiveSearch].location != NSNotFound)) {
+    // libvncclient: "dd/mm/yyyy hh:mm:ss message"
+    NSArray* w = [line componentsSeparatedByString:@" "];
+    if ([w count] > 2 && [[w objectAtIndex:0] rangeOfString:@"/"].location != NSNotFound) {
+      line = [[w subarrayWithRange:NSMakeRange(2, [w count] - 2)] componentsJoinedByString:@" "];
+    }
+    ASSIGN(errorMessage, line);
   }
 }
 

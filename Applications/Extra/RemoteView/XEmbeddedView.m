@@ -147,7 +147,6 @@ Display* currentXDisplay() {
   
   XMoveResizeWindow(xdisplay, xwindowid, r.origin.x, r.origin.y, r.size.width, r.size.height);
   XFlush(xdisplay);
-  NSLog(@"resized");
 }
 
 - (Window) embededXWindowID {
@@ -155,23 +154,16 @@ Display* currentXDisplay() {
 }
 
 - (NSRect) convertToNativeWindowRect {
-  NSRect r = [self frame];
-  /*
-  NSView* sv = [self superview];
-  while (sv) {
-    NSRect sr = [sv frame];
-    r.origin.x += sr.origin.x;
-    r.origin.y += sr.origin.y;
-    //sv = [sv superview];
-  }
-  */
-  NSInteger x = (NSInteger)r.origin.x;
-  NSInteger y = (NSInteger)r.origin.y;
+  // NEXTSPACE-J: the window's base coordinates are X pixels (also with a
+  // scale factor, GSScaleFactor); the view's frame is in points.
+  NSView* cv = [[self window] contentView];
+  NSRect r = [self convertRect:[self bounds] toView:nil];
+  NSRect c = [cv convertRect:[cv bounds] toView:nil];
+
+  NSInteger x = (NSInteger)(r.origin.x - c.origin.x);
   NSInteger w = (NSInteger)r.size.width;
   NSInteger h = (NSInteger)r.size.height;
-
-  NSInteger vh = (NSInteger)[[[self window] contentView] frame].size.height;
-  y = vh - h - y;
+  NSInteger y = (NSInteger)(NSMaxY(c) - NSMaxY(r));
 
   return NSMakeRect(x, y, w, h);
 }

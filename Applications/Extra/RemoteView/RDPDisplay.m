@@ -17,11 +17,19 @@
 - (void) dealloc {
   [task terminate];
   [buff release];
+  [displayURL release];
+  [password release];
+  [messages release];
   [super dealloc];
 }
 
 - (void) setURL:(NSURL*) url {
   ASSIGN(displayURL, url);
+  if ([url password]) ASSIGN(password, [url password]);
+}
+
+- (void) setPassword:(NSString*) pass {
+  ASSIGN(password, pass);
 }
 
 - (void) connect {
@@ -45,12 +53,21 @@
   
   NSString* host = [displayURL host];
   NSString* cmd = [[[NSBundle mainBundle] resourcePath] stringByAppendingPathComponent:@"connect_rdp"];
-  [args addObject:host];
   [args addObject:[NSString stringWithFormat:@"0x%lx", [displayView embededXWindowID]]];
-  
-  //NSDate* limit = [NSDate dateWithTimeIntervalSinceNow:0.3];
-  //[[NSRunLoop currentRunLoop] runUntilDate: limit];
-  NSLog(@"start %@ %@", cmd, args);
+  if ([displayURL port]) {
+    [args addObject:[NSString stringWithFormat:@"/v:%@:%@", host, [displayURL port]]];
+  }
+  else {
+    [args addObject:[NSString stringWithFormat:@"/v:%@", host]];
+  }
+  if ([[displayURL user] length]) {
+    [args addObject:[NSString stringWithFormat:@"/u:%@", [displayURL user]]];
+  }
+  if ([password length]) {
+    [args addObject:[NSString stringWithFormat:@"/p:%@", password]];
+  }
+  [messages release];
+  messages = [[NSMutableArray alloc] init];
   
   NSPipe* ipipe = [NSPipe pipe];
   NSPipe* opipe = [NSPipe pipe];
@@ -62,6 +79,7 @@
   [task setLaunchPath:cmd];
   [task setArguments:args];
   [task setStandardOutput:ipipe];
+  [task setStandardError:ipipe];
   [task setStandardInput:opipe];
   //[task setCurrentDirectoryPath:wp];
 
@@ -82,7 +100,8 @@
 }
 
 - (void) windowWillClose:(NSWindow*) win {
-  NSLog(@"will close");
+  [NSObject cancelPreviousPerformRequestsWithTarget:window];
+  [[NSNotificationCenter defaultCenter] removeObserver:self];
   [task interrupt];
 
   NSDate* limit = [NSDate dateWithTimeIntervalSinceNow:0.1];
@@ -93,7 +112,11 @@
 
 - (void) taskDidTerminate:(NSNotification*) not {
   NSNotificationCenter* nc = [NSNotificationCenter defaultCenter];
+
+  // let the last lines of output arrive
+  [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
   [nc removeObserver:self];
+  int status = [task terminationStatus];
 
   [fin closeFile];
   [fin release];
@@ -109,7 +132,37 @@
 
   connected = NO;
 
-  NSLog(@"TERMINATED");
+  if (status != 0) {
+    // FreeRDP logs "[time] [pid] [ERROR][...] - [func]: message": show the last error
+    NSString* msg = nil;
+    NSEnumerator* en = [messages reverseObjectEnumerator];
+    NSString* l;
+    while ((l = [en nextObject])) {
+      if ([l rangeOfString:@"ERROR"].location == NSNotFound) continue;
+      if ([l rangeOfString:@"ERRCONNECT_LOGON_FAILURE"].location != NSNotFound
+          || [l rangeOfString:@"ERRCONNECT_AUTHENTICATION_FAILED"].location != NSNotFound
+          || [l rangeOfString:@"ERRCONNECT_WRONG_PASSWORD"].location != NSNotFound) {
+        msg = _(@"The user name or the password is wrong.");
+        break;
+      }
+      if ([l rangeOfString:@"ERRCONNECT_CONNECT_TRANSPORT_FAILED"].location != NSNotFound
+          || [l rangeOfString:@"ERRCONNECT_CONNECT_FAILED"].location != NSNotFound
+          || [l rangeOfString:@"ERRCONNECT_DNS_NAME_NOT_FOUND"].location != NSNotFound) {
+        msg = _(@"The server did not answer.");
+        break;
+      }
+      if (!msg) {
+        // the last error: "[time] [pid] [ERROR][...] - [func]: message"
+        NSRange r = [l rangeOfString:@"]: "];
+        msg = (r.location != NSNotFound) ? [l substringFromIndex:NSMaxRange(r)] : l;
+      }
+    }
+    if (!msg) msg = [NSString stringWithFormat:_(@"The program ended with status %d."), status];
+    NSRunAlertPanel(_(@"RDP"), _(@"Could not connect to %@.\n%@"),
+                    _(@"OK"), nil, nil, [displayURL host], msg);
+  }
+  // nothing to show any more: close the window (releases self)
+  [window performSelector:@selector(close) withObject:nil afterDelay:0.0];
 }
 
 - (void) dataReceived:(NSNotification*) not {
@@ -136,13 +189,15 @@
 }
 
 - (void) writeCommand:(NSString*) cmd {
+  if (!fout) return;
   NSString* line = [NSString stringWithFormat:@"%@\n", cmd];
   NSData* data = [line dataUsingEncoding:NSUTF8StringEncoding];
   [fout writeData:data];
 }
 
 - (void) processCommand:(NSString*) line {
-  NSLog(@">>%@", line);
+  [messages addObject:line];
+  if ([messages count] > 50) [messages removeObjectAtIndex:0];
 }
 
 @end
