@@ -36,6 +36,9 @@
 static NXTHelpPanel *_sharedHelpPanel = nil;
 static NSRange      selectedRange;
 static NSUInteger   selectedItemIndex;
+// Help attached to objects (windows, views): object -> {File, Marker}.
+// Objects are not retained - call +detachHelpFrom: before releasing them.
+static NSMapTable   *_helpAttachments = nil;
 
 @implementation NSApplication (NSApplicationHelpExtension)
 - (void)orderFrontHelpPanel:(id)sender
@@ -771,16 +774,25 @@ static NSUInteger   selectedItemIndex;
 
 // --- Overrides
 
-- (void)orderWindow:(NSWindowOrderingMode)place relativeTo:(NSInteger)otherWin
+// Returns YES if table of contents was loaded by this call
+- (BOOL)_loadTableOfContentsIfNeeded
 {
   NSString *toc;
 
-  if (place != NSWindowOut && !tocTitles) {
-    toc = [_helpDirectory stringByAppendingPathComponent:@"TableOfContents.rtf"];
-    [self _loadTableOfContents:toc];
-    [tocList loadTitles:tocTitles andObjects:tocAttachments];
-    [tocList selectItemAtIndex:0];
-    selectedItemIndex = 0;
+  if (tocTitles) {
+    return NO;
+  }
+  toc = [_helpDirectory stringByAppendingPathComponent:@"TableOfContents.rtf"];
+  [self _loadTableOfContents:toc];
+  [tocList loadTitles:tocTitles andObjects:tocAttachments];
+  [tocList selectItemAtIndex:0];
+  selectedItemIndex = 0;
+  return YES;
+}
+
+- (void)orderWindow:(NSWindowOrderingMode)place relativeTo:(NSInteger)otherWin
+{
+  if (place != NSWindowOut && [self _loadTableOfContentsIfNeeded]) {
     [self _showArticleWithPath:nil];
   }
   
@@ -895,35 +907,102 @@ static NSUInteger   selectedItemIndex;
 
 // --- Attaching Help to Objects
 
-// TODO
 + (void)attachHelpFile:(NSString *)filename
             markerName:(NSString *)markerName
                     to:(id)anObject
 {
-  NSWarnFLog(@"Not implemented");
+  NSMutableDictionary *info;
+
+  if (anObject == nil || filename == nil) {
+    return;
+  }
+  if (_helpAttachments == nil) {
+    _helpAttachments = NSCreateMapTable(NSNonOwnedPointerMapKeyCallBacks,
+                                        NSObjectMapValueCallBacks, 16);
+  }
+  info = [NSMutableDictionary dictionaryWithObject:filename forKey:@"File"];
+  if (markerName) {
+    [info setObject:markerName forKey:@"Marker"];
+  }
+  NSMapInsert(_helpAttachments, anObject, info);
 }
 
-// TODO
 + (void)detachHelpFrom:(id)anObject
 {
-  NSWarnFLog(@"Not implemented");
+  if (_helpAttachments && anObject) {
+    NSMapRemove(_helpAttachments, anObject);
+  }
 }
 
 // --- Showing Help
 
+// `filename` is relative to help directory (`Objects/Panels/FileViewer.rtfd`)
+// or absolute path inside help directory.
 - (void)showFile:(NSString *)filename
         atMarker:(NSString *)markerName
 {
+  NSString   *dir = [_helpDirectory stringByAppendingString:@"/"];
+  NSUInteger index;
+
+  if (filename == nil) {
+    return;
+  }
+  if ([filename hasPrefix:dir]) {
+    filename = [filename substringFromIndex:[dir length]];
+  }
+
+  [self _loadTableOfContentsIfNeeded];
+  // Select TOC item of the article. Articles not listed in TOC (panels,
+  // menus) belong to "Objects" part - select its prolog item as
+  // -textView:clickedOnCell:inRect: does.
+  // The last item: a group title may link to its first article too
+  index = NSNotFound;
+  for (NSUInteger i = [tocAttachments count]; i > 0; i--) {
+    if ([[tocAttachments objectAtIndex:i - 1] isEqual:filename]) {
+      index = i - 1;
+      break;
+    }
+  }
+  if (index == NSNotFound) {
+    index = objectsPrologIndex;
+  }
+  if (index < [tocAttachments count]) {
+    [tocList selectItemAtIndex:index];
+    selectedItemIndex = index;
+  }
+
   if ([self _showArticleWithPath:filename] != NO && markerName != nil) {
     [self _showMarkerWithName:markerName];
   }
 }
 
-// TODO
 - (BOOL)showHelpAttachedTo:(id)anObject
 {
-  NSWarnFLog(@"Not implemented");
-  return NO;
+  NSDictionary *info = nil;
+  id           object = anObject;
+
+  if (_helpAttachments == nil) {
+    return NO;
+  }
+  // View, its superviews, then its window
+  while (object != nil && info == nil) {
+    info = NSMapGet(_helpAttachments, object);
+    if (info) {
+      break;
+    }
+    if ([object isKindOfClass:[NSView class]]) {
+      object = [object superview] ? (id)[object superview] : (id)[object window];
+    } else {
+      object = nil;
+    }
+  }
+  if (info == nil) {
+    return NO;
+  }
+
+  [self showFile:[info objectForKey:@"File"] atMarker:[info objectForKey:@"Marker"]];
+  [self makeKeyAndOrderFront:self];
+  return YES;
 }
 
 // --- Printing 
