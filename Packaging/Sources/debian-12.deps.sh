@@ -140,6 +140,10 @@ APPS_BUILD_DEPS="
     libpam0g-dev
 "
 APPS_RUN_DEPS="
+    dosfstools
+    exfatprogs
+    e2fsprogs
+    libglib2.0-bin
     fontconfig
     libfontconfig1
     libxft2
