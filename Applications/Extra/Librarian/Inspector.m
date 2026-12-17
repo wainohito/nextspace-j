@@ -62,16 +62,16 @@ static Inspector* __sharedinstance;
   [books setDelegate:self];
   NSInteger st = [books status];
   if (st == -1) {
-    [statusField setStringValue:@"doesn't exist"];
+    [statusField setStringValue:_(@"doesn't exist")];
   }
   else if (st == 0) {
-    [statusField setStringValue:@"ready"];
+    [statusField setStringValue:_(@"ready")];
   }
   else if (st == 1) {
-    [statusField setStringValue:@"building"];
+    [statusField setStringValue:_(@"building")];
   }
   else {
-    [statusField setStringValue:@"busy"];
+    [statusField setStringValue:_(@"busy")];
   }
 }
 

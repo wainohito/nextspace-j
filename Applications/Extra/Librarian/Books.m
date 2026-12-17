@@ -157,11 +157,11 @@
 
 - (void) rebuild:(NSInteger) type {
   if (!baseDir) {
-    NSAlert* alert = [NSAlert alertWithMessageText:@"Index has not been saved yet"
-                                     defaultButton:@"OK" 
+    NSAlert* alert = [NSAlert alertWithMessageText:_(@"Index has not been saved yet")
+                                     defaultButton:_(@"OK") 
                                    alternateButton:nil 
                                        otherButton:nil 
-                         informativeTextWithFormat:@"Configure the index and save it to a file"];
+                         informativeTextWithFormat:@"%@", _(@"Configure the index and save it to a file")];
     [alert runModal];
     return;
   }

@@ -84,7 +84,7 @@ NSString* make_title(NSString* path) {
 
 - (void) showWindow {
   if ([books status] == -1) {
-    [statusField setStringValue:@"create new index first"];
+    [statusField setStringValue:_(@"create new index first")];
   }
 
   if ([window isVisible]) {
@@ -116,18 +116,18 @@ NSString* make_title(NSString* path) {
   [resultsView reloadData];
   
   NSInteger c = [[books searchResults] count];
-  [statusField setStringValue:[NSString stringWithFormat:@"%ld results found", c]];
+  [statusField setStringValue:[NSString stringWithFormat:_(@"%ld results found"), c]];
 }
 
 - (void) statusHasChanged:(NSNotification*) not {
   if ([books status] == 0) {
-    [statusField setStringValue:@"ready"];
+    [statusField setStringValue:_(@"ready")];
   }
   else if ([books status] == 1) {
-    [statusField setStringValue:@"building index..."];
+    [statusField setStringValue:_(@"building index...")];
   }
   else {
-    [statusField setStringValue:@"working..."];
+    [statusField setStringValue:_(@"working...")];
   }
 }
 
@@ -159,10 +159,10 @@ NSString* make_title(NSString* path) {
 
 - (void) displayErrorMessage:(NSString*) msg info:(NSString*) info {
   NSAlert* alert = [NSAlert alertWithMessageText:msg
-                                   defaultButton:@"OK" 
+                                   defaultButton:_(@"OK") 
                                  alternateButton:nil 
                                      otherButton:nil 
-                       informativeTextWithFormat:info];
+                       informativeTextWithFormat:@"%@", info];
   [alert runModal];
 }
 
@@ -180,8 +180,8 @@ NSString* make_title(NSString* path) {
 
 - (void) search:(id) sender {
   if ([books status] == -1) {
-    [self displayErrorMessage:@"Index has not been built yet" 
-                         info:@"Use the inspector to configure and build the index"];
+    [self displayErrorMessage:_(@"Index has not been built yet") 
+                         info:_(@"Use the inspector to configure and build the index")];
     return;
   }
   else if ([books status] > 0) {
@@ -192,7 +192,7 @@ NSString* make_title(NSString* path) {
   NSInteger type = [[queryTypeButton selectedItem] tag];
 
 
-  [statusField setStringValue:@"searching..."];
+  [statusField setStringValue:_(@"searching...")];
   [[NSUserDefaults standardUserDefaults] setValue:[NSNumber numberWithInteger:type] forKey:@"default_search_type"];
 
   NSLog(@"search[%@]", txt);
@@ -202,15 +202,15 @@ NSString* make_title(NSString* path) {
 
 - (void) list:(id) sender {
   if ([books status] == -1) {
-    [self displayErrorMessage:@"Index has not been built yet" 
-                         info:@"Use the inspector to configure and build the index"];
+    [self displayErrorMessage:_(@"Index has not been built yet") 
+                         info:_(@"Use the inspector to configure and build the index")];
     return;
   }
   else if ([books status] > 0) {
     return;
   }
 
-  [statusField setStringValue:@"listing..."];
+  [statusField setStringValue:_(@"listing...")];
 
   [books list];
 }

@@ -31,6 +31,29 @@
 }
 
 - (void) awakeFromNib {
+  // NEXTSPACE-J: the label before the default library field is cut when
+  // translated: widen it and make the field narrower.
+  NSEnumerator* e = [[[prefsDefaultBook superview] subviews] objectEnumerator];
+  NSView* v;
+  NSRect ff = [prefsDefaultBook frame];
+
+  while ((v = [e nextObject])) {
+    if (v != prefsDefaultBook && [v isKindOfClass:[NSTextField class]]
+        && ![(NSTextField*)v isEditable]
+        && NSMaxX([v frame]) <= NSMinX(ff) + 2
+        && fabs(NSMidY([v frame]) - NSMidY(ff)) < NSHeight(ff)) {
+      NSRect lf = [v frame];
+      CGFloat w = [[(NSTextField*)v cell] cellSize].width;
+      if (w > NSWidth(lf)) {
+        CGFloat d = w - NSWidth(lf);
+        lf.size.width = w;
+        [v setFrame:lf];
+        ff.origin.x += d;
+        ff.size.width -= d;
+        [prefsDefaultBook setFrame:ff];
+      }
+    }
+  }
 }
 
 - (void) applicationDidFinishLaunching:(NSNotification *) aNotif {
@@ -123,8 +146,8 @@
   NSInteger t = [[[NSUserDefaults standardUserDefaults] valueForKey:@"hide_on_deactivate"] integerValue];
   [prefsHideOnDeactivate setState:t];
 
-  NSString* s = [[NSUserDefaults standardUserDefaults] valueForKey:@"DEFAULT_BOOK"];
-  [prefsDefaultBook setStringValue:s];
+  NSString* s = [[NSUserDefaults standardUserDefaults] stringForKey:@"DEFAULT_BOOK"];
+  [prefsDefaultBook setStringValue:(s ? s : @"")];
 
   [prefsWindow makeKeyAndOrderFront:sender];
 }
@@ -134,7 +157,13 @@
     [[NSUserDefaults standardUserDefaults] setValue:[NSNumber numberWithInteger:[sender state]] forKey:@"hide_on_deactivate"];
   }
   if (sender == prefsDefaultBook) {
-    [[NSUserDefaults standardUserDefaults] setValue:[sender stringValue] forKey:@"hide_on_deactivate"];
+    NSString* s = [[sender stringValue] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if ([s length]) {
+      [[NSUserDefaults standardUserDefaults] setValue:[s stringByExpandingTildeInPath] forKey:@"DEFAULT_BOOK"];
+    }
+    else {
+      [[NSUserDefaults standardUserDefaults] removeObjectForKey:@"DEFAULT_BOOK"];
+    }
   }
 }
 @end
