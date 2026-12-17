@@ -83,7 +83,15 @@
 
 - (BOOL) application:(NSApplication *)sender openFile:(NSString *)filename
 {
-  return [Document openDocumentWithPath: filename encoding: UnknownStringEncoding];
+  if (![Document openDocumentWithPath: filename encoding: UnknownStringEncoding])
+    {
+      /* Say so: the open request (from Workspace) would fail silently */
+      NXTRunAlertPanel(_(@"File system error"),
+                       _(@"Couldn't open file %@."),
+                       _(@"OK"), nil, nil, filename);
+      return NO;
+    }
+  return YES;
 }
 
 /*

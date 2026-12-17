@@ -139,6 +139,50 @@ defaultPadding (void)
 
 @implementation Document (ReadWrite)
 
+/* NEXTSPACE-J: the encodings to try, in order, for a plain text file with no
+   BOM when no encoding was chosen.  GNUstep decodes strictly (invalid bytes
+   give nil), so the first that decodes wins.  In Japanese, EUC-JP and
+   Shift_JIS files are common: try them after UTF-8 (ISO-2022-JP first if
+   the 7-bit data has its escape sequences). */
+static NSArray *
+guessEncodings (NSData *data, int preferred)
+{
+  NSMutableArray      *list = [NSMutableArray array];
+  const unsigned char *bytes = [data bytes];
+  NSUInteger          len = [data length], i;
+  BOOL                highBit = NO, jisEscape = NO;
+  NSArray             *languages;
+
+  for (i = 0; i < len; i++)
+    {
+      if (bytes[i] & 0x80)
+        highBit = YES;
+      else if (bytes[i] == 0x1b && i + 2 < len && bytes[i + 1] == '$'
+               && (bytes[i + 2] == 'B' || bytes[i + 2] == '@'))
+        jisEscape = YES;
+    }
+
+  if (preferred > 0)	/* a real encoding chosen in Preferences */
+    [list addObject: [NSNumber numberWithUnsignedInteger: preferred]];
+
+  languages = [[NSUserDefaults standardUserDefaults] stringArrayForKey: @"NSLanguages"];
+  if ([languages count] > 0 && [[languages objectAtIndex: 0] isEqualToString: @"Japanese"])
+    {
+      if (jisEscape && !highBit)
+        [list addObject: [NSNumber numberWithUnsignedInteger: NSISO2022JPStringEncoding]];
+      [list addObject: [NSNumber numberWithUnsignedInteger: NSUTF8StringEncoding]];
+      [list addObject: [NSNumber numberWithUnsignedInteger: NSJapaneseEUCStringEncoding]];
+      [list addObject: [NSNumber numberWithUnsignedInteger: NSShiftJISStringEncoding]];
+    }
+  else
+    {
+      [list addObject: [NSNumber numberWithUnsignedInteger: NSUTF8StringEncoding]];
+    }
+  [list addObject: [NSNumber numberWithUnsignedInteger: [NSString defaultCStringEncoding]]];
+
+  return list;
+}
+
 /*
   -loadFromPath:encoding:
 
@@ -153,6 +197,7 @@ defaultPadding (void)
   NSString      *extension = [fileName pathExtension];
   BOOL          success = NO;
   BOOL          isDirectory;
+  BOOL          guess = NO;	/* no encoding given: try several */
 	
   if (!(attrs = [[NSFileManager defaultManager] fileAttributesAtPath: fileName traverseLink: YES]))
     return NO;
@@ -195,11 +240,7 @@ defaultPadding (void)
 
           if (encoding == UnknownStringEncoding)
             {
-              encoding = [[Preferences objectForKey: PlainTextEncoding] intValue];
-              if (encoding == UnknownStringEncoding)
-                {
-                  encoding = [NSString defaultCStringEncoding];
-                }
+              guess = YES;
             }
         }
       else
@@ -261,8 +302,28 @@ defaultPadding (void)
             }
           else
             {
-              NSString *fileContents = [[NSString alloc] initWithData:fileContentsAsData 
-                                                             encoding:encoding];
+              NSString *fileContents = nil;
+
+              if (guess)
+                {
+                  int preferred = [[Preferences objectForKey: PlainTextEncoding] intValue];
+
+                  for (NSNumber *e in guessEncodings (fileContentsAsData, preferred))
+                    {
+                      fileContents = [[NSString alloc] initWithData:fileContentsAsData
+                                                           encoding:[e unsignedIntegerValue]];
+                      if (fileContents)
+                        {
+                          encoding = [e unsignedIntegerValue];
+                          break;
+                        }
+                    }
+                }
+              else
+                {
+                  fileContents = [[NSString alloc] initWithData:fileContentsAsData
+                                                       encoding:encoding];
+                }
 
               if (fileContents)
                 {
