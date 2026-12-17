@@ -20,41 +20,63 @@
 
 #include <stdio.h>
 #include <sys/time.h>
-#include <signal.h>
+#include <sys/select.h>
 
 #include "draw.h"
 #include "options.h"
 #include "cpu_linux.h"
 
-void handle_timer(int sig)
+/* NEXTSPACE-J: the display used to be updated from a SIGALRM handler, which
+ * called Xlib while the main loop could be inside Xlib (a deadlock waiting
+ * to happen: SIGTERM, whose handler also called Xlib, hung the dockapp).
+ * The main loop now waits for X events with select() until the next update
+ * is due (wait_timer), and nothing runs Xlib in a signal handler. */
+
+static struct timeval next_update;
+
+static void add_interval(struct timeval *tv)
 {
- if(sig == SIGALRM)
+ tv->tv_sec  += opt_timer_miliseconds / 1000;
+ tv->tv_usec += (opt_timer_miliseconds % 1000) * 1000;
+ if(tv->tv_usec >= 1000000)
  {
-  cpu_getusage();
-  draw_window();
+  tv->tv_sec++;
+  tv->tv_usec -= 1000000;
  }
 }
 
 void start_timer()
 {
- struct itimerval itv;
+ gettimeofday(&next_update, NULL);
+ next_update.tv_sec += 2;
+}
 
- signal(SIGALRM, handle_timer);
- itv.it_value.tv_sec = 2;
- itv.it_value.tv_usec = 0;
- itv.it_interval.tv_sec = 0;
- itv.it_interval.tv_usec = opt_timer_miliseconds * 1000;
- setitimer(ITIMER_REAL, &itv, NULL);
+/* Wait until the X connection fd has input or the next update is due, then
+ * update if it is due.  Returns early (EINTR) when a signal arrives. */
+void wait_timer(int fd)
+{
+ struct timeval now, timeout;
+ fd_set fds;
+
+ gettimeofday(&now, NULL);
+ if(!timercmp(&now, &next_update, <))
+ {
+  cpu_getusage();
+  draw_window();
+  add_interval(&next_update);
+  if(!timercmp(&now, &next_update, <))  /* fell behind (suspend...) */
+  {
+   next_update = now;
+   add_interval(&next_update);
+  }
+  return;
+ }
+ timersub(&next_update, &now, &timeout);
+ FD_ZERO(&fds);
+ FD_SET(fd, &fds);
+ select(fd + 1, &fds, NULL, NULL, &timeout);
 }
 
 void stop_timer()
 {
- struct itimerval itv;
-
- signal(SIGALRM, SIG_IGN);
- itv.it_value.tv_sec = 0;
- itv.it_value.tv_usec = 0;
- itv.it_interval.tv_sec = 0;
- itv.it_interval.tv_usec = 0;
- setitimer(ITIMER_REAL, &itv, NULL);
 }

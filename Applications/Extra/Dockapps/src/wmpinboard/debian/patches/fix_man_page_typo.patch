@@ -1,0 +1,16 @@
+Description: fix typo in man-page
+Author: Jeremy Sowden <jeremy@azazel.net>
+Last-updated: 2023-08-14
+Forwarded: https://github.com/bbidulock/wmpinboard/pull/4
+
+--- a/man/wmpinboard.1
++++ b/man/wmpinboard.1
+@@ -444,7 +444,7 @@
+ into four groups: green, white/yellow, reddish, blue.
+ .Ip "([Shift]\-)[Tab]" 2
+ .IX Item "([Shift]-)[Tab]"
+-Cycles (backwards) through availabe note colors.
++Cycles (backwards) through available note colors.
+ .RE
+ .RS 2
+ .RE

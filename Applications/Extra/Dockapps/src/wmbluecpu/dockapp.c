@@ -68,24 +68,13 @@ void free_stuff()
  XCloseDisplay(display);
 }
 
+/* NEXTSPACE-J: only ask the main loop to stop (it frees the X resources
+ * and exits): Xlib must not be called from a signal handler, and doing so
+ * here hung the dockapp on SIGTERM (at logout) */
 void handle_signal(int sig)
 {
- switch(sig)
- {
-  case SIGINT:
-   fprintf(stderr, "Interrupt received\n");
-   break;
-  case SIGQUIT:
-   fprintf(stderr, "Quit signal received\n");
-   break;
-  case SIGTERM:
-   fprintf(stderr, "Terminate signal received\n");
-  default:
-   fprintf(stderr, "Got signal %d\n", sig);
- }
- stop_timer();
- free_stuff();
- exit(0);
+ (void)sig;
+ exitloop = 1;
 }
 
 void make_window()

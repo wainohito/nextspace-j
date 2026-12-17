@@ -1,0 +1,9 @@
+wmpinboard for NEXTSPACE-J (Applications/Extra/Dockapps/build.sh)
+
+Source: the Debian source package wmpinboard 1.0.1-5 ("apt-get source wmpinboard"
+on Debian 13), with Debian's patches (debian/patches) applied.  Upstream:
+https://github.com/bbidulock/wmpinboard
+The license is that of the program (see debian/copyright); debian/ is kept
+as Debian has it, for the origin, the copyright and the patches.
+
+Changed for NEXTSPACE-J (marked NEXTSPACE-J in the source): src/notes.c src/notes.h src/wmpinboard.c 

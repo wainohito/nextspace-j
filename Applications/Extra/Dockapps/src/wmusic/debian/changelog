@@ -1,0 +1,200 @@
+wmusic (2.1.1-1) unstable; urgency=medium
+
+  * New upstream release (Closes: #1038264)
+  * d/control: add myself to uploaders
+
+ -- Jeremy Sowden <jeremy@azazel.net>  Sun, 18 Jun 2023 14:31:01 +0100
+
+wmusic (2.1.0-2) unstable; urgency=medium
+
+  * Source-only upload for transition to testing.
+
+ -- Doug Torrance <dtorrance@debian.org>  Sun, 22 Jan 2023 16:44:51 -0500
+
+wmusic (2.1.0-1) unstable; urgency=medium
+
+  * New upstream release.
+  * debian/compat
+    - Remove file; no longer necessary now that we depend on
+      debhelper-compat.
+  * debian/control
+    - Update Maintainer to Debian Window Maker Team and add myself to
+      Uploaders (Closes: #902232).
+    - Bump debhelper compatibility level to 13 by adding debhelper-compat
+      to Build-Depends.
+    - Drop versioned dependency on libdockapp; no longer necessary as 0.5.0
+      was uploaded to Debian in 2004.
+    - Drop libgtk1.2-dev, libxext-dev, libxpm-dev, x-dev, and xmms-dev from
+      Build-Depends; no longer necessary.
+    - Add pkg-config and libplayerctl-dev to Build-Depends.
+    - Bump Standards-Version to 4.6.2.
+    - Add Homepage field.
+    - Add Vcs-* fields.
+    - Add Rules-Requires-Root field.
+    - Add ${misc:Depends} to Depends.
+    - Update Description
+  * debian/copyright
+    - Update to DEP-5 machine-readable format.
+  * debian/gbp.conf
+    - New file; set debian/latest to debian-branch as recommended by DEP-14.
+    - Set pristine-tar to "True".
+  * debian/menu
+    - Remove deprecated Debian menu file.
+  * debian/post{inst,rm}.debhelper
+    - Remove files; they were generated automatically by debhelper for the
+      now-deprecated Debian menu.
+  * debian/rules
+    - Update to use dh.
+    - Use all hardening flags.
+  * debian/salsa-ci.yml
+    - New file; add config file for Salsa pipeline.
+  * debian/source/format
+    - New file; use 3.0 (quilt)
+  * debian/watch
+    - Add file.
+  * debian/wmusic.{1,manpages}
+    - Remove Debian manpage; upstream now ships a manpage.
+
+ -- Doug Torrance <dtorrance@debian.org>  Tue, 17 Jan 2023 22:03:24 -0500
+
+wmusic (1.5.0-3) unstable; urgency=low
+
+  * recompile against new libglib1.2 (ldbl128 transition) (Closes: #434220)
+  * bumped up Standards-Version to 3.7.2.2
+  * Do not set DH_COMPAT (debian/rules)
+  * Do not allow make distclean to fail (debian/rules)
+
+ -- Alain Schroeder <alain@debian.org>  Sun, 22 Jul 2007 16:06:57 +0200
+
+wmusic (1.5.0-2) unstable; urgency=low
+
+  * Switch build-depends from xlibs-dev to x-dev, libxpm-dev, libxext-dev and
+    libx11-dev (Closes: #346974).
+  * Switch to debhelper 4
+
+ -- Alain Schroeder <alain@debian.org>  Fri, 13 Jan 2006 22:35:53 +0100
+
+wmusic (1.5.0-1) unstable; urgency=low
+
+  * New Upstream (adds graphical volume control and possibility to start and
+    close XMMS when wmusic starts / exits)
+  * Recompiled agains newest libdockapp (closes: #286665).
+  * Updated manpage.
+
+ -- Alain Schroeder <alain@debian.org>  Wed,  5 Jan 2005 23:21:10 +0100
+
+wmusic (1.4.10-2) unstable; urgency=low
+
+  * Use xlibs-dev as Build-Dep instead of xlibs6-dev (Closes: #170164).
+
+ -- Alain Schroeder <alain@debian.org>  Fri,  7 Mar 2003 20:45:14 +0100
+
+wmusic (1.4.10-1) unstable; urgency=low
+
+  * New Upstream (Fixes Segfaults with gcc-3.0; New Upstream Address)
+  * Changed all addresses in debian/copyright and debian/wmusic.1
+  * Fix hiding of xmms on startup (Closes: #166529).
+
+ -- Alain Schroeder <alain@debian.org>  Wed, 30 Oct 2002 01:30:27 +0100
+
+wmusic (1.4.9-1) unstable; urgency=low
+
+  * New Upstream (It now includes the arrow-patch from 1.4.7-1 and adds the
+    possibility, to choose if the time left or time elapsed is displayed).
+  * Upped Standart Version.
+
+ -- Alain Schroeder <alain@debian.org>  Fri, 22 Feb 2002 12:34:49 +0100
+
+wmusic (1.4.7-1) unstable; urgency=low
+
+  * New Upstream (Only changes to included libdockapp, which we don't use
+    since there is an debian package)
+  * Modified patch from (1.2.6-3 / #86939 / Spinning arrow when stopped)
+    to work only, if command line argument -a or --rotate-arrow is given.
+    Upstream is unresponsive at the moment, so I'm releasing this now.
+  * Changed Manpage to reflect the new patch.
+  * Changed debian menu entry to start with --rotate-arrow by default, too
+
+ -- Alain Schroeder <alain@debian.org>  Thu,  2 Aug 2001 20:22:39 +0200
+
+wmusic (1.4.6-1) unstable; urgency=low
+
+  * New Upstream (No real change - only a few changes to README and
+    Makefile for *BSD)
+  * Linked against libdockapp again - the maintainer included my fixes
+    and fixed my fixes again ;)
+
+ -- Alain Schroeder <alain@debian.org>  Tue, 24 Apr 2001 19:21:37 +0200
+
+wmusic (1.4.5-2) unstable; urgency=low
+
+  * Patched included libdockapp, to work correctly with KDE. (closes: #89516)
+
+ -- Alain Schroeder <alain@debian.org>  Sun, 15 Apr 2001 01:59:11 +0200
+
+wmusic (1.4.5-1) unstable; urgency=low
+
+  * New Upstream.
+
+ -- Alain Schroeder <alain@debian.org>  Mon, 11 Apr 2001 13:50:32 +0200
+
+wmusic (1.4.4-2) unstable; urgency=low
+
+  * Fixed menu entry and added a long description.
+
+ -- Alain Schroeder <alain@debian.org>  Mon,  9 Apr 2001 15:52:48 +0200
+
+wmusic (1.4.4-1) unstable; urgency=low
+
+  * New Upstream, fixes Memory Leak and closes #91826
+
+ -- Alain Schroeder <alain@debian.org>  Mon,  2 Apr 2001 00:30:38 +0200
+
+wmusic (1.4.3-1) unstable; urgency=low
+
+  * New Upstream
+  * Changed back to libdockapp delivered with wmusic, since it
+    seem to handle some stuff right, this might close 89516, maybe
+    not...
+
+ -- Alain Schroeder <alain@debian.org>  Wed, 16 Mar 2001 11:29:58 +0100
+
+wmusic (1.4.2-1) unstable; urgency=low
+
+  * New Upstream
+
+ -- Alain Schroeder <alain@debian.org>  Mon, 12 Mar 2001 10:46:57 +0100
+
+wmusic (1.4.1-1) unstable; urgency=low
+
+  * New Upstream
+  * Upgraded Standarts Version
+
+ -- Alain Schroeder <alain@debian.org>  Sun, 11 Mar 2001 16:47:29 +0100
+
+wmusic (1.2.6-4) unstable; urgency=low
+
+  * Wrote a manpage, closes #87140
+
+ -- Alain Schroeder <alain@debian.org>  Tue, 27 Feb 2001 11:29:12 +0100
+
+wmusic (1.2.6-3) unstable; urgency=low
+
+  * Now wmusic's arrow doesn´t spin, if xmms is paused, closes #86939
+
+ -- Alain Schroeder <alain@debian.org>  Thu, 22 Feb 2001 05:17:45 +0100
+
+wmusic (1.2.6-2) unstable; urgency=low
+
+  * Changed section to sound
+  * Fixed dependencies and compiled wmusic against libdockapp
+    instead of just linking it (changed src/Makefile.in too to this),
+    closes Bug#86101
+
+ -- Alain Schroeder <alain@debian.org>  Fri, 16 Feb 2001 17:09:44 +0100
+
+wmusic (1.2.6-1) unstable; urgency=low
+
+  * Initial Release, closes Bug#85266.
+
+ -- Alain Schroeder <alain@debian.org>  Sun, 14 Jan 2001 16:23:10 +0000

@@ -1,0 +1,9 @@
+wmget for NEXTSPACE-J (Applications/Extra/Dockapps/build.sh)
+
+Source: the Debian source package wmget 0.6.1-3 ("apt-get source wmget"
+on Debian 13), with Debian's patches (debian/patches) applied.  Upstream:
+https://www.dockapps.net/wmget
+The license is that of the program (see debian/copyright); debian/ is kept
+as Debian has it, for the origin, the copyright and the patches.
+
+Changed for NEXTSPACE-J (marked NEXTSPACE-J in the source): server.c 

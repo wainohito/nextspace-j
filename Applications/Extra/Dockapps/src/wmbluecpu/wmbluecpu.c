@@ -18,13 +18,16 @@
  *  Foundation, Inc., 59 Temple Street #330, Boston, MA 02111-1307, USA.
  */
 
+#include <X11/Xlib.h>
+
+#include "wmbluecpu.h"
 #include "options.h"
 #include "dockapp.h"
 #include "timing.h"
 
 int    argc;
 char **argv;
-int    exitloop = 0;
+volatile sig_atomic_t exitloop = 0;
 
 int main(int carg, char **varg)
 {
@@ -35,7 +38,12 @@ int main(int carg, char **varg)
  start_timer();
  while(!exitloop)
  {
-  process_events();
+  /* NEXTSPACE-J: handle the queued X events, then wait for more or for the
+   * next update (see timing.c) */
+  while(!exitloop && XPending(display))
+   process_events();
+  if(!exitloop)
+   wait_timer(ConnectionNumber(display));
  }
  stop_timer();
  free_stuff();

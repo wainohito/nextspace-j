@@ -1,0 +1,8 @@
+wmpinboard for Debian
+$Id: README.Debian,v 1.2 2001/03/24 17:15:02 hmh Exp $
+============================================================
+
+For extensive information on how to use the program, see the 
+wmpinboard(1) man page included with this package.
+
+ -- Henrique M. Holschuh <hmh@debian.org>, Sat, 29 Jul 2000 19:42:11 -0300

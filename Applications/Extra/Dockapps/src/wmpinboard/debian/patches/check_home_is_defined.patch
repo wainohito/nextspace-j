@@ -1,0 +1,20 @@
+Description: Check to see if HOME defined; exit with an error if it's not.
+ Previously, we would get a segfault.
+Author: Doug Torrance <dtorrance@debian.org>
+Debian-Bug: https://bugs.debian.org/716470
+Forwarded: yes
+Last-Update: 2016-02-22
+
+diff --git a/src/wmpinboard.c b/src/wmpinboard.c
+index 22f1b86b496c..0f42e4664807 100644
+--- a/src/wmpinboard.c
++++ b/src/wmpinboard.c
+@@ -177,6 +177,8 @@ notes_io(int save)
+   s_block();
+ 
+   s[sizeof(s)-1] = '\0';
++  if (!getenv("HOME"))
++    die("HOME environment variable undefined.");
+   strncpy(s, getenv("HOME"), sizeof(s));
+   if (sizeof(s)-strlen(s)-1 < strlen(rc_file_name)+strlen(ext))
+     die("Buffer too small in notes_io().");

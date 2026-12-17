@@ -1,0 +1,13 @@
+bin_PROGRAMS = wmmisc
+wmmisc_SOURCES = src/dockapp_draw.c src/dockapp_draw.h \
+	src/dockapp_main.c src/dockapp_main.h \
+	src/dockapp_utils.c src/dockapp_utils.h \
+	src/wmmisc-master.xpm
+dist_man_MANS = wmmisc.1
+
+# NEXTSPACE-J: SYSTEMD (see configure.ac)
+AM_CFLAGS = $(DOCKAPP_CFLAGS) $(SYSTEMD_CFLAGS)
+LIBS += $(DOCKAPP_LIBS) $(SYSTEMD_LIBS)
+
+desktopdir = $(datadir)/applications
+dist_desktop_DATA = wmmisc.desktop

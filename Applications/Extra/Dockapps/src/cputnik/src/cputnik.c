@@ -341,8 +341,13 @@ void cputnik_read_prefs(void)
 
         update_period = 2;
         show_memory = 1;
-        strcpy(command_lmb, "gnome-system-monitor");
-        strcpy(command_rmb, "xkill");
+        /* NEXTSPACE-J: no commands by default (were gnome-system-monitor,
+         * not installed, and xkill, which a right click turned on by
+         * surprise: the next click killed a window's program).  Set them
+         * in ~/.clay/cputnik.rc (command_lmb=..., command_rmb=...). */
+        command_lmb[0] = '\0';
+        command_rmb[0] = '\0';
+        cmd_lmb = cmd_rmb = 0;
 
         cputnik_write_prefs ();
 

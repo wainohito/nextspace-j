@@ -54,7 +54,7 @@ in WMWindowAttributes.plist.  Set a home page in Preferences (or
 
 `Dockapps/` makes Window Maker dockapps usable from the Dock: `build.sh`
 creates one `/Applications/Dockapps/<name>.app` per entry of
-`Dockapps/dockapps.list` (44 dockapps). Drag an .app (or the running
+`Dockapps/dockapps.list` (45 dockapps). Drag an .app (or the running
 dockapp's tile) into the Dock; Autolaunch at login is set in Workspace
 Preferences > Dock; Quit in the dockapp's menu, or dropping it on the
 Recycler, closes it (dropping also removes it from the Dock).

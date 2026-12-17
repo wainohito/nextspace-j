@@ -1,0 +1,3 @@
+automake_foreign.patch
+check_home_is_defined.patch
+fix_man_page_typo.patch

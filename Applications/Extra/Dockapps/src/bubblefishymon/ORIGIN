@@ -1,0 +1,9 @@
+bubblefishymon for NEXTSPACE-J (Applications/Extra/Dockapps/build.sh)
+
+Source: the Debian source package bfm 0.6.4-7 ("apt-get source bfm"
+on Debian 13), with Debian's patches (debian/patches) applied.  Upstream:
+https://github.com/JNRowe/bfm
+The license is that of the program (see debian/copyright); debian/ is kept
+as Debian has it, for the origin, the copyright and the patches.
+
+Changed for NEXTSPACE-J (marked NEXTSPACE-J in the source): bubblemon.c 

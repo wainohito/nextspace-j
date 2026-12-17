@@ -23,5 +23,6 @@
 
 void start_timer();
 void stop_timer();
+void wait_timer(int fd);
 
 #endif /* __TIMING_H__ */

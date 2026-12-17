@@ -1,0 +1,9 @@
+wmmisc for NEXTSPACE-J (Applications/Extra/Dockapps/build.sh)
+
+Source: the Debian source package wmmisc 1.2-2 ("apt-get source wmmisc"
+on Debian 13), with Debian's patches (debian/patches) applied.  Upstream:
+https://www.dockapps.net/wmmisc
+The license is that of the program (see debian/copyright); debian/ is kept
+as Debian has it, for the origin, the copyright and the patches.
+
+Changed for NEXTSPACE-J (marked NEXTSPACE-J in the source): configure.ac Makefile.am src/dockapp_utils.c 

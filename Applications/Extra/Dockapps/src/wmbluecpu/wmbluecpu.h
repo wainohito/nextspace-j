@@ -23,6 +23,8 @@
 
 extern int    argc;
 extern char **argv;
-extern int    exitloop;
+#include <signal.h>
+
+extern volatile sig_atomic_t exitloop;
 
 #endif /* __WMBLUECPU_H__ */

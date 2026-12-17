@@ -850,6 +850,16 @@ ifr_next(struct ifreq *ifrp)
 {
 	unsigned int len;
 
+#ifdef	__linux__
+	/*
+	 * NEXTSPACE-J: Linux returns whole struct ifreqs (40 bytes on 64-bit
+	 * systems, its union holds more than a sockaddr): stepping by the
+	 * sockaddr's size read the second interface from the middle of the
+	 * first one, so the first non-loopback interface came out with an
+	 * empty name and wmnetload showed "Err" at start.
+	 */
+	return (ifrp + 1);
+#endif
 #ifdef	HAVE_SOCKADDR_SA_LEN
 	len = ifrp->ifr_addr.sa_len;
 	if (len < sizeof (struct sockaddr))
@@ -881,7 +891,7 @@ static int
 if_next(int fd, const char *ifname, char *nextifname)
 {
 	struct ifconf	ifc;
-	struct ifreq	*ifrp, *matchifrp = NULL, *loifrp;
+	struct ifreq	*ifrp, *matchifrp = NULL, *loifrp = NULL;
 	void		*startp, *endp;
 	int		flags;
 	int		ifcount;

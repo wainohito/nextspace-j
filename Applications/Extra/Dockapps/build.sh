@@ -1,7 +1,8 @@
 #!/bin/bash
 # Window Maker dockapps for NEXTSPACE: /Applications/Dockapps/<name>.app
 #
-# 1. builds the dockapps in src/ (not in Debian) and installs them into
+# 1. builds the dockapps in src/ (not in Debian, or Debian's source changed
+#    for NEXTSPACE: see src/<name>/ORIGIN) and installs them into
 #    /usr/local/bin (/Library/bin in the package);
 # 2. makes one .app per dockapps.list entry: Workspace shows them with an
 #    icon, a double click starts the dockapp, and an .app dragged into the
@@ -24,6 +25,11 @@ else
   BINDIR=/usr/local/bin
   SUDO=sudo
 fi
+PREFIX=${BINDIR%/bin}
+# programs of src/ that are started through a script in $BINDIR (gtk3_shim,
+# fix_shim) go here, and their data into $DATADIR
+LIBEXEC=$PREFIX/lib/dockapps
+DATADIR=$PREFIX/share/dockapps
 DEST=/Applications/Dockapps
 CC=gcc
 BUILD=$(mktemp -d)
@@ -51,6 +57,12 @@ build() {  # name: build a copy of src/<name> in $BUILD, print the binary path
                         -o -name config.h.in \) -exec touch {} + &&
                  CPPFLAGS=-I/usr/include/libdockapp ./configure -q && make ;;
       wmwifi)    autoreconf -fi && ./configure -q && make ;;
+      # From Debian's source packages (src/<name>/ORIGIN says which, and
+      # what was changed: see NEXTSPACE-J in them)
+      bubblefishymon) make bubblefishymon STRIP=true \
+                        CC="$CC -O2 -Wno-incompatible-pointer-types" ;;
+      wmcliphist) make CC=$CC DATADIR="$DATADIR/wmcliphist" ;;
+      wmget|wmmisc|wmpinboard|wmusic) autoreconf -fi && ./configure -q && make ;;
       # wmsystemtray: Debian 1.4+git20150508 with a scale for HiDPI (the tray
       # icons are asked for at the scaled size); see NEXTSPACE-J in it
       wmsystemtray) find . \( -name configure -o -name aclocal.m4 -o -name Makefile.in \
@@ -67,7 +79,27 @@ for n in $(awk -F'|' '!/^#/ && NF >= 4 && $4 ~ /src/ {gsub(/ /, "", $1); print $
   build "$n"
   bin=$(find "$BUILD/src/$n" -type f -name "$n" -perm -u+x | head -1)
   [ -n "$bin" ] || { echo "$n: binary not found" >&2; exit 1; }
-  $SUDO install -D -m 755 -s "$bin" "$DESTDIR$BINDIR/$n"
+  # a GTK 3 program gets a script in $BINDIR (gtk3_shim below)
+  if ldd "$bin" | grep -q 'libgtk-3\.so'; then
+    $SUDO install -D -m 755 -s "$bin" "$DESTDIR$LIBEXEC/$n"
+  else
+    $SUDO install -D -m 755 -s "$bin" "$DESTDIR$BINDIR/$n"
+  fi
+  case $n in
+    wmcliphist) for f in "$BUILD/src/$n"/icon/*.png "$BUILD/src/$n"/wmcliphistrc; do
+                  $SUDO install -D -m 644 "$f" "$DESTDIR$DATADIR/wmcliphist/${f##*/}"
+                done ;;
+  esac
+  # the manual of a program from Debian's source (no Debian package then);
+  # man finds $PREFIX/share/man from $BINDIR in PATH
+  man=$(find "$BUILD/src/$n" -name "$n.1" | head -1)
+  if [ -f "$BUILD/src/$n/ORIGIN" ] && [ -n "$man" ]; then
+    $SUDO install -D -m 644 "$man" "$DESTDIR$PREFIX/share/man/man1/$n.1"
+  fi
+done
+# wmbutton's buttons when there is no ~/.wmbutton (see fix_shim)
+for f in wmbutton/wmbutton.conf wmbutton/wmbutton.xpm; do
+  $SUDO install -D -m 644 "$f" "$DESTDIR$DATADIR/$f"
 done
 
 #---------------------------------------------------------------- 2. .app
@@ -98,6 +130,63 @@ EOF
   $SUDO chmod 755 "$DESTDIR$BINDIR/$1"
 }
 
+# Debian dockapps that need a hand to work as they should are started
+# through a script of the same name in $BINDIR too (before /usr/bin in PATH,
+# as above, so that the Dock's own launches go through it as well):
+# - wmdiskmon monitors only the partitions given with -p and shows "ERROR"
+#   without one: given none, it is given the local disk file systems;
+# - wmfsm shows the first 9 file systems of /etc/mtab, today mostly kernel
+#   ones (/dev, securityfs, cgroup...) which push the disks out: without a
+#   ~/.wmfsmrc, one is made that excludes those mounted from no device file
+#   (the user's own file is left alone);
+# - wmbattery writes "unknown battery state" to stderr (dockapps.log) every
+#   two seconds on a computer without battery and AC adapter: dropped;
+# - wmbutton's own buttons (/etc/wmbutton.conf) start programs NEXTSPACE
+#   does not have (x-www-browser, xchat, gimp...): without a ~/.wmbutton
+#   (and no -f), it gets NEXTSPACE's (wmbutton/ here: Terminal, TextEdit, the
+#   File Viewer, HelpViewer...) with their pictures, /Library/bin in PATH.
+# argv[0] stays the bare name: wmbattery takes its WM_CLASS from it.
+fix_shim() {  # prog real-path
+  local body
+  case $1 in
+    wmdiskmon) body='for a in "$@"; do
+  case $a in -p|--partition) exec -a "$name" "$real" "$@" ;; esac
+done
+parts=()
+for dev in $(df -P -l -x tmpfs -x devtmpfs -x efivarfs -x squashfs -x overlay 2>/dev/null |
+             awk '\''NR > 1 && $1 ~ /^\// && !seen[$1]++ { print $1 }'\''); do
+  parts+=(-p "$dev")
+done
+exec -a "$name" "$real" "${parts[@]}" "$@"' ;;
+    wmfsm) body='rc=$HOME/.wmfsmrc
+if [ ! -e "$rc" ]; then
+  { echo "[exclude]"; awk '\''$1 !~ /^\// { print $2 }'\'' /proc/self/mounts | sort -u; } > "$rc"
+fi
+exec -a "$name" "$real" "$@"' ;;
+    wmbattery) body='exec -a "$name" "$real" "$@" 2> >(exec grep --line-buffered -v -x "unknown battery state" >&2)' ;;
+    wmbutton) body='for a in "$@"; do
+  case $a in -f*) exec -a "$name" "$real" "$@" ;; esac
+done
+[ -e "$HOME/.wmbutton" ] && exec -a "$name" "$real" "$@"
+export PATH="/Library/bin:$PATH"
+opts=(-f "$data/wmbutton/wmbutton.conf")
+case " $* " in *" -b"*) ;; *)
+  [ -e "$HOME/.wmbutton.xpm" ] || opts+=(-b "$data/wmbutton/wmbutton.xpm") ;;
+esac
+exec -a "$name" "$real" "${opts[@]}" "$@"' ;;
+    *) return 0 ;;
+  esac
+  $SUDO mkdir -p "$DESTDIR$BINDIR"
+  $SUDO tee "$DESTDIR$BINDIR/$1" >/dev/null <<EOF
+#!/bin/bash
+# $1: starts $2 for NEXTSPACE; made by
+# Applications/Extra/Dockapps/build.sh (see fix_shim there).
+name=$1 real=$2 data=$DATADIR
+$body
+EOF
+  $SUDO chmod 755 "$DESTDIR$BINDIR/$1"
+}
+
 STAGE="$BUILD/Dockapps"
 mkdir -p "$STAGE"
 while IFS='|' read -r name cmd wmclass source desc; do
@@ -112,15 +201,25 @@ while IFS='|' read -r name cmd wmclass source desc; do
     $SUDO mkdir -p "$DESTDIR$BINDIR"
     $SUDO ln -sf "/usr/games/$prog" "$DESTDIR$BINDIR/$prog"
   fi
-  if ! command -v "$prog" >/dev/null && [ ! -e "$DESTDIR$BINDIR/$prog" ]; then
+  if ! command -v "$prog" >/dev/null && [ ! -e "$DESTDIR$BINDIR/$prog" ] &&
+     [ ! -e "$DESTDIR$LIBEXEC/$prog" ]; then
     echo "Skipping $name ($prog not installed)"
     continue
   fi
   # (wmcliphist only shows a fixed-size picture: doubling its window leaves
   # a black border around the picture and makes nothing sharper)
-  for real in "/usr/bin/$prog" "/usr/games/$prog"; do
-    if [ -x "$real" ] && ldd "$real" 2>/dev/null | grep -q 'libgtk-3\.so'; then
+  # (a GTK 3 program of src/ is in $LIBEXEC, see 1.)
+  for real in "$LIBEXEC/$prog" "/usr/bin/$prog" "/usr/games/$prog"; do
+    file=$real
+    [ "$real" = "$LIBEXEC/$prog" ] && file=$DESTDIR$real
+    if [ -x "$file" ] && ldd "$file" 2>/dev/null | grep -q 'libgtk-3\.so'; then
       gtk3_shim "$prog" "$real" $([ "$prog" = wmcliphist ] && echo noscale)
+      break
+    fi
+  done
+  for real in "/usr/bin/$prog" "/usr/games/$prog"; do
+    if [ -x "$real" ]; then
+      fix_shim "$prog" "$real"
       break
     fi
   done
