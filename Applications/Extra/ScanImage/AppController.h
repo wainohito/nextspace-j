@@ -48,6 +48,7 @@
 - (IBAction) selectDevice:(id)sender;
 - (IBAction) scanImage:(id)sender;
 - (IBAction) openImage:(id)sender;
+- (IBAction) saveImage:(id)sender;
 
 @end
 

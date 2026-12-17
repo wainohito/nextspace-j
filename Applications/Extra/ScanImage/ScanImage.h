@@ -31,9 +31,11 @@
 @interface ScanImage : ScanService {
    NSArray* args;
    NSString* output;
+   NSString* error;
 }
 - (id) init;
 - (NSString*) outputFilename;
+- (NSString*) errorMessage;
 - (void) scanWithArguments:(NSArray*) arguments;
 
 @end

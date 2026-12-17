@@ -35,12 +35,15 @@
 - (void) dealloc {
   [args release];
   [output release];
+  [error release];
   [super dealloc];
 }
 
 - (void) scanWithArguments:(NSArray*) arguments {
   [output release];
   output = nil;
+  [error release];
+  error = nil;
 
   ASSIGN(args, arguments);
   [self execTask];
@@ -48,6 +51,10 @@
 
 - (NSString*) outputFilename {
   return output;
+}
+
+- (NSString*) errorMessage {
+  return error;
 }
 
 - (NSArray*) serviceTaskArguments {
@@ -60,9 +67,11 @@
 }
 
 - (void) processLine:(NSString*) line {
-  NSLog(@">%@<", line);
   if ([line hasPrefix:@"E:"]) {
     ASSIGN(output, [line substringFromIndex:2]);
+  }
+  else if ([line hasPrefix:@"X:"]) {
+    ASSIGN(error, [line substringFromIndex:2]);
   }
 }
 

@@ -4,13 +4,23 @@ DEV="$1"
 MODE="$2" #Lineart|Gray|Color
 RES="$3"
 FILE="/tmp/image-scan-$$.tiff"
+ERR="/tmp/image-scan-$$.err"
 
 echo "S:started scanning $FILE"
 if [ "$DEV" = "default" ];then
   echo "L:scanning default device"
-  scanimage --resolution=$RES --format=tiff --mode="$MODE" -o "$FILE"
+  scanimage --resolution=$RES --format=tiff --mode="$MODE" -o "$FILE" 2>"$ERR"
 else
   echo "L:scanning $DEV"
-  scanimage -d "$DEV" --resolution=$RES --format=tiff --mode="$MODE" -o "$FILE"
+  scanimage -d "$DEV" --resolution=$RES --format=tiff --mode="$MODE" -o "$FILE" 2>"$ERR"
 fi
-echo "E:$FILE"
+RC=$?
+if [ $RC -eq 0 ] && [ -s "$FILE" ]; then
+  echo "E:$FILE"
+else
+  rm -f "$FILE"
+  MSG=$(grep -v -e '^$' -e 'received signal' -e 'trying to stop' "$ERR" | head -n 1 | sed 's/^scanimage: //')
+  [ -z "$MSG" ] && MSG="scanimage exited with status $RC"
+  echo "X:$MSG"
+fi
+rm -f "$ERR"

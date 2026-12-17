@@ -48,6 +48,20 @@
   [NSApp registerServicesMenuSendTypes:[NSArray arrayWithObjects:NSTIFFPboardType, NSFilenamesPboardType, nil]
                            returnTypes:[NSArray array]];
 
+  // there are no preferences: remove the empty menu item
+  {
+    NSMenu *menu = [NSApp mainMenu];
+    NSInteger i, j;
+    for (i = 0; i < [menu numberOfItems]; i++) {
+      NSMenu *sub = [[menu itemAtIndex:i] submenu];
+      for (j = [sub numberOfItems] - 1; j >= 0; j--) {
+        if ([[sub itemAtIndex:j] action] == @selector(showPrefPanel:)) {
+          [sub removeItemAtIndex:j];
+        }
+      }
+    }
+  }
+
   //if([NSApp isScriptingSupported]) {
   //    [NSApp initializeApplicationScripting];
   //}
@@ -63,6 +77,9 @@
   [progress setDoubleValue:0.0];
   [progress stopAnimation:self];
   [progress setIndeterminate:NO];
+  // the "default" device is used when nothing is selected
+  [scanButton setEnabled:[deviceList selectedCell] != nil
+                         || [[listDevices devices] count] == 0];
 }
 
 - (void) didReceiveServiceNotification:(NSNotification*) val {
@@ -74,19 +91,32 @@
   }
   else if ([val object] == scanImage) {
     NSString* fl = [scanImage outputFilename];
+    BOOL running = [scanImage isRunning];
+
+    if (running) [self __startProcess];
+    else [self __stopProcess];
+
+    if (running) return;
+
     if (fl) {
-      NSLog(@"loading image %@", fl);
       NSImage* img = [[NSImage alloc] initWithContentsOfFile:fl];
       if (img) {
         [imagePreview setImage:img];
+        [img release];
       }
       else {
-        NSLog(@"invalied image %@", fl);
+        NSRunAlertPanel(_(@"Scan Image"),
+                        _(@"The scanned image could not be read."),
+                        _(@"OK"), nil, nil);
       }
     }
-
-    if ([scanImage isRunning]) [self __startProcess];
-    else [self __stopProcess];
+    else {
+      NSString* err = [scanImage errorMessage];
+      if ([err length] == 0) {
+        err = _(@"The scanner did not return an image.");
+      }
+      NSRunAlertPanel(_(@"Scanning failed"), @"%@", _(@"OK"), nil, nil, err);
+    }
   }
 }
 
@@ -181,14 +211,59 @@
   NSMutableArray* args = [NSMutableArray array];
   [args addObject:dev];
 
+  // tag 0 is the default "Color" item
   if (type == 1) [args addObject:@"Gray"];
-  if (type == 2) [args addObject:@"Color"];
-  if (type == 3) [args addObject:@"Lineart"];
+  else if (type == 3) [args addObject:@"Lineart"];
+  else [args addObject:@"Color"];
 
   if (res == 0) res = 72;
   [args addObject:[NSString stringWithFormat:@"%ld", res]];
 
   [scanImage scanWithArguments:args];
+}
+
+- (IBAction) saveImage:(id)sender {
+  NSString* fl = [scanImage outputFilename];
+  NSImage* img = [imagePreview image];
+  NSSavePanel* sp;
+  NSData* data = nil;
+  NSString* path;
+  NSString* ext;
+
+  if (!img) return;
+
+  sp = [NSSavePanel savePanel];
+  [sp setTitle:_(@"Save Image")];
+  [sp setAllowedFileTypes:[NSArray arrayWithObjects:@"png", @"tiff", @"tif", nil]];
+  if ([sp runModalForDirectory:NSHomeDirectory()
+                          file:@"scan.png"] != NSOKButton) {
+    return;
+  }
+
+  path = [sp filename];
+  ext = [[path pathExtension] lowercaseString];
+
+  if ([ext isEqualToString:@"tiff"] || [ext isEqualToString:@"tif"]) {
+    if (fl) data = [NSData dataWithContentsOfFile:fl];
+    if (!data) data = [img TIFFRepresentation];
+  }
+  else {
+    NSBitmapImageRep* rep = [NSBitmapImageRep imageRepWithData:[img TIFFRepresentation]];
+    data = [rep representationUsingType:NSPNGFileType
+                             properties:[NSDictionary dictionary]];
+  }
+
+  if (!data || ![data writeToFile:path atomically:YES]) {
+    NSRunAlertPanel(_(@"Save Image"), _(@"Could not save the image to %@."),
+                    _(@"OK"), nil, nil, path);
+  }
+}
+
+- (BOOL) validateMenuItem:(id <NSMenuItem>)item {
+  if ([item action] == @selector(saveImage:) || [item action] == @selector(copy:)) {
+    return ([imagePreview image] != nil);
+  }
+  return YES;
 }
 
 - (IBAction) refreshDevices:(id)sender {
