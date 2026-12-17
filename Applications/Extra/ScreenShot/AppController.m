@@ -43,6 +43,15 @@
     [NSApp initializeApplicationScripting];
   }
 
+  // The preferences panel is not implemented: remove "Preferences..." from the Info menu.
+  NSMenu *info = [[[NSApp mainMenu] itemAtIndex:0] submenu];
+  NSInteger i;
+  for (i = [info numberOfItems] - 1; i >= 0; i--) {
+    if (sel_isEqual([[info itemAtIndex:i] action], @selector(showPrefPanel:))) {
+      [info removeItemAtIndex:i];
+    }
+  }
+
   [NSApp setServicesProvider:self];
   [NSApp registerServicesMenuSendTypes:[NSArray array] 
                            returnTypes:[NSArray arrayWithObject:NSTIFFPboardType]];
