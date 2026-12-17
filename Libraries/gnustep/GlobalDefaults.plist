@@ -35,57 +35,57 @@
     <key>GSSecondControlKey</key>
     <string>Control_R</string>
     <key>NSBoldFont</key>
-    <string>Helvetica-Bold</string>
+    <string>NotoSansCJKjp-Bold</string>
     <key>NSBoldFontSize</key>
     <string>12</string>
     <key>NSControlContentFont</key>
-    <string>Helvetica-Medium</string>
+    <string>NotoSansCJKjp-Regular</string>
     <key>NSControlContentFontSize</key>
     <string>12</string>
     <key>NSFont</key>
-    <string>Helvetica-Medium</string>
+    <string>NotoSansCJKjp-Regular</string>
     <key>NSFontSize</key>
     <string>12</string>
     <key>NSLabelFont</key>
-    <string>Helvetica-Medium</string>
+    <string>NotoSansCJKjp-Regular</string>
     <key>NSLabelFontSize</key>
     <string>12</string>
     <key>NSMenuFont</key>
-    <string>Helvetica-Medium</string>
+    <string>NotoSansCJKjp-Regular</string>
     <key>NSMenuFontSize</key>
     <string>12</string>
     <key>NSMessageFont</key>
-    <string>Helvetica-Medium</string>
+    <string>NotoSansCJKjp-Regular</string>
     <key>NSMessageFontSize</key>
     <string>14</string>
     <key>NSPaletteFont</key>
-    <string>Helvetica-Oblique</string>
+    <string>NotoSansCJKjp-Regular</string>
     <key>NSPaletteFontSize</key>
     <string>12</string>
     <key>NSPortIsMessagePort</key>
     <string>YES</string>
     <key>NSSmallFont</key>
-    <string>Helvetica-Medium</string>
+    <string>NotoSansCJKjp-Regular</string>
     <key>NSSmallFontSize</key>
     <string>10</string>
     <key>NSMiniFont</key>
-    <string>Helvetica-Medium</string>
+    <string>NotoSansCJKjp-Regular</string>
     <key>NSMiniFontSize</key>
     <string>9</string>
     <key>NSTitleBarFont</key>
-    <string>Helvetica-Bold</string>
+    <string>NotoSansCJKjp-Bold</string>
     <key>NSTitleBarFontSize</key>
     <string>12</string>
     <key>NSToolTipsFont</key>
-    <string>Helvetica-Medium</string>
+    <string>NotoSansCJKjp-Regular</string>
     <key>NSToolTipsFontSize</key>
     <string>11</string>
     <key>NSUserFixedPitchFont</key>
-    <string>Keith-Medium</string>
+    <string>NotoSansMonoCJKjp-Regular</string>
     <key>NSUserFixedPitchFontSize</key>
     <string>10</string>
     <key>NSUserFont</key>
-    <string>Helvetica-Medium</string>
+    <string>NotoSansCJKjp-Regular</string>
     <key>NSUserFontSize</key>
     <string>12</string>
     <key>NSWriteOldStylePropertyLists</key>

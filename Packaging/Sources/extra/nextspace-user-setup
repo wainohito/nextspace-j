@@ -25,7 +25,8 @@ d=/Library/bin/defaults
 [ -x "$d" ] || d=defaults
 $d write NSGlobalDomain NSLanguages '(Japanese, English)'
 $d write NSGlobalDomain GSXIMInputMethodStyle OnTheSpot
-for k in NSFont NSUserFont NSMenuFont NSMessageFont NSControlContentFont NSLabelFont NSToolTipsFont; do
+for k in NSFont NSUserFont NSMenuFont NSMessageFont NSControlContentFont NSLabelFont NSToolTipsFont \
+         NSSmallFont NSMiniFont; do
   $d write NSGlobalDomain $k NotoSansCJKjp-Regular
 done
 for k in NSBoldFont NSTitleBarFont NSMenuBarFont NSPaletteFont; do
