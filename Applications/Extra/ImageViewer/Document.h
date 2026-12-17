@@ -53,6 +53,7 @@
 - (IBAction) crop:(id) sender;
 - (IBAction) cropAsNew:(id) sender;
 - (IBAction) revertDocumentToSaved:(id) sender;
+- (void) updateInspector;
 
 @end
 

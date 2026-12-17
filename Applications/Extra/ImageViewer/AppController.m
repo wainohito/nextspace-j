@@ -52,6 +52,20 @@
   {
       [NSApp initializeApplicationScripting];
   }
+
+  // NEXTSPACE-J: there are no preferences: remove the empty menu item
+  {
+    NSMenu *menu = [NSApp mainMenu];
+    NSInteger i, j;
+    for (i = 0; i < [menu numberOfItems]; i++) {
+      NSMenu *sub = [[menu itemAtIndex:i] submenu];
+      for (j = [sub numberOfItems] - 1; j >= 0; j--) {
+        if ([[sub itemAtIndex:j] action] == @selector(showPrefPanel:)) {
+          [sub removeItemAtIndex:j];
+        }
+      }
+    }
+  }
 }
 
 - (BOOL) applicationShouldTerminate: (id)sender {

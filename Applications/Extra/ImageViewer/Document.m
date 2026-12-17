@@ -133,6 +133,7 @@ static NSWindow* _lastMainWindow;
   [imageView setFrameSize:[img size]];
   [imageView setImage:img];
   [self resizeToFit:nil];
+  [self updateInspector];
 }
 
 - (void) displayFile:(NSString*) path {
@@ -246,6 +247,7 @@ static NSWindow* _lastMainWindow;
   [imageView setFrameSize:[img size]];
   [imageView setImage:img];
   [self resizeToFit:nil];
+  [self updateInspector];
 }
 
 - (IBAction) crop:(id) sender {
@@ -257,6 +259,14 @@ static NSWindow* _lastMainWindow;
   [imageView setImage:nimg];
 
   [self resizeToFit:nil];
+  [self updateInspector];
+}
+
+// NEXTSPACE-J: show the new size and the cleared selection after crop/revert
+- (void) updateInspector {
+  InspectorPanel* inspector = [InspectorPanel sharedInstance];
+  [inspector updateSelection:[imageView selectedRectangle]];
+  [inspector updateImageInfo:[imageView image]];
 }
 
 - (IBAction) cropAsNew:(id) sender {
