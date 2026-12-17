@@ -1,0 +1,467 @@
+[
+ {
+  "file": "WS-WorkingWithFiles.xlp",
+  "section": "ファイルとフォルダの操作",
+  "pages": [
+   "Tasks/WorkingWithFiles/IntroWorkingFiles.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithFiles.xlp",
+  "section": "フォルダを作る",
+  "pages": [
+   "Tasks/WorkingWithFiles/CreatingAFolder.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithFiles.xlp",
+  "section": "ファイル名とフォルダ名の付け方",
+  "pages": [
+   "Tasks/WorkingWithFiles/GuidelinesToNaming.rtfd",
+   "Tasks/WorkingWithFiles/WhatShouldntRename.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithFiles.xlp",
+  "section": "ファイルやフォルダをコピーする",
+  "pages": [
+   "Tasks/WorkingWithFiles/CopyingFiles.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithFiles.xlp",
+  "section": "ファイルやフォルダを移動する",
+  "pages": [
+   "Tasks/WorkingWithFiles/MovingFiles.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithFiles.xlp",
+  "section": "コピーになるか移動になるか",
+  "pages": [
+   "Tasks/WorkingWithFiles/WhenCopyOrMove.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithFiles.xlp",
+  "section": "カット・コピー・ペーストでファイルを扱う",
+  "pages": []
+ },
+ {
+  "file": "WS-WorkingWithFiles.xlp",
+  "section": "リンクを作る",
+  "pages": [
+   "Tasks/WorkingWithFiles/CreatingALink.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithFiles.xlp",
+  "section": "リンクとは",
+  "pages": [
+   "Tasks/WorkingWithFiles/WhatIsALink.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithFiles.xlp",
+  "section": "リンクのコピー方法を設定する",
+  "pages": [
+   "Tasks/WorkingWithFiles/SetOptionsForCopyLink.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithFiles.xlp",
+  "section": "同じ名前のファイルがあるとき",
+  "pages": [
+   "Tasks/WorkingWithFiles/MergingFolders.rtfd",
+   "Tasks/WorkingWithFiles/HowMergeSavesTime.rtfd",
+   "Tasks/WorkingWithFiles/ReplacingFiles.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithFiles.xlp",
+  "section": "名前を変える",
+  "pages": [
+   "Tasks/WorkingWithFiles/RenamingFiles.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithFiles.xlp",
+  "section": "削除する",
+  "pages": [
+   "Tasks/WorkingWithFiles/DeletingFiles.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithFiles.xlp",
+  "section": "ごみ箱から取り出す",
+  "pages": [
+   "Tasks/WorkingWithFiles/RetrievingFiles.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithFiles.xlp",
+  "section": "名前で検索する",
+  "pages": [
+   "Tasks/WorkingWithFiles/FindFilesName.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithFiles.xlp",
+  "section": "内容で検索する",
+  "pages": [
+   "Tasks/WorkingWithFiles/FindFilesContent.rtfd",
+   "Tasks/WorkingWithFiles/SearchKeywords.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithFiles.xlp",
+  "section": "複数のファイルやフォルダを扱う",
+  "pages": [
+   "Tasks/WorkingWithFiles/HandlingSeveralFiles.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithFiles.xlp",
+  "section": "ファイルやフォルダを圧縮する",
+  "pages": [
+   "Tasks/WorkingWithFiles/CompressingFiles.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithFiles.xlp",
+  "section": "複数の操作を同時に行う",
+  "pages": [
+   "Tasks/WorkingWithFiles/ManagingSeveralOps.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithFiles.xlp",
+  "section": "ファイル操作中の問題を解決する",
+  "pages": [
+   "Tasks/WorkingWithFiles/SolveFileProblems.rtfd",
+   "Tasks/WorkingWithFiles/RepeatBox.rtfd"
+  ]
+ },
+ {
+  "file": "WS-InspectingFiles.xlp",
+  "section": "ファイルとフォルダを調べる",
+  "pages": [
+   "Tasks/InspectingFiles/IntroInspectingFiles.rtfd"
+  ]
+ },
+ {
+  "file": "WS-InspectingFiles.xlp",
+  "section": "情報を見る",
+  "pages": [
+   "Tasks/InspectingFiles/GettingInfo.rtfd"
+  ]
+ },
+ {
+  "file": "WS-InspectingFiles.xlp",
+  "section": "内容をのぞく",
+  "pages": [
+   "Tasks/InspectingFiles/PreviewingContents.rtfd"
+  ]
+ },
+ {
+  "file": "WS-InspectingFiles.xlp",
+  "section": "並べ替える",
+  "pages": [
+   "Tasks/InspectingFiles/RearrangingFiles.rtfd"
+  ]
+ },
+ {
+  "file": "WS-InspectingFiles.xlp",
+  "section": "ファイルを開くアプリケーションを変える",
+  "pages": [
+   "Tasks/InspectingFiles/ChangingApplication.rtfd"
+  ]
+ },
+ {
+  "file": "WS-InspectingFiles.xlp",
+  "section": "所有者やグループを変える",
+  "pages": [
+   "Tasks/InspectingFiles/AssigningAFile.rtfd"
+  ]
+ },
+ {
+  "file": "WS-InspectingFiles.xlp",
+  "section": "アクセス権を変える",
+  "pages": [
+   "Tasks/InspectingFiles/ChangingPermissions.rtfd"
+  ]
+ },
+ {
+  "file": "WS-InspectingFiles.xlp",
+  "section": "アクセス権とは",
+  "pages": [
+   "Tasks/InspectingFiles/PermissionsGranted.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithDisks.xlp",
+  "section": "ディスクの操作",
+  "pages": [
+   "Tasks/WorkingWithDisks/IntroWorkingDisks.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithDisks.xlp",
+  "section": "ディスクをつなぐ",
+  "pages": [
+   "Tasks/WorkingWithDisks/InsertingADisk.rtfd",
+   "Tasks/WorkingWithDisks/WhatDisksLookLike.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithDisks.xlp",
+  "section": "ディスクとの間でコピーする",
+  "pages": [
+   "Tasks/WorkingWithDisks/CopyingFiles.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithDisks.xlp",
+  "section": "Windows や Mac のディスク",
+  "pages": [
+   "Tasks/WorkingWithDisks/DOSAndMacDisks.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithDisks.xlp",
+  "section": "ディスクを取り出す",
+  "pages": [
+   "Tasks/WorkingWithDisks/EjectingADisk.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithDisks.xlp",
+  "section": "ディスクの空きが足りないとき",
+  "pages": [
+   "Tasks/WorkingWithDisks/WhenRunOutHDSpace.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Reference.xlp",
+  "section": "リファレンス",
+  "pages": [
+   "Tasks/Reference/IntroReference.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Reference.xlp",
+  "section": "カーソル",
+  "pages": [
+   "Tasks/Reference/Cursor.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Reference.xlp",
+  "section": "キーボード",
+  "pages": [
+   "Tasks/Reference/KeysOnKeyboard.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Reference.xlp",
+  "section": "ファイルシステム",
+  "pages": [
+   "Tasks/Reference/FileSystem.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Reference.xlp",
+  "section": "ファイルビューア",
+  "pages": [
+   "Tasks/Reference/FileViewer.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Reference.xlp",
+  "section": "ファイルシステムのアイコン",
+  "pages": [
+   "Tasks/Reference/FileSystemIcons.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Reference.xlp",
+  "section": "アプリケーション",
+  "pages": [
+   "Tasks/Reference/ApplicationIcons.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Menus.xlp",
+  "section": "Workspace メニュー",
+  "pages": [
+   "Objects/Menus/MainMenu.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Menus.xlp",
+  "section": "情報メニュー",
+  "pages": [
+   "Objects/Menus/Main/InfoMenu.rtfd",
+   "Objects/Menus/Info/InfoPanel.rtfd",
+   "Objects/Menus/Info/Legal.rtfd",
+   "Objects/Menus/Info/Preferences.rtfd",
+   "Objects/Menus/Info/Help.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Menus.xlp",
+  "section": "ファイルメニュー",
+  "pages": [
+   "Objects/Menus/Main/FileMenu.rtfd",
+   "Objects/Menus/File/Open.rtfd",
+   "Objects/Menus/File/OpenAsFolder.rtfd",
+   "Objects/Menus/File/NewFolder.rtfd",
+   "Objects/Menus/File/Duplicate.rtfd",
+   "Objects/Menus/File/Compress.rtfd",
+   "Objects/Menus/File/Destroy.rtfd",
+   "Objects/Menus/File/EmptyRecycler.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Menus.xlp",
+  "section": "編集メニュー",
+  "pages": [
+   "Objects/Menus/Main/EditMenu.rtfd",
+   "Objects/Menus/Edit/Cut.rtfd",
+   "Objects/Menus/Edit/Copy.rtfd",
+   "Objects/Menus/Edit/Paste.rtfd",
+   "Objects/Menus/Edit/Delete.rtfd",
+   "Objects/Menus/Edit/SelectAll.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Menus.xlp",
+  "section": "ディスクメニュー",
+  "pages": [
+   "Objects/Menus/Main/DiskMenu.rtfd",
+   "Objects/Menus/Disk/Eject.rtfd",
+   "Objects/Menus/Disk/Initialize.rtfd",
+   "Objects/Menus/Disk/CheckForDisks.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Menus.xlp",
+  "section": "表示メニュー",
+  "pages": [
+   "Objects/Menus/Main/ViewMenu.rtfd",
+   "Objects/Menus/View/Browser.rtfd",
+   "Objects/Menus/View/Icon.rtfd",
+   "Objects/Menus/View/NewViewer.rtfd",
+   "Objects/Menus/View/UpdateViewers.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Menus.xlp",
+  "section": "ツールメニュー",
+  "pages": [
+   "Objects/Menus/Main/ToolsMenu.rtfd",
+   "Objects/Menus/Tools/Inspector.rtfd",
+   "Objects/Menus/Tools/Finder.rtfd",
+   "Objects/Menus/Tools/Processes.rtfd",
+   "Objects/Menus/Tools/Console.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Menus.xlp",
+  "section": "ウインドウメニュー",
+  "pages": [
+   "Objects/Menus/Main/WindowsMenu.rtfd",
+   "Objects/Menus/Windows/ArrangeInFront.rtfd",
+   "Objects/Menus/Windows/MiniaturizeWindow.rtfd",
+   "Objects/Menus/Windows/CloseWindow.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Menus.xlp",
+  "section": "サービスメニュー",
+  "pages": [
+   "Objects/Menus/Main/ServicesMenu.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Menus.xlp",
+  "section": "隠す・ほかを隠す・ログアウト",
+  "pages": [
+   "Objects/Menus/Main/Hide.rtfd",
+   "Objects/Menus/Main/LogOut.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Panels.xlp",
+  "section": "ファイルビューア",
+  "pages": [
+   "Objects/Panels/FileViewer.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Panels.xlp",
+  "section": "フォルダウインドウ",
+  "pages": [
+   "Objects/Panels/FolderWindow.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Panels.xlp",
+  "section": "検索ウインドウ",
+  "pages": [
+   "Objects/Panels/FinderPanel.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Panels.xlp",
+  "section": "インスペクタパネル",
+  "pages": [
+   "Objects/Panels/InspectorPanel.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Panels.xlp",
+  "section": "プロセスパネル",
+  "pages": [
+   "Objects/Panels/ProcessesPanel.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Panels.xlp",
+  "section": "コンソールウインドウ",
+  "pages": [
+   "Objects/Panels/ConsoleWindow.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Panels.xlp",
+  "section": "情報パネル",
+  "pages": [
+   "Objects/Panels/InfoPanel.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Panels.xlp",
+  "section": "ライセンスパネル",
+  "pages": [
+   "Objects/Panels/LegalPanel.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Panels.xlp",
+  "section": "Workspace Manager 環境設定",
+  "pages": [
+   "Objects/Panels/PreferencesPanel.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Panels.xlp",
+  "section": "ごみ箱パネル",
+  "pages": []
+ },
+ {
+  "file": "WS-Panels.xlp",
+  "section": "ランチャ",
+  "pages": []
+ }
+]

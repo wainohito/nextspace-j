@@ -1,0 +1,413 @@
+[
+ {
+  "file": "WS-GettingStarted.xlp",
+  "section": "はじめに",
+  "pages": [
+   "Tasks/GettingStarted/IntroGetStart.rtfd",
+   "Tasks/GettingStarted/GetHelpByTopic.rtfd"
+  ]
+ },
+ {
+  "file": "WS-GettingStarted.xlp",
+  "section": "Workspace の画面",
+  "pages": [
+   "Tasks/GettingStarted/YourWorkspace.rtfd"
+  ]
+ },
+ {
+  "file": "WS-GettingStarted.xlp",
+  "section": "マウスを使う",
+  "pages": [
+   "Tasks/GettingStarted/UsingMouse.rtfd"
+  ]
+ },
+ {
+  "file": "WS-GettingStarted.xlp",
+  "section": "ボタン、スライダー、テキストフィールドを使う",
+  "pages": [
+   "Tasks/GettingStarted/ButtonsSlidersFields.rtfd"
+  ]
+ },
+ {
+  "file": "WS-GettingStarted.xlp",
+  "section": "コマンドを選ぶ",
+  "pages": [
+   "Tasks/GettingStarted/ChooseCommands.rtfd"
+  ]
+ },
+ {
+  "file": "WS-GettingStarted.xlp",
+  "section": "サブメニューを切り離す",
+  "pages": [
+   "Tasks/GettingStarted/DetachSubmenu.rtfd"
+  ]
+ },
+ {
+  "file": "WS-GettingStarted.xlp",
+  "section": "ウインドウを操作する",
+  "pages": [
+   "Tasks/GettingStarted/WorkingWindows.rtfd"
+  ]
+ },
+ {
+  "file": "WS-GettingStarted.xlp",
+  "section": "ウインドウの種類",
+  "pages": [
+   "Tasks/GettingStarted/TypesWindows.rtfd"
+  ]
+ },
+ {
+  "file": "WS-GettingStarted.xlp",
+  "section": "スクロールする",
+  "pages": [
+   "Tasks/GettingStarted/Scrolling.rtfd"
+  ]
+ },
+ {
+  "file": "WS-GettingStarted.xlp",
+  "section": "ログアウトする",
+  "pages": [
+   "Tasks/GettingStarted/LoggingOut.rtfd"
+  ]
+ },
+ {
+  "file": "WS-GettingStarted.xlp",
+  "section": "ログアウトできないとき",
+  "pages": [
+   "Tasks/GettingStarted/IfLogOutNotWork.rtfd"
+  ]
+ },
+ {
+  "file": "WS-GettingStarted.xlp",
+  "section": "コンピュータを再起動する",
+  "pages": [
+   "Tasks/GettingStarted/Restarting.rtfd"
+  ]
+ },
+ {
+  "file": "WS-GettingStarted.xlp",
+  "section": "コンピュータの電源を切る",
+  "pages": [
+   "Tasks/GettingStarted/TurnOffComputer.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Basics.xlp",
+  "section": "基本",
+  "pages": [
+   "Tasks/Basics/IntroBasics.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Basics.xlp",
+  "section": "アプリケーションを起動する",
+  "pages": [
+   "Tasks/Basics/StartingUpAnApp.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Basics.xlp",
+  "section": "フォルダを開く",
+  "pages": [
+   "Tasks/Basics/OpeningAFolder.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Basics.xlp",
+  "section": "ファイルを開く",
+  "pages": [
+   "Tasks/Basics/OpeningAFile.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Basics.xlp",
+  "section": "ファイルを開くアプリケーション",
+  "pages": [
+   "Tasks/Basics/WhichAppOpensFile.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Basics.xlp",
+  "section": "ファイルとフォルダをブラウズする",
+  "pages": [
+   "Tasks/Basics/BrowsingFiles.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Basics.xlp",
+  "section": "複数のファイルやフォルダを選択する",
+  "pages": [
+   "Tasks/Basics/SelectingSeveral.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Basics.xlp",
+  "section": "フォルダを別のウインドウで開く",
+  "pages": [
+   "Tasks/Basics/OpenFolderInWin.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Basics.xlp",
+  "section": "ファイルパッケージ",
+  "pages": [
+   "Tasks/Basics/FilePackages.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Basics.xlp",
+  "section": "サービスを使う",
+  "pages": [
+   "Tasks/Basics/UseServices.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithApps.xlp",
+  "section": "アプリケーションの操作",
+  "pages": [
+   "Tasks/WorkingWithApps/IntroWorkingApps.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithApps.xlp",
+  "section": "複数のアプリケーションを使う",
+  "pages": [
+   "Tasks/WorkingWithApps/RunningSeveral.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithApps.xlp",
+  "section": "アプリケーションを切り替える",
+  "pages": [
+   "Tasks/WorkingWithApps/SwitchingApps.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithApps.xlp",
+  "section": "ログイン時にアプリケーションを自動で起動する",
+  "pages": [
+   "Tasks/WorkingWithApps/SettingApps.rtfd",
+   "Tasks/WorkingWithApps/HowToLocateAppInDock.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithApps.xlp",
+  "section": "アプリケーションを隠す",
+  "pages": [
+   "Tasks/WorkingWithApps/HidingAnApp.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithApps.xlp",
+  "section": "終了コマンドが効かないとき",
+  "pages": [
+   "Tasks/WorkingWithApps/WhenQuitDontWork.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingText.xlp",
+  "section": "テキストの操作",
+  "pages": [
+   "Tasks/WorkingText/IntroWorkingText.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingText.xlp",
+  "section": "テキストを入力する",
+  "pages": [
+   "Tasks/WorkingText/TypingText.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingText.xlp",
+  "section": "テキストを選択する",
+  "pages": [
+   "Tasks/WorkingText/Selecting.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingText.xlp",
+  "section": "削除と置き換え",
+  "pages": [
+   "Tasks/WorkingText/DeletingReplacing.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingText.xlp",
+  "section": "移動とコピー",
+  "pages": [
+   "Tasks/WorkingText/MovingCopying.rtfd"
+  ]
+ },
+ {
+  "file": "WS-CustomizingWorkspace.xlp",
+  "section": "Workspace を使いやすくする",
+  "pages": [
+   "Tasks/CustomizingWorkspace/IntroCustomizing.rtfd"
+  ]
+ },
+ {
+  "file": "WS-CustomizingWorkspace.xlp",
+  "section": "シェルフにファイルやフォルダを置く",
+  "pages": [
+   "Tasks/CustomizingWorkspace/StockingShelf.rtfd"
+  ]
+ },
+ {
+  "file": "WS-CustomizingWorkspace.xlp",
+  "section": "Dock をカスタマイズする",
+  "pages": [
+   "Tasks/CustomizingWorkspace/CustomizingDock.rtfd"
+  ]
+ },
+ {
+  "file": "WS-CustomizingWorkspace.xlp",
+  "section": "ファイルビューアの表示を設定する",
+  "pages": [
+   "Tasks/CustomizingWorkspace/PersonalizingViewer.rtfd"
+  ]
+ },
+ {
+  "file": "WS-CustomizingWorkspace.xlp",
+  "section": "Workspace を隠す",
+  "pages": [
+   "Tasks/CustomizingWorkspace/HideWorkspaceApp.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Keyboard.xlp",
+  "section": "修飾キーの位置",
+  "pages": [
+   "Tasks/PowerKeys/IntroPowerKeys.rtfd",
+   "Tasks/PowerKeys/Where.rtfd",
+   "Tasks/PowerKeys/NeXTUSA.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Keyboard.xlp",
+  "section": "修飾キーの使いかた",
+  "pages": [
+   "Tasks/PowerKeys/How.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Keyboard.xlp",
+  "section": "キーボードでの操作",
+  "pages": [
+   "Tasks/KeyboardShortcuts/IntroKeyboardShortcuts.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Keyboard.xlp",
+  "section": "Return キーでボタンを押す",
+  "pages": [
+   "Tasks/KeyboardShortcuts/ClickByPressRet.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Keyboard.xlp",
+  "section": "テキストフィールドを移動する",
+  "pages": [
+   "Tasks/KeyboardShortcuts/TextFields.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Keyboard.xlp",
+  "section": "キー入力でコマンドを選ぶ",
+  "pages": [
+   "Tasks/KeyboardShortcuts/TypeCommands.rtfd",
+   "Tasks/KeyboardShortcuts/FavCommandEquivs.rtfd"
+  ]
+ },
+ {
+  "file": "WS-Keyboard.xlp",
+  "section": "キー入力でフォルダやファイルを開く",
+  "pages": [
+   "Tasks/KeyboardShortcuts/OpenByTyping.rtfd"
+  ]
+ },
+ {
+  "file": "WS-TipsWorkspace.xlp",
+  "section": "Workspace の便利な使いかた",
+  "pages": [
+   "Tasks/TipsWorkspace/IntroWorkspaceTips.rtfd"
+  ]
+ },
+ {
+  "file": "WS-TipsWorkspace.xlp",
+  "section": "ウインドウを並べ替える",
+  "pages": [
+   "Tasks/TipsWorkspace/ReorderWindows.rtfd"
+  ]
+ },
+ {
+  "file": "WS-TipsWorkspace.xlp",
+  "section": "画面を広く使う",
+  "pages": [
+   "Tasks/TipsWorkspace/ScreenSpace.rtfd"
+  ]
+ },
+ {
+  "file": "WS-TipsWorkspace.xlp",
+  "section": "長い書類をスクロールする",
+  "pages": [
+   "Tasks/TipsWorkspace/Scroll.rtfd"
+  ]
+ },
+ {
+  "file": "WS-TipsWorkspace.xlp",
+  "section": "ファイルやフォルダを開くちょっとした方法",
+  "pages": [
+   "Tasks/TipsWorkspace/OpenFiles.rtfd"
+  ]
+ },
+ {
+  "file": "WS-TipsWorkspace.xlp",
+  "section": "パス名の入力を省く",
+  "pages": [
+   "Tasks/TipsWorkspace/FingerSavers.rtfd"
+  ]
+ },
+ {
+  "file": "WS-TipsWorkspace.xlp",
+  "section": "検索ウインドウを使いこなす",
+  "pages": [
+   "Tasks/TipsWorkspace/TricksInFinder.rtfd"
+  ]
+ },
+ {
+  "file": "WS-TipsWorkspace.xlp",
+  "section": "ソフトウェアに問題があるとき",
+  "pages": [
+   "Tasks/TipsWorkspace/SoftwareProblems.rtfd"
+  ]
+ },
+ {
+  "file": "WS-AndDidYouKnow.xlp",
+  "section": "こんなこともできます",
+  "pages": [
+   "Tasks/AndDidYouKnow/IntroAndDidYouKnow.rtfd"
+  ]
+ },
+ {
+  "file": "WS-AndDidYouKnow.xlp",
+  "section": "パネルのテキストをコピーする",
+  "pages": [
+   "Tasks/AndDidYouKnow/CopyText.rtfd"
+  ]
+ },
+ {
+  "file": "WS-AndDidYouKnow.xlp",
+  "section": "フォルダのアイコンを自分で作る",
+  "pages": [
+   "Tasks/AndDidYouKnow/CreateOwnIcons.rtfd"
+  ]
+ },
+ {
+  "file": "WS-AndDidYouKnow.xlp",
+  "section": "ログイン時にファイルビューアを隠す",
+  "pages": [
+   "Tasks/AndDidYouKnow/HideFileViewer.rtfd"
+  ]
+ }
+]
