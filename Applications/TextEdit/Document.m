@@ -560,6 +560,22 @@ static NSView *encodingAccessory = nil;
     if (![NSBundle loadNibNamed:@"EncodingAccessory" owner:self]) {
       NSLog (@"Failed to load EncodingAccessory.nib");
     }
+    else {
+      /* The nib uses Helvetica, which has no Japanese glyphs: use the
+         system fonts instead. */
+      NSMutableArray *views = [NSMutableArray arrayWithObject:encodingAccessory];
+
+      while ([views count] > 0) {
+        NSView *view = [views lastObject];
+
+        [views removeLastObject];
+        if ([view isKindOfClass:[NSBox class]])
+          [(NSBox *)view setTitleFont:[NSFont boldSystemFontOfSize:0]];
+        else if ([view isKindOfClass:[NSControl class]])
+          [(NSControl *)view setFont:[NSFont systemFontOfSize:0]];
+        [views addObjectsFromArray:[view subviews]];
+      }
+    }
   }
 
   SetUpEncodingPopupButton(encodingPopupButton, encoding, includeDefaultItem);

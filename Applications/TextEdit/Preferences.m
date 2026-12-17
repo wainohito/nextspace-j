@@ -102,10 +102,23 @@ static Preferences *sharedInstance = nil;
     }
     [[richTextFontNameField window] setExcludedFromWindowsMenu:YES];
     [[richTextFontNameField window] setMenu:nil];
+    [self connectControls];
     [self updateUI];
     [[richTextFontNameField window] center];
   }
   [[richTextFontNameField window] makeKeyAndOrderFront:nil];
+}
+
+/* Gives the cells of a two-choice matrix the tags 1 (first) and 0 (second),
+   as updateUI and miscChanged: expect. */
+static void setUpChoiceMatrix(NSMatrix *matrix)
+{
+  NSArray *cells = [matrix cells];
+
+  if ([cells count] >= 2) {
+    [[cells objectAtIndex:0] setTag:1];
+    [[cells objectAtIndex:1] setTag:0];
+  }
 }
 
 - (void)awakeFromNib
@@ -116,6 +129,49 @@ static Preferences *sharedInstance = nil;
   [richTextFontNameField setRefusesFirstResponder:YES];
   [plainTextFontNameField setRefusesFirstResponder:YES];
   [plainTextEncodingPopup setRefusesFirstResponder:YES];
+}
+
+/* The controls of Preferences.gorm are not connected in the nib:
+   connect them here (called after the nib is loaded). */
+- (void)connectControls
+{
+  NSView *contentView = [[richTextFontNameField window] contentView];
+
+  setUpChoiceMatrix(deleteBackupMatrix);
+  setUpChoiceMatrix(richTextMatrix);
+  [deleteBackupMatrix setTarget:self];
+  [deleteBackupMatrix setAction:@selector(miscChanged:)];
+  [richTextMatrix setTarget:self];
+  [richTextMatrix setAction:@selector(miscChanged:)];
+  [saveFilesWritableButton setTarget:self];
+  [saveFilesWritableButton setAction:@selector(miscChanged:)];
+  [showPageBreaksButton setTarget:self];
+  [showPageBreaksButton setAction:@selector(miscChanged:)];
+  [plainTextEncodingPopup setTarget:self];
+  [plainTextEncodingPopup setAction:@selector(miscChanged:)];
+  [windowWidthField setTarget:self];
+  [windowWidthField setAction:@selector(miscChanged:)];
+  [windowWidthField setDelegate:self];
+  [windowHeightField setTarget:self];
+  [windowHeightField setAction:@selector(miscChanged:)];
+  [windowHeightField setDelegate:self];
+
+  /* "Use Default Settings" has no outlet: it is the button placed directly
+     in the window (the others are inside boxes). */
+  for (NSView *view in [contentView subviews]) {
+    if ([view isKindOfClass:[NSButton class]]
+        && view != saveFilesWritableButton && view != showPageBreaksButton
+        && [(NSButton *)view action] == NULL) {
+      [(NSButton *)view setTarget:self];
+      [(NSButton *)view setAction:@selector(revertToDefault:)];
+    }
+  }
+}
+
+/* Window size fields: take the value also when the field loses focus. */
+- (void)controlTextDidEndEditing:(NSNotification *)aNotification
+{
+  [self miscChanged:[aNotification object]];
 }
 
 static void showFontInField(NSFont *font, NSTextField *field)
@@ -184,13 +240,14 @@ static void showFontInField(NSFont *font, NSTextField *field)
     anInt = [[displayedValues objectForKey:WindowHeight] intValue];
     if (anInt < 1 || anInt > 10000)
       anInt = [[defaultValues() objectForKey:WindowHeight] intValue];
-    [windowHeightField setIntValue:[[displayedValues objectForKey:WindowHeight] intValue]];
+    [windowHeightField setIntValue:anInt];
   } else {
     [displayedValues setObject:[NSNumber numberWithInt:anInt]
                         forKey:WindowHeight];
   }
 
   [self commitDisplayedValues];
+  [Preferences saveDefaults];
 }
 
 /**** Font changing code ****/
@@ -225,6 +282,7 @@ static BOOL changingRTFFont = NO;
     showFontInField ([displayedValues objectForKey: PlainTextFont], plainTextFontNameField);
   }
   [self commitDisplayedValues];
+  [Preferences saveDefaults];
 }
 
 /**** Commit/revert etc ****/
@@ -254,8 +312,10 @@ static BOOL changingRTFFont = NO;
 
 - (void)revertToDefault:(id)sender
 {
+  [curValues release];
   curValues = [defaultValues() copy];
   [self discardDisplayedValues];
+  [Preferences saveDefaults];
 }
 
 - (void)revert:(id)sender
@@ -266,12 +326,12 @@ static BOOL changingRTFFont = NO;
 /**** Code to deal with defaults ****/
    
 #define getBoolDefault(name) \
-  {NSString *str = [defaults stringForKey:name]; \
-	  [dict setObject:str ? [NSNumber numberWithBool:[str hasPrefix:@"Y"]] : [defaultValues() objectForKey:name] forKey:name];}
+  {id obj = [defaults objectForKey:name]; \
+	  [dict setObject:[obj respondsToSelector:@selector(boolValue)] ? [NSNumber numberWithBool:[obj boolValue]] : [defaultValues() objectForKey:name] forKey:name];}
 
 #define getIntDefault(name) \
-  {NSString *str = [defaults stringForKey:name]; \
-	  [dict setObject:str ? [NSNumber numberWithInt:[str intValue]] : [defaultValues() objectForKey:name] forKey:name];}
+  {id obj = [defaults objectForKey:name]; \
+	  [dict setObject:[obj respondsToSelector:@selector(intValue)] ? [NSNumber numberWithInt:[obj intValue]] : [defaultValues() objectForKey:name] forKey:name];}
 
 + (NSDictionary *) preferencesFromDefaults
 {
