@@ -51,6 +51,8 @@ static NoteInfoWindowController *singleInstance;
   
   [noteInfoWindow layoutWindow];
   [noteInfoWindow setDelegate: self];
+  /* (100,100) put the bottom of the panel off a scaled screen */
+  [noteInfoWindow center];
 
   // We link our outlets
   creationDateField = [noteInfoWindow creationDateField];

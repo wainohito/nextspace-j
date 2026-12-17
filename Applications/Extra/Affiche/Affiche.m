@@ -418,6 +418,27 @@ static PreferencesPanelController *preferencesPanelController;
 	action: action
 	keyEquivalent: @""];
   format = [[NSFontManager sharedFontManager] fontMenu: YES];
+  // The font menu made by GNUstep has English titles: translate them here
+  {
+    NSDictionary *titles = [NSDictionary dictionaryWithObjectsAndKeys:
+      _(@"Font Panel"), @"Font Panel",
+      _(@"Italic"), @"Italic",
+      _(@"Bold"), @"Bold",
+      _(@"Heavier"), @"Heavier",
+      _(@"Lighter"), @"Lighter",
+      _(@"Larger"), @"Larger",
+      _(@"Smaller"), @"Smaller",
+      nil];
+    NSEnumerator *e = [[format itemArray] objectEnumerator];
+    id<NSMenuItem> item;
+
+    while ((item = [e nextObject]))
+      {
+	NSString *t = [titles objectForKey: [item title]];
+	if (t)
+	  [item setTitle: t];
+      }
+  }
   [note setSubmenu: format
 	forItem: [note itemWithTitle: _(@"Format")]];
   RELEASE(format);

@@ -92,18 +92,28 @@
 	 value: aFont
 	 range: NSMakeRange(0, [[title string] length])];
 
-  // FIXME - more intelligent replace
-  if ( [title size].width > (theRect.size.width - 50) )
+  // Shorten a title wider than the title bar (leaving room for the buttons)
+  if ( [title size].width > ([self bounds].size.width - 50) )
     {
-      [title replaceCharactersInRange: NSMakeRange(10, [[title string] length] - 10)
-	     withString: @"..."];
+      [title appendAttributedString: AUTORELEASE([[NSAttributedString alloc]
+		initWithString: @"..."
+		    attributes: [NSDictionary dictionaryWithObject: aFont
+						forKey: NSFontAttributeName]])];
+      while ( [[title string] length] > 4
+	      && [title size].width > ([self bounds].size.width - 50) )
+	{
+	  [title deleteCharactersInRange: NSMakeRange([[title string] length] - 4, 1)];
+	}
     }
 
+  // The title bar is the top 11 points of the view: the text is drawn
+  // from its bottom (not from the top edge, which put it outside the view)
 #ifdef MACOSX
-  [title drawAtPoint: NSMakePoint(10, theRect.size.height - 10)];
+  [title drawAtPoint: NSMakePoint(10, [self bounds].size.height - 10)];
 #else
-  [title drawAtPoint: NSMakePoint(10, theRect.size.height)];
+  [title drawAtPoint: NSMakePoint(10, [self bounds].size.height - 11)];
 #endif
+  RELEASE(title);
 }
 
 

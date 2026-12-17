@@ -45,6 +45,15 @@
   
   [thePanel layoutPanel];
   [thePanel setDelegate: self];
+  /* (100,100) put the panel partly off a scaled screen: center it.
+     (PreferencesPanel's -center returns a button, so do it by hand.) */
+  {
+    NSRect s = [[NSScreen mainScreen] visibleFrame];
+    NSRect f = [thePanel frame];
+
+    [thePanel setFrameOrigin:
+      NSMakePoint(NSMidX(s) - f.size.width / 2, NSMidY(s) - f.size.height / 2)];
+  }
 
   // We link our outlets
   fontField = [thePanel fontField];

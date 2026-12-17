@@ -58,11 +58,11 @@
   [modificationDateField setEditable: NO];
   [[self contentView] addSubview: modificationDateField];
 
-  titleLabel = [LabelWidget labelWidgetWithFrame: NSMakeRect(10,10,50,TextFieldHeight)
+  titleLabel = [LabelWidget labelWidgetWithFrame: NSMakeRect(10,10,62,TextFieldHeight)
 			    label: _(@"Title:")];
   [[self contentView] addSubview: titleLabel];
   
-  titlePopUp = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(65,10,120,ButtonHeight)];
+  titlePopUp = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(75,10,110,ButtonHeight)];
   [titlePopUp addItemWithTitle: _(@"No title")];
   [titlePopUp addItemWithTitle: _(@"First line of note")];
   [titlePopUp addItemWithTitle: _(@"Custom")];

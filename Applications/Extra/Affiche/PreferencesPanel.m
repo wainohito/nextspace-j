@@ -54,11 +54,11 @@
   NSButton *chooseFont;
 
   // Default Font
-  fontLabel = [LabelWidget labelWidgetWithFrame: NSMakeRect(10,193,50,TextFieldHeight)
+  fontLabel = [LabelWidget labelWidgetWithFrame: NSMakeRect(10,193,62,TextFieldHeight)
 			     label: _(@"Font:")];
   [[self contentView] addSubview: fontLabel];
 
-  fontField = [[NSTextField alloc] initWithFrame: NSMakeRect(65,185,240,40)];
+  fontField = [[NSTextField alloc] initWithFrame: NSMakeRect(75,185,210,40)];
   [fontField setEditable: NO];
   [fontField setSelectable: NO];
   [fontField setStringValue: @""];
@@ -66,7 +66,7 @@
   [fontField setBordered: YES];
   [[self contentView] addSubview: fontField];
 
-  chooseFont = [[NSButton alloc] initWithFrame: NSMakeRect(310,185,35,22)];
+  chooseFont = [[NSButton alloc] initWithFrame: NSMakeRect(290,185,55,22)];
   [chooseFont setTitle: _(@"Set...")];
   [chooseFont setTarget: [self windowController]];
   [chooseFont setAction: @selector(chooseFont:)];
@@ -74,11 +74,11 @@
 
 
   // Default color
-  colorLabel = [LabelWidget labelWidgetWithFrame: NSMakeRect(10,129,50,TextFieldHeight)
+  colorLabel = [LabelWidget labelWidgetWithFrame: NSMakeRect(10,129,62,TextFieldHeight)
 			    label: _(@"Color:")];
   [[self contentView] addSubview: colorLabel];
   
-  colorPopUp = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(65,127,110,ButtonHeight)];
+  colorPopUp = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(75,127,100,ButtonHeight)];
   [colorPopUp addItemWithTitle: _(@"Blue")];
   [colorPopUp addItemWithTitle: _(@"Gray")];
   [colorPopUp addItemWithTitle: _(@"Green")];
@@ -145,11 +145,11 @@
 
 
   // Default title
-  titleLabel = [LabelWidget labelWidgetWithFrame: NSMakeRect(10,12,50,TextFieldHeight)
+  titleLabel = [LabelWidget labelWidgetWithFrame: NSMakeRect(10,12,62,TextFieldHeight)
 			    label: _(@"Title:")];
   [[self contentView] addSubview: titleLabel];
   
-  titlePopUp = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(65,10,120,ButtonHeight)];
+  titlePopUp = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(75,10,110,ButtonHeight)];
   [titlePopUp addItemWithTitle: _(@"No title")];
   [titlePopUp addItemWithTitle: _(@"First line of note")];
   [titlePopUp addItemWithTitle: _(@"Custom")];
