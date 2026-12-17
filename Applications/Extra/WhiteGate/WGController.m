@@ -28,7 +28,8 @@ static NSString *const MODES[] = { @"log", @"normal", @"hard" };
 
 - (void)makeMenu
 {
-  NSMenu *menu = [[[NSMenu alloc] initWithTitle:@"WG stat"] autorelease];
+  // Not "WhiteGate": that is the menu of WhiteGate's own (Qt) windows.
+  NSMenu *menu = [[[NSMenu alloc] initWithTitle:_(@"WhiteGate Status")] autorelease];
 
   NSMenu *info = [self submenu:_(@"Info") of:menu];
   [[info addItemWithTitle:_(@"Info Panel...")
@@ -98,6 +99,7 @@ static NSString *const MODES[] = { @"log", @"normal", @"hard" };
   NSString *mode = [self mode];
   NSColor *fill;
   NSString *label;
+  NSString *tip;
   BOOL check = NO;
   NSColor *amber = [NSColor colorWithCalibratedRed:0.88 green:0.63 blue:0.13 alpha:1];
   NSColor *green = [NSColor colorWithCalibratedRed:0.23 green:0.60 blue:0.28 alpha:1];
@@ -105,25 +107,28 @@ static NSString *const MODES[] = { @"log", @"normal", @"hard" };
   NSColor *gray = [NSColor colorWithCalibratedWhite:0.55 alpha:1];
 
   if (status == nil) {
-    fill = gray, label = _(@"Not running");
+    fill = gray, label = _(@"Not running"), tip = _(@"WhiteGate isn't running");
   } else if ([mode isEqualToString:@"off"]) {
-    fill = gray, label = _(@"Off");
+    fill = gray, label = _(@"Off"), tip = _(@"Off: every app can connect anywhere");
   } else if ([self paused]) {
-    fill = gray, label = _(@"Paused");
+    fill = gray, label = _(@"Paused"), tip = _(@"Paused: nothing is blocked for now");
   } else if ([mode isEqualToString:@"log"]) {
-    fill = amber, label = _(@"Log only");
+    fill = amber, label = _(@"Log only"), tip = _(@"Log mode: recording, nothing is blocked yet");
   } else if ([[status objectForKey:@"resting"] boolValue]) {
-    fill = amber, label = _(@"Log only");
+    fill = amber, label = _(@"Log only"), tip = _(@"Recording only: no desktop to ask on");
   } else if ([mode isEqualToString:@"hard"]) {
-    fill = red, label = _(@"Strict"), check = YES;
+    fill = red, label = _(@"Strict"), tip = _(@"Strict: only allowed connections"), check = YES;
   } else {
-    fill = green, label = _(@"On"), check = YES;
+    fill = green, label = _(@"On"), tip = _(@"On: asks before new connections"), check = YES;
   }
   if (![[shield label] isEqualToString:label] || ![[shield fill] isEqual:fill] || [shield check] != check) {
     [shield setFill:fill];
     [shield setLabel:label];
     [shield setCheck:check];
     [shield setNeedsDisplay:YES];
+  }
+  if (![[shield toolTip] isEqualToString:tip]) {
+    [shield setToolTip:tip];
   }
 }
 
