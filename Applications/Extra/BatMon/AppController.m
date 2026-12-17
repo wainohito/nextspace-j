@@ -80,6 +80,20 @@
   }
 
   NSTimer *timer;
+  NSMenu *mainMenu = [NSApp mainMenu];
+  NSMenuItem *item;
+
+  /* the monitor and battery info windows had no menu items */
+  item = [mainMenu insertItemWithTitle:_(@"Battery Monitor...")
+                                action:@selector(showMonitor:)
+                         keyEquivalent:@""
+                               atIndex:1];
+  [item setTarget:self];
+  item = [mainMenu insertItemWithTitle:_(@"Battery Info...")
+                                action:@selector(showBattInfo:)
+                         keyEquivalent:@""
+                               atIndex:2];
+  [item setTarget:self];
 
   [self updateInfo:nil];
   
@@ -177,7 +191,7 @@
     if (timeRem >= 0)
         [timeLeft setStringValue:[NSString stringWithFormat:@"%dh %d\'", hours, mins]];
     else
-        [timeLeft setStringValue:@"unknown"];
+        [timeLeft setStringValue:_(@"unknown")];
     [chState setStringValue:[batModel state]];
 
     if ([batModel isUsingWattHours])
@@ -191,9 +205,18 @@
       [rateLabel setStringValue:_(@"Discharge Rate")];
 
     /* info window */
-    lifeVal = [batModel lastCapacity]/[batModel designCapacity];
-    [lifeGauge setDoubleValue:lifeVal*100];
-    [lifeGaugePercent setStringValue:[NSString stringWithFormat:@"%3.1f%%", lifeVal*100]];
+    if ([batModel designCapacity] > 0)
+      {
+        lifeVal = [batModel lastCapacity]/[batModel designCapacity];
+        [lifeGauge setDoubleValue:lifeVal*100];
+        [lifeGaugePercent setStringValue:[NSString stringWithFormat:@"%3.1f%%", lifeVal*100]];
+      }
+    else
+      {
+        /* no battery, or its design capacity is not known */
+        [lifeGauge setDoubleValue:0];
+        [lifeGaugePercent setStringValue:@"--"];
+      }
 
     [battType setStringValue:[batModel batteryType]];
     [manufacturer setStringValue:[batModel manufacturer]];

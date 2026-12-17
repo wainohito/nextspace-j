@@ -25,6 +25,7 @@
 #import <Foundation/NSObject.h>
 #import <Foundation/NSCharacterSet.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSBundle.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSEnumerator.h>
 #import <Foundation/NSFileManager.h>
@@ -123,32 +124,32 @@
   switch(batteryState)
     {
     case BMBStateUnknown:
-      s = @"Unknown";
+      s = _(@"Unknown");
       break;
     case BMBStateCharging:
-      s = @"Charging";
+      s = _(@"Charging");
       break;
     case BMBStateDischarging:
-      s = @"Discharging";
+      s = _(@"Discharging");
       break;
     case BMBStateHigh:
-      s = @"High";
+      s = _(@"High");
       break;
     case BMBStateLow:
-      s = @"Low";
+      s = _(@"Low");
       break;
     case BMBStateCritical:
-      s = @"Critical";
+      s = _(@"Critical");
       break;
     case BMBStateFull:
-      s = @"Full";
+      s = _(@"Full");
       break;
     case BMBStateMissing:
-      s = @"Missing";
+      s = _(@"Missing");
       break;
     default:
       NSLog(@"Unrecognized battery state");
-      s = @"Unrecognized";
+      s = _(@"Unrecognized");
       break;
     }
   return s;
