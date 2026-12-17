@@ -237,14 +237,14 @@ NSInteger checkURLValidity(NSString *urlString) {
 }
 
 - (void) webView:(id)webView didStartLoading:(NSURL*) url {
-  [statusField setStringValue:[NSString stringWithFormat:@"loading %@", url]];
+  [statusField setStringValue:[NSString stringWithFormat:_(@"loading %@"), url]];
 }
 
 - (void) webView:(id)webView didFinishLoading:(NSURL*) url {
   [addressField setStringValue:[url description]];
   NSString* host = [url host];
   if (!host) host = @"empty page";
-  [statusField setStringValue:[NSString stringWithFormat:@"%@ - loaded", host]];
+  [statusField setStringValue:[NSString stringWithFormat:_(@"%@ - loaded"), host]];
   
   ASSIGN(currentURL, [url description]);
 }

@@ -25,7 +25,7 @@
   
   [defaults setValue:webview forKey:@"WEBVIEW"];
   [defaults setValue:@"https://www.google.com/search?q=" forKey:@"SEARCH_ADDRESS"];
-  [defaults setValue:@"https://github.com/onflapp/gs-desktop" forKey:@"HOME_ADDRESS"];
+  [defaults setValue:@"about:blank" forKey:@"HOME_ADDRESS"];
   [defaults setValue:[NSNumber numberWithInteger:1] forKey:@"SHOW_ON_LAUNCH"];
 
   if (homeURL) {
@@ -54,6 +54,18 @@
   NSString* homeURL = [cfg valueForKey:@"AppHomeURL"];
 
   [NSApp setServicesProvider:self];
+
+  // "Show Debug..." needs the DevTools window of the old Chrome App, which
+  // cdpbridge.py does not provide: remove it from the Info menu.
+  {
+    NSMenu* info = [[[NSApp mainMenu] itemAtIndex:0] submenu];
+    NSInteger i;
+    for (i = [info numberOfItems] - 1; i >= 0; i--) {
+      if (sel_isEqual([[info itemAtIndex:i] action], @selector(showDebugWindow:))) {
+        [info removeItemAtIndex:i];
+      }
+    }
+  }
 
   if([NSApp isScriptingSupported]) {
     [NSApp initializeApplicationScripting];

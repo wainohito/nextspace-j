@@ -211,7 +211,7 @@ class Bridge:
     def chrome_args(self):
         return [self.chrome, "--user-data-dir=" + self.profile, "--no-first-run",
                 "--no-default-browser-check", "--disable-session-crashed-bubble",
-                "--disable-features=Translate",
+                "--disable-features=Translate,TranslateUI",
                 # The --app windows are reparented into WebBrowser.app's
                 # windows.  Until then the window manager maps them as normal
                 # windows: put them off screen so nothing flashes, and give
@@ -223,17 +223,33 @@ class Bridge:
     def forget_window_placement(self):
         """Chromium restores an --app window at its last saved position,
         which overrides --window-position: drop the saved positions so the
-        page windows start off screen (see chrome_args)."""
+        page windows start off screen (see chrome_args).  Also turn off the
+        translation offer: its bubble covers the page and
+        --disable-features=Translate alone does not stop it."""
         prefs = os.path.join(self.profile, "Default", "Preferences")
         try:
             with open(prefs) as f:
                 data = json.load(f)
+        except FileNotFoundError:
+            data = {}          # new profile
         except (OSError, ValueError):
             return
-        browser = data.get("browser")
-        if not isinstance(browser, dict) or "app_window_placement" not in browser:
+        if not isinstance(data, dict):
             return
-        del browser["app_window_placement"]
+        changed = False
+        browser = data.get("browser")
+        if isinstance(browser, dict) and "app_window_placement" in browser:
+            del browser["app_window_placement"]
+            changed = True
+        translate = data.get("translate")
+        if not isinstance(translate, dict):
+            translate = data["translate"] = {}
+        if translate.get("enabled") is not False:
+            translate["enabled"] = False
+            changed = True
+        if not changed:
+            return
+        os.makedirs(os.path.dirname(prefs), exist_ok=True)
         tmp = prefs + ".tmp"
         try:
             with open(tmp, "w") as f:
@@ -525,6 +541,11 @@ class View:
         elif method == "Page.frameNavigated" and not params["frame"].get("parentId"):
             self.url = params["frame"].get("url", self.url)
             self.send("ON_LOADING_START:" + self.url)
+            # Back/forward from the cache fires no load event.
+            if params.get("type") == "BackForwardCacheRestore":
+                self.send("ON_LOADING_STOP:" + self.url)
+        elif method == "Page.frameStoppedLoading" and params.get("frameId") == self.target:
+            self.send("ON_LOADING_STOP:" + self.url)
         elif method == "Page.navigatedWithinDocument":
             self.url = params.get("url", self.url)
             self.send("ON_LOADING_STOP:" + self.url)
