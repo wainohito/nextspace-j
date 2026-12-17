@@ -61,6 +61,9 @@ CORE_PATHS="Libraries OS Packaging/Sources/0_* Packaging/Sources/1_* Packaging/S
             Packaging/functions.sh Packaging/RedHat/SPECS"
 EXTRA_DIR="$ROOT/Packaging/Sources/extra"
 
+# A system on UTC gets a time zone in the system stage (asked; Asia/Tokyo by
+# default): NS_TIMEZONE=<zone> or NS_TIMEZONE=keep answers it in advance.
+#
 # Non-interactive runs can set SUDO_ASKPASS: every sudo (also in the /bin/sh
 # component scripts, which do not see bash functions) then uses "sudo -A"
 # through a wrapper put first in PATH.
@@ -244,12 +247,70 @@ install_inspectan() {
   echo "Inspectan $tag installed (the first scan is offered at the next login)."
 }
 
+# System time zone.  The NEXTSPACE-J installer (ISO) sets Asia/Tokyo with its
+# preseed; a Debian installed otherwise (a cloud or VM image, debootstrap,
+# the installer without the preseed) can be left on UTC.  Then GNUstep
+# applications, which take the user's "Local Time Zone" (copied from
+# /etc/localtime at the first login, see /etc/profile.d/nextspace.sh), and
+# the other programs (clock dockapps, date) would show UTC.  On UTC, ask
+# for the zone, Asia/Tokyo by default (without a terminal: Asia/Tokyo).
+# NS_TIMEZONE=<zone> sets that zone without asking, NS_TIMEZONE=keep keeps
+# UTC.  Not done by --update: a UTC kept on purpose stays.
+setup_timezone() {
+  local cur new ans u
+  cur=$(timedatectl show -p Timezone --value 2>/dev/null)
+  [ -n "$cur" ] || cur=$(readlink -f /etc/localtime 2>/dev/null | sed -n 's,.*/zoneinfo/,,p')
+  case "$cur" in
+    ""|UTC|Etc/UTC|Universal|Etc/Universal|Zulu|Etc/Zulu|GMT|Etc/GMT) ;;
+    *) return 0 ;;
+  esac
+  new=${NS_TIMEZONE:-}
+  [ "$new" = keep ] && return 0
+  if [ -z "$new" ]; then
+    new=Asia/Tokyo
+    if [ -t 0 ]; then
+      printf '\nThe system time zone is %s.\n' "${cur:-not set}"
+      printf 'Time zone to use (Enter: %s, "keep": keep %s): ' "$new" "${cur:-it}"
+      read -r ans || ans=
+      case "$ans" in
+        "") ;;
+        keep) return 0 ;;
+        *) new=$ans ;;
+      esac
+    fi
+  fi
+  case "$new" in
+    *..*|-*|/*) echo "Not a time zone name: $new (kept ${cur:-not set})"; return 0 ;;
+  esac
+  if [ ! -f "/usr/share/zoneinfo/$new" ]; then
+    echo "Unknown time zone: $new (kept ${cur:-not set}; see timedatectl list-timezones)"
+    return 0
+  fi
+  info "System time zone: $new (was ${cur:-not set})"
+  if ! sudo timedatectl set-timezone "$new" 2>/dev/null; then
+    sudo ln -sf "/usr/share/zoneinfo/$new" /etc/localtime
+    echo "$new" | sudo tee /etc/timezone >/dev/null
+  fi
+  # This user's "Local Time Zone" copied from the old zone at a first login
+  # follows the system (one chosen in Preferences is left alone; Login
+  # gives it to the session as TZ when it differs from the system's)
+  if [ -x /Library/bin/defaults ]; then
+    u=$(/Library/bin/defaults read NSGlobalDomain "Local Time Zone" 2>/dev/null | awk '{print $NF}' | tr -d "'")
+    case "$u" in
+      UTC|Etc/UTC|Universal|Etc/Universal|Zulu|Etc/Zulu|GMT|Etc/GMT|"$cur")
+        [ -n "$u" ] && /Library/bin/defaults write NSGlobalDomain "Local Time Zone" "$new" ;;
+    esac
+  fi
+}
+
 stage_system() {
   install_whitegate
   install_inspectan
 
   info "NEXTSPACE profile for root (Login.app runs as root)"
   (cd "$SRC" && sudo -H ./setup_user_home.sh)
+
+  [ -n "$update" ] || setup_timezone
 
   info "Time zone changes from Preferences without a password (sudo group)"
   sudo install -D -m 755 "$EXTRA_DIR/nextspace-timezone-helper" /usr/NextSpace/bin/nextspace-timezone-helper
