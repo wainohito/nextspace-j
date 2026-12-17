@@ -4,6 +4,7 @@
 
 #import <DesktopKit/NXTOpenPanel.h>
 #import <DesktopKit/NXTAlert.h>
+#import <DesktopKit/NXTSavePanel.h>
 
 #import "AppController.h"
 #import "ImageWindow.h"
@@ -87,6 +88,37 @@
   return NO;
 }
 
+// Image files in a folder (and its subfolders if "Open path recursively" is
+// set in Preferences), sorted by path.
+- (NSArray *)imageFilesInFolder:(NSString *)folder
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSArray *types = [NSImage imageFileTypes];
+  BOOL recursive = [[[NSUserDefaults standardUserDefaults] objectForKey:@"OpenRec"]
+      isEqualToString:@"YES"];
+  NSMutableArray *files = [NSMutableArray array];
+  NSArray *names;
+
+  if (recursive) {
+    names = [[fm enumeratorAtPath:folder] allObjects];
+  } else {
+    names = [fm directoryContentsAtPath:folder];
+  }
+  for (NSString *name in names) {
+    NSString *path = [folder stringByAppendingPathComponent:name];
+    BOOL isDir;
+
+    if ([[name lastPathComponent] hasPrefix:@"."]) {
+      continue;
+    }
+    if ([types containsObject:[[name pathExtension] lowercaseString]] &&
+        [fm fileExistsAtPath:path isDirectory:&isDir] && !isDir) {
+      [files addObject:path];
+    }
+  }
+  return [files sortedArrayUsingSelector:@selector(compare:)];
+}
+
 - (void)openImage:(id)sender
 {
   int result;
@@ -94,58 +126,86 @@
   NXTOpenPanel *openPanel = [NXTOpenPanel openPanel];
   NSString *pth = [[NSUserDefaults standardUserDefaults] objectForKey:@"OpenDir"];
 
-  [openPanel setCanChooseDirectories:NO];
+  // A folder opens the images in it
+  [openPanel setCanChooseDirectories:YES];
   [openPanel setAllowsMultipleSelection:NO];
   result = [openPanel runModalForDirectory:pth file:nil types:fileTypes];
 
   if (result == NSOKButton) {
+    NSFileManager *fm = [NSFileManager defaultManager];
+
     [[NSUserDefaults standardUserDefaults] setObject:[openPanel directory] forKey:@"OpenDir"];
 
-    for (NSString *imageFile in [openPanel filenames]) {
-      if (![self openImageAtPath:imageFile]) {
-        NXTRunAlertPanel(@"Error when opening file", @"Couldn't open %@", @"OK", nil, nil,
-                         imageFile);
+    for (NSString *path in [openPanel filenames]) {
+      BOOL isDir = NO;
+      NSArray *imageFiles;
+
+      if ([fm fileExistsAtPath:path isDirectory:&isDir] && isDir) {
+        imageFiles = [self imageFilesInFolder:path];
+      } else {
+        imageFiles = @[ path ];
+      }
+      for (NSString *imageFile in imageFiles) {
+        if (![self openImageAtPath:imageFile]) {
+          NXTRunAlertPanel(_(@"Error when opening file"), _(@"Couldn't open %@"), _(@"OK"), nil,
+                           nil, imageFile);
+        }
       }
     }
   }
 }
 
+// The file format follows the extension given (TIFF if none or unknown).
 - (void)saveImageAs:(id)sender
 {
   NXTSavePanel *savePanel = [NXTSavePanel new];
+  NSWindow *keyWindow = [NSApp keyWindow];
   NSString *fileName;
+  NSString *extension;
+  NSBitmapImageFileType fileType;
+  NSDictionary *properties = nil;
 
-  if (savePanel) {
-    NSWindow *keyWindow = [NSApp keyWindow];
-
-    [savePanel runModal];
-    fileName = [savePanel filename];
-    if (fileName && [fileName length] > 0) {
-      NSString *pathExtension = [fileName pathExtension];
-      if (pathExtension.length == 0) {
-        fileName = [fileName stringByAppendingPathExtension:@"tiff"];
-      } else {
-        fileName =
-            [[fileName stringByDeletingPathExtension] stringByAppendingPathExtension:@"tiff"];
-      }
-    }
-
-    for (ImageWindow *win in imageWindows) {
-      if (win.window == keyWindow) {
-        // NSData *data = [win.image TIFFRepresentation];
-        NSBitmapImageRep *imgRep = [[win.image representations] objectAtIndex:0];
-        NSData *data = [imgRep representationUsingType:NSPNGFileType properties:nil];
-        if (data) {
-          [data writeToFile:fileName atomically:NO];
-        } else {
-          NSLog(@"Can't save image - no data found!");
-        }
-        break;
-      }
-    }
-
+  if (savePanel == nil) {
+    return;
+  }
+  [savePanel setTitle:_(@"Save Image As")];
+  if ([savePanel runModal] != NSOKButton) {
     [savePanel release];
-    savePanel = nil;
+    return;
+  }
+  fileName = [savePanel filename];
+  [savePanel release];
+  if ([fileName length] == 0) {
+    return;
+  }
+
+  extension = [[fileName pathExtension] lowercaseString];
+  if ([extension isEqualToString:@"png"]) {
+    fileType = NSPNGFileType;
+  } else if ([extension isEqualToString:@"jpg"] || [extension isEqualToString:@"jpeg"]) {
+    fileType = NSJPEGFileType;
+    properties = @{NSImageCompressionFactor : @0.9};
+  } else if ([extension isEqualToString:@"gif"]) {
+    fileType = NSGIFFileType;
+  } else if ([extension isEqualToString:@"tif"] || [extension isEqualToString:@"tiff"]) {
+    fileType = NSTIFFFileType;
+  } else {
+    fileType = NSTIFFFileType;
+    fileName = [fileName stringByAppendingPathExtension:@"tiff"];
+  }
+
+  for (ImageWindow *win in imageWindows) {
+    if (win.window == keyWindow) {
+      NSBitmapImageRep *imgRep =
+          [NSBitmapImageRep imageRepWithData:[win.image TIFFRepresentation]];
+      NSData *data = [imgRep representationUsingType:fileType properties:properties];
+
+      if (data == nil || [data writeToFile:fileName atomically:YES] == NO) {
+        NXTRunAlertPanel(_(@"Save Image As"), _(@"Couldn't save %@"), _(@"OK"), nil, nil,
+                         fileName);
+      }
+      break;
+    }
   }
 }
 

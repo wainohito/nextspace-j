@@ -52,7 +52,7 @@
     [textField setEditable:NO];
     [textField setBezeled:NO];
     [textField setDrawsBackground:NO];
-    [textField setStringValue:@"Cache size:"];
+    [textField setStringValue:NSLocalizedString(@"Cache size:", @"")];
     [box addSubview:textField];
     RELEASE(textField);
 
@@ -97,13 +97,13 @@
 
     button = [matrix cellAtRow:0 column:0];
     [button setTag:0];
-    [button setStringValue:@"Reset"];
+    [button setTitle:NSLocalizedString(@"Reset", @"")];
     [button setBordered:YES];
     [button setButtonType:NSMomentaryPushButton];
 
     button = [matrix cellAtRow:0 column:1];
     [button setTag:1];
-    [button setStringValue:@"Set"];
+    [button setTitle:NSLocalizedString(@"Set", @"")];
     [button setBordered:YES];
     [button setButtonType:NSMomentaryPushButton];
   }
