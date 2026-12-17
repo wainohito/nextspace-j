@@ -41,17 +41,38 @@ Application Controller
   [panel setBecomesKeyOnlyIfNeeded:YES];
 }
 
-- (NSDictionary*) parseURL:(NSURL*) url 
+// NEXTSPACE-J: "notmon://command?name=value&..." or "notmon://command/?..."
+// is parsed by hand: NSURL refuses a query right after the host and
+// characters that are not escaped.  Values are %-decoded (UTF-8).
+- (NSString*) commandOfURL:(NSString*) str
+{
+  NSString* rest = [str substringFromIndex:[@"notmon:" length]];
+  NSRange q;
+
+  while ([rest hasPrefix:@"/"]) rest = [rest substringFromIndex:1];
+  q = [rest rangeOfString:@"?"];
+  if (q.location != NSNotFound) rest = [rest substringToIndex:q.location];
+  while ([rest hasSuffix:@"/"]) rest = [rest substringToIndex:[rest length] - 1];
+
+  return rest;
+}
+
+- (NSDictionary*) parseURL:(NSString*) str
 {
   NSMutableDictionary* dict = [NSMutableDictionary dictionary];
-  NSArray* ls = [[url query]componentsSeparatedByString:@"&"];
+  NSRange q = [str rangeOfString:@"?"];
+  NSArray* ls;
+
+  if (q.location == NSNotFound) return dict;
+  ls = [[str substringFromIndex:NSMaxRange(q)] componentsSeparatedByString:@"&"];
 
   for (NSString* it in ls) {
     NSRange r = [it rangeOfString:@"="];
     if (r.location != NSNotFound) {
       NSString* name = [it substringToIndex:r.location];
       NSString* value = [it substringFromIndex:r.location+1];
-      [dict setValue:value forKey:name];
+      NSString* decoded = [value stringByReplacingPercentEscapesUsingEncoding:NSUTF8StringEncoding];
+      [dict setValue:(decoded ? decoded : value) forKey:name];
     }
   }
 
@@ -88,52 +109,47 @@ Application Controller
             openFile:(NSString *)fileName
 {
   if ([fileName hasPrefix:@"notmon:"]) {
-    NSURL* url = [NSURL URLWithString:fileName];
-    if (!url) {
-      NSLog(@"unable to parse URL [%@]", fileName);
-      return YES;
-    }
+    NSString* command = [self commandOfURL:fileName];
 
-    if ([[url host] isEqualToString:@"show-panel"]) {
-      NSDictionary* dict = [self parseURL:url];
+    if ([command isEqualToString:@"show-panel"]) {
+      NSDictionary* dict = [self parseURL:fileName];
       NSString* title = [dict valueForKey:@"title"];
       NSString* info = [dict valueForKey:@"info"];
       NSTimeInterval delay = (NSTimeInterval)[[dict valueForKey:@"delay"] integerValue];
       if (delay <= 0) delay = 5;
-      NSLog(@"show:%@", dict);
 
-      [self showPanelWithTitle:title info:info];
+      [self showPanelWithTitle:title info:info delay:delay];
     }
-    else if ([[url host] isEqualToString:@"show-modal-panel"]) {
-      NSDictionary* dict = [self parseURL:url];
+    else if ([command isEqualToString:@"show-modal-panel"]) {
+      NSDictionary* dict = [self parseURL:fileName];
       NSString* title = [dict valueForKey:@"title"];
       NSString* info = [dict valueForKey:@"info"];
       NSTimeInterval delay = (NSTimeInterval)[[dict valueForKey:@"delay"] integerValue];
       if (delay <= 0) delay = 5;
-      NSLog(@"show:%@", dict);
 
       [self showModalPanelWithTitle:title info:info delay:delay];
     }
-    else if ([[url host] isEqualToString:@"hide-panel"]) {
-      NSLog(@"hide");
+    else if ([command isEqualToString:@"hide-panel"]) {
       [self hidePanelAfter:0];
     }
-    else if ([[url host] isEqualToString:@"show-message"]) {
-      NSDictionary* dict = [self parseURL:url];
+    else if ([command isEqualToString:@"show-message"]) {
+      NSDictionary* dict = [self parseURL:fileName];
       NSString* title = [dict valueForKey:@"title"];
       NSString* info = [dict valueForKey:@"info"];
-      NSLog(@"show:%@", dict);
 
       [self showMessageWithTitle:title info:info];
     }
-    else if ([[url host] isEqualToString:@"show-console"]) {
-      NSDictionary* dict = [self parseURL:url];
+    else if ([command isEqualToString:@"show-console"]) {
+      NSDictionary* dict = [self parseURL:fileName];
       NSString* cmd = [dict valueForKey:@"cmd"];
       NSString* arg = [dict valueForKey:@"arg"];
-      NSLog(@"console:%@", dict);
 
       [self showConsoleWithCommand:cmd argument:arg];
     }
+    else {
+      NSLog(@"unknown command in URL [%@]", fileName);
+    }
+    return YES;
   }
 
   return NO;
