@@ -22,6 +22,14 @@ animated in redundant ways to make it look even more attractive, and
 themeability provides for a way of adapting its appearance to that of 
 the rest of your desktop.
 
+NEXTSPACE-J: notes also hold Japanese.  A Japanese character (JIS X
+0208) takes two character cells and is drawn with a 10-dot font of the
+xfonts-mplus package (M+ BITMAP FONTS); half-width katakana take one.
+Type it through the input method of XMODIFIERS (fcitx5 with mozc in
+NEXTSPACE-J), paste it, or give it to B<--add>.  The data file is of
+revision 7: older ones are converted when read, and an older
+B<wmpinboard> can't read it.
+
 =head2 What wmpinboard ISN'T
 
 Clearly, B<wmpinboard> doesn't allow you to keep an unlimited number of 

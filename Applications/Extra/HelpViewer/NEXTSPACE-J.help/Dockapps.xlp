@@ -51,7 +51,7 @@ GTK 3 で作られた wmressel、wmshutdown、wmstickynotes は、/usr/local/bin
 </section>
 <section name="既知の問題と注意">
 <ul>
-<li>wmpinboard のメモには日本語を書けません (英数字と、é などの西欧の文字だけです)。</li>
+<li>wmpinboard のメモの日本語は 10 ドットの小さなフォントで描かれるので、画数の多い漢字は細部がつぶれます。1 行は全角 5 文字までです。</li>
 <li>wmgtemp と wmtemp は、温度センサーが見つからないとすぐに終了します (仮想マシンなどでは動きません)。</li>
 <li>wmwave と wmwifi は、無線 LAN がないと意味のある表示になりません。wmbattery は、電池がないと 00% のままです。</li>
 <li>wmshutdown は、Workspace のログアウトを通らずに電源を切ります。保存していない作業が失われることがあります。</li>

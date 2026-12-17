@@ -162,6 +162,14 @@ set to explicitly remind you of things.  Above all, \fBwmpinboard\fR is
 animated in redundant ways to make it look even more attractive, and 
 themeability provides for a way of adapting its appearance to that of 
 the rest of your desktop.
+.PP
+\s-1NEXTSPACE-J:\s0 notes also hold Japanese.  A Japanese character (\s-1JIS\s0 X
+0208) takes two character cells and is drawn with a 10-dot font of the
+xfonts-mplus package (M+ \s-1BITMAP\s0 \s-1FONTS\s0); half-width katakana take one.
+Type it through the input method of \s-1XMODIFIERS\s0 (fcitx5 with mozc in
+\s-1NEXTSPACE-J\s0), paste it, or give it to \fB\-\-add\fR.  The data file is of
+revision 7: older ones are converted when read, and an older
+\fBwmpinboard\fR can't read it.
 .Sh "What wmpinboard \s-1ISN\s0'T"
 .IX Subsection "What wmpinboard ISN'T"
 Clearly, \fBwmpinboard\fR doesn't allow you to keep an unlimited number of 

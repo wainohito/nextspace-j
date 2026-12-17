@@ -22,7 +22,7 @@ void redraw_window(void);
 void set_mask(int);
 void init_xlocale(void);
 Window create_win(void);
-void cb_copy(const char*, int);
+void cb_copy(const cell_t*, int);  /* NEXTSPACE-J: cells */
 void handle_SelectionRequest(XSelectionRequestEvent *rq);
 void cb_paste(int, int);
 void cb_paste_external(Window, unsigned, int, int, int, int);

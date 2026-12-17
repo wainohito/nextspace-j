@@ -9,7 +9,8 @@ wmpinboard_SOURCES = memcmp.c \
 	misc.c misc.h \
 	notes.c notes.h \
 	wmpinboard.c wmpinboard.h \
-	xmisc.c xmisc.h
+	xmisc.c xmisc.h \
+	jtext.c jtext.h
 wmpinboard_CFLAGS = -g
 
 EXTRA_wmpinboard_SOURCES = \

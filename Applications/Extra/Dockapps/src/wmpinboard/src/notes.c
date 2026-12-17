@@ -16,6 +16,7 @@
 #include "misc.h"
 #include "xmisc.h"
 #include "notes.h"
+#include "jtext.h"  /* NEXTSPACE-J */
 
 #ifdef HAVE_STRING_H
 #include <string.h>
@@ -72,8 +73,8 @@ add_note()
       }
   } while (!j && --rep);
 
-  memset(ndata[n].text, 32, 59);
-  ndata[n].text[59] = '\0';
+  cells_fill(ndata[n].text, ' ', 59);  /* NEXTSPACE-J: cells */
+  ndata[n].text[59] = 0;
   ndata[n].cursor = 0;
   memset(ndata[n].sketch, 0, 512);
   memset(ndata[n].creases, 0, 32);
@@ -136,7 +137,7 @@ note_empty(int note)
   char *ptr = ndata[note].sketch;
   int i;
 
-  if (!string_empty(ndata[note].text, 0)) return 0;
+  if (!cells_empty(ndata[note].text, 0)) return 0;  /* NEXTSPACE-J */
   for (i = 0; i < 511; i++, ptr++)  /* last byte ignored */
     if (*ptr) return 0;
   return 1;
@@ -208,21 +209,27 @@ selected_note(int x, int y)
  * prints a letter identified by a note and a position in its text string, and
  * overlays it by a possible sketch if sketch has a true value
  */
+/*
+ * NEXTSPACE-J: a double-width character is drawn over its two cells, from
+ * either of them (see jtext.c)
+ */
 void
 print_letter(int note, int letter, int sketch)
 {
-  int a = 2+6*(letter%10), b = 2+10*(letter/10);
+  int a, b, w;
 
-
+  letter = cell_start(note, letter);
+  a = 2+6*(letter%10);
+  b = 2+10*(letter/10);
+  w = cell_is_wide(ndata[note].text[letter]) ? 12 : 6;
   if (sketch) {
-    XFillRectangle(display, app, fillGC, a, b, 6, 10);
+    XFillRectangle(display, app, fillGC, a, b, w, 10);
 #ifdef CREASES
-    render_edit_wear_area(note, a, b, 6, 10);
+    render_edit_wear_area(note, a, b, w, 10);
 #endif
-    draw_sketch_area(note, a, b, 6, 10);
+    draw_sketch_area(note, a, b, w, 10);
   }
-  XDrawString(display, app, fontGC, a, b + font->ascent,
-    &ndata[note].text[letter], 1);
+  draw_cell(ndata[note].text[letter], a, b);
 }
 
 /*
@@ -233,7 +240,23 @@ print_text(int note)
 {
   int i;
 
-  for (i = 0; i < 59; i++) print_letter(note, i, 0);
+  for (i = 0; i < 59; i++)
+    if (ndata[note].text[i] != CELL_CONT)  /* NEXTSPACE-J */
+      print_letter(note, i, 0);
+}
+
+/*
+ * NEXTSPACE-J: redraws a note's entire text with its sketch (after an edit
+ * that may have moved double-width characters)
+ */
+void
+redraw_text(int note)
+{
+  int i;
+
+  for (i = 0; i < 59; i++)
+    if (ndata[note].text[i] != CELL_CONT)
+      print_letter(note, i, 1);
 }
 
 /*
@@ -398,28 +421,34 @@ render_abar(int note)
  * opposed to raw data); returns a malloc()ed string that has to be freed
  * later on!
  */
-char*
+/*
+ * NEXTSPACE-J: returns cells (with CELL_CONT after a double-width
+ * character, see jtext.c); a line break between two Japanese characters
+ * is not replaced by a space (Japanese is written without them)
+ */
+cell_t*
 cook(int note, int pos, int len)
 {
-  char *s, *t;
+  cell_t *s, *t;
   int i;
 
-  s = smalloc(70);
+  s = smalloc(70 * sizeof(cell_t));
   for (t = s, i = pos; i < (pos+len > 59 ? 59 : pos+len); i++) {
-    if (!string_empty(&ndata[note].text[i], (i >= 50 ? 59 : 10*(i/10+1))-i))
+    if (!cells_empty(&ndata[note].text[i], (i >= 50 ? 59 : 10*(i/10+1))-i))
     {
-      if (t > s && !(i%10) && t[-1] != ' ' && t[-1] != '-')
+      if (t > s && !(i%10) && t[-1] != ' ' && t[-1] != '-' &&
+        !(t[-1] == CELL_CONT && cell_is_wide(ndata[note].text[i])))
         *t++ = ' ';  /* replace virtual newlines by spaces */
       if ((t > s && (ndata[note].text[i] != ' ' || t[-1] != ' ') &&
         !(t[-1] == '-'
-        && string_empty(&ndata[note].text[10*(i/10)], i%10+1))) ||
+        && cells_empty(&ndata[note].text[10*(i/10)], i%10+1))) ||
         (t == s && ndata[note].text[i] != ' '))
       {
         *t++ = ndata[note].text[i];
       }
     }
   }
-  *t = '\0';
+  *t = 0;
   return s;
 }
 
@@ -429,7 +458,8 @@ cook(int note, int pos, int len)
 void
 dump_notes(int cooked)
 {
-  char *s, *t;
+  cell_t *cs;
+  char *s;
   int c = 0, i, alarms;
 
   /* determine if any notes have alarms configured */
@@ -440,11 +470,10 @@ dump_notes(int cooked)
   for (; c < 4; c++)
     for (i = 0; i < notes_count; i++)
       if (c_group[ndata[i].col] == c) {
-        s = cooked ? cook(i, 0, 59) : ndata[i].text;
-        /* NEXTSPACE-J: in the terminal's encoding (see latin1_convert) */
-        t = latin1_convert(s, 1);
-        if (cooked) free(s);
-        s = t ? t : strdup("?");
+        /* NEXTSPACE-J: in the terminal's encoding (see jtext.c) */
+        cs = cooked ? cook(i, 0, 59) : cells_dup(ndata[i].text, 59);
+        s = cells_to_mb(cs, -1, 0);
+        free(cs);
         if (alarms) {  /* any alarms set at all? */
           if (ndata[i].a_flags & ALARM_ON) {
             explode_time(i);
@@ -746,7 +775,7 @@ check_occasion(int d, int m, int y)
       memcpy(&ndata[note].sketch[256], sketch0, 256);
       s = csarbmel(
         "EWCLMO EotmwipbnaodrhTnaskf rortiygni  tuo!t               ");
-      strcpy(ndata[note].text, s);
+      cells_from_ascii(ndata[note].text, s);  /* NEXTSPACE-J */
       free(s);
       ndata[note].cursor = 50;
       state.state_bits |= 1;
@@ -760,7 +789,7 @@ check_occasion(int d, int m, int y)
       memcpy(ndata[note].sketch, sketch1, 512);
       s = csarbmel(
         "          A M REYR    MXSA      T  O    Y UO !             ");
-      strcpy(ndata[note].text, s);
+      cells_from_ascii(ndata[note].text, s);  /* NEXTSPACE-J */
       free(s);
       state.state_bits |= 2;
     }
@@ -772,7 +801,7 @@ check_occasion(int d, int m, int y)
       ndata[note].sketch[511] = 0x01;
       s = csarbmel(
         "nOeca agni aeyrah saapssde.. .A ynaw,y  A H PAYP  EN WEYRA!");
-      strcpy(ndata[note].text, s);
+      cells_from_ascii(ndata[note].text, s);  /* NEXTSPACE-J */
       free(s);
       state.state_bits |= 4;
     }
@@ -784,11 +813,16 @@ check_occasion(int d, int m, int y)
  * pastes <text> into note #<note>, starting at <offset>; returns the serial
  * number of the character right after the pasted string's end; overwrites
  * previous contents; tries to word-wrap unless <raw> has a true value
+ *
+ * NEXTSPACE-J: <s> is cells (CELL_CONT in it is skipped: put_cell() puts the
+ * right half of a double-width character, on the next line if it does not
+ * fit); a "word" longer than a line (Japanese has no spaces) is not moved
+ * to the next line, as it is broken anyway
  */
 int
-paste_string(int note, int offset, const char *s, int raw)
+paste_string(int note, int offset, const cell_t *s, int raw)
 {
-  const char *t;
+  const cell_t *t;
   int i, j;
 
   if (!raw) {  /* paste "cooked" */
@@ -797,58 +831,58 @@ paste_string(int note, int offset, const char *s, int raw)
       for (t = s; *t && (t == s || *t == '-' || *(t-1) != '-') &&
         *t != ' ' && *t != '\t' && *t != '\n'; t++);
       j = t-s;
-      if (i < 50 && i%10 && i/10 != (i+j-1)/10) i = (i/10+1)*10;  /* next l.? */
+      if (i < 50 && i%10 && i/10 != (i+j-1)/10 && j <= 10)
+        i = (i/10+1)*10;  /* next l.? */
       if (j && i <= 58) {
-        if (i+j >= 58) {  /* word too long for note? */
-          strncpy(&ndata[note].text[i], s, 59-i);
-          i = 59;
-        } else {
-          strncpy(&ndata[note].text[i], s, j);
-          i += j;
-        }
+        for (; s < t && i < 59; s++)
+          if (*s != CELL_CONT) i = put_cell(note, i, *s);
+        if (s < t) i = 59;  /* word too long for note */
         if (*(t-1) != '-' && i%10) i++;  /* insert blank? */
         s = t;
       }
     }
+    if (i > 59) i = 59;
     if (ndata[note].text[i] == ' ')  /* place cursor right after the text */
       for (; i > offset && ndata[note].text[i-1] == ' '; i--);
     return i;
   } else {  /* paste raw */
-    i = strlen(s);
-    if (offset+i > 59) i = 59-offset;
-    strncpy(&ndata[note].text[offset], s, i);
-    return offset+i;
+    for (i = offset; *s && i < 59; s++)
+      if (*s != CELL_CONT) i = put_cell(note, i, *s);
+    return i;
   }
 }
 
 /*
  * pastes <data> into note #<note> at offset <pos>, inserting if <ins>,
  * word-wrapping unless <raw>
+ *
+ * NEXTSPACE-J: cells; the text after <pos> is saved from <pos> on (it was
+ * cooked from the start of the note and then taken from <pos> of that)
  */
 void
-paste(int note, int pos, const char *data, int ins, int raw)
+paste(int note, int pos, const cell_t *data, int ins, int raw)
 {
-  char *s = 0;
+  cell_t *s = 0;
   int i;
 
+  pos = cell_start(note, pos);
   if (ins) {
-    if (raw) {
-      s = smalloc(60);
-      strcpy(s, ndata[note].text);
-    } else {
+    if (raw)
+      s = cells_dup(&ndata[note].text[pos], 59-pos);
+    else
       /* want to wrap subsequent text later, so we have to save it cooked */
-      s = cook(note, 0, 59);
-    }
-    memset(&ndata[note].text[pos], ' ', 59-pos);
+      s = cook(note, pos, 59-pos);
+    cells_fill(&ndata[note].text[pos], ' ', 59-pos);
   } else
-    memset(&ndata[note].text[pos], ' ', pos+strlen(data) > 59 ? 59-pos :
-      strlen(data));
+    cells_fill(&ndata[note].text[pos], ' ', pos+cells_len(data) > 59 ? 59-pos :
+      cells_len(data));
   i = paste_string(note, pos, data, raw);
   if (ins) {
-    if (i <= 58) paste_string(note, i, &s[pos], raw);
+    if (i <= 58) paste_string(note, i, s, raw);
     free(s);
   }
   ndata[note].cursor = i > 58 ? 58 : i;
+  fix_text(note);
 }
 
 /*

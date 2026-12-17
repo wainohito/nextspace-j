@@ -26,6 +26,7 @@ void   render_note(int);
 int    selected_note(int, int);
 void   print_letter(int, int, int);
 void   print_text(int);
+void   redraw_text(int);  /* NEXTSPACE-J */
 void   shift_string(int, int, int, int, int);
 void   draw_sketch_area(int, int, int, int, int);
 int    bbar_button(int, int);
@@ -34,12 +35,11 @@ void   init_edit_mode(int);
 void   render_abar_number(int);
 void   render_abar_switches(int);
 void   render_abar(int);
-char   *cook(int, int, int);
+cell_t *cook(int, int, int);  /* NEXTSPACE-J: cells */
 void   dump_notes(int);
-char   *latin1_convert(const char*, int);  /* NEXTSPACE-J, wmpinboard.c */
 int    char_at(int, int, int);
-int    paste_string(int, int, const char*, int);
-void   paste(int, int, const char*, int, int);
+int    paste_string(int, int, const cell_t*, int);  /* NEXTSPACE-J: cells */
+void   paste(int, int, const cell_t*, int, int);
 int    check_time();
 void   explode_time(int);
 void   implode_time(int);

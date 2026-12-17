@@ -160,6 +160,7 @@ APPS_RUN_DEPS="
     xserver-xorg-input-synaptics
     xfonts-100dpi
     xfonts-base
+    xfonts-mplus
     x11-xkb-utils
     x11-xserver-utils
     unzip

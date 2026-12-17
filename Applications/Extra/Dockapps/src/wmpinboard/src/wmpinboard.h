@@ -66,10 +66,22 @@ typedef enum {
   ALARM_DATE = 1<<1
 } alarm_flags_e;
 
+/*
+ * NEXTSPACE-J: a note's text is 10x6 cells (the last one unused) of 16 bits
+ * each instead of bytes, so that it can hold Japanese.  A cell below 0x100 is
+ * a character of the note's font (Latin-1 by default), drawn 6x10 as before;
+ * U+FF61..U+FF9F (half-width katakana) is drawn 6x10 with a JIS X 0201 font;
+ * any other value is a Unicode character of JIS X 0208, drawn 12x10 with a
+ * JIS X 0208 font over two cells: the character, then CELL_CONT.  See
+ * jtext.c.  Data file revision 7 (older ones are converted when read).
+ */
+typedef unsigned short cell_t;
+#define CELL_CONT 0xffff  /* right half of a double-width character */
+
 typedef struct {
   int col;
   int x, y;
-  char text[10*6];
+  cell_t text[10*6];  /* NEXTSPACE-J: was char */
   int cursor;
   char sketch[(64/8)*64];   /* bitfield; last byte used for other purposes... */
   char creases[(16/8)*16];  /* lower-res bitfield representing creases */
@@ -132,6 +144,7 @@ extern GC normalGC, fontGC, fillGC;
 extern GC creaseGC;
 #endif
 extern XFontStruct *font;
+extern XFontStruct *jfont, *kfont;  /* NEXTSPACE-J: JIS X 0208, X 0201 */
 
 extern const char c_group[C_NUM];
 extern int notes_count;

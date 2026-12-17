@@ -157,6 +157,7 @@ APPS_RUN_DEPS="
     xserver-xorg-input-synaptics
     xfonts-100dpi
     xfonts-base
+    xfonts-mplus
     xserver-xorg-video-vmware
     xserver-xorg-video-intel
     x11-xkb-utils

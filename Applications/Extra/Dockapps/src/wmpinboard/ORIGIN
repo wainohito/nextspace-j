@@ -6,4 +6,20 @@ https://github.com/bbidulock/wmpinboard
 The license is that of the program (see debian/copyright); debian/ is kept
 as Debian has it, for the origin, the copyright and the patches.
 
-Changed for NEXTSPACE-J (marked NEXTSPACE-J in the source): src/notes.c src/notes.h src/wmpinboard.c 
+Changed for NEXTSPACE-J (marked NEXTSPACE-J in the source): src/notes.c
+src/notes.h src/wmpinboard.c src/wmpinboard.h src/xmisc.c src/xmisc.h
+src/Makefile.am man/wmpinboard.pod man/wmpinboard.1; added: src/jtext.c
+src/jtext.h (written for NEXTSPACE-J, under the program's license, GPL2).
+
+Japanese (NEXTSPACE-J): a note's text is 16-bit cells instead of bytes; a
+Japanese character (JIS X 0208) takes two cells and is drawn 12x10 with the
+10-dot M+ gothic font of the Debian package xfonts-mplus, half-width katakana
+one cell (its JIS X 0201 font); Latin-1 is drawn with the 6x10 font as
+before.  Input through XIM (the input method of XMODIFIERS), --add, --dump
+and the X selection (UTF8_STRING) convert from and to the locale's encoding.
+The data file is of revision 7 ("WMPB7"); older ones are converted when read.
+No font is included: xfonts-mplus is a dependency (Packaging/Sources/
+debian-1[23].deps.sh).  Its license (M+ BITMAP FONTS, Coz Morishita): "These
+fonts are free software.  Unlimited permission is granted to use, copy, and
+distribute it, with or without modification, either commercially and
+noncommercially.  THESE FONTS ARE PROVIDED "AS IS" WITHOUT WARRANTY."

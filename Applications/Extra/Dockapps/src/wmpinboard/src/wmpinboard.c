@@ -14,6 +14,7 @@
 #include <sys/time.h>
 
 #include <X11/Xlib.h>
+#include <X11/Xatom.h>  /* NEXTSPACE-J */
 #include <X11/Xutil.h>
 #include <X11/cursorfont.h>
 #include <X11/keysym.h>
@@ -24,6 +25,7 @@
 #include "misc.h"
 #include "notes.h"
 #include "xmisc.h"
+#include "jtext.h"  /* NEXTSPACE-J */
 #include <errno.h>
 #include <iconv.h>
 #include <langinfo.h>
@@ -151,7 +153,21 @@ s_unblock()
  *   4 = v0.10+: added <theme>
  *   5 = v0.99: added <counter>
  *   6 = v0.99.1: added <alarm_cmd>, <data_t.a_{time,flags}>
+ *   7 = NEXTSPACE-J: <data_t.text> of 16-bit cells (Japanese, see jtext.c);
+ *       older files are converted when read (a byte becomes a cell)
  */
+
+/* NEXTSPACE-J: data_t up to revision 6 */
+typedef struct {
+  int col;
+  int x, y;
+  char text[10*6];
+  int cursor;
+  char sketch[(64/8)*64];
+  char creases[(16/8)*16];
+  time_t a_time;
+  unsigned char a_flags;
+} data6_t;
 int
 notes_io(int save)
 {
@@ -164,12 +180,12 @@ notes_io(int save)
   static const int size_6 = sizeof(struct { int a, b, c; char d[60]; int e;
     char f[512]; char g[32]; time_t h; char i; });
   static const char *ext = ".new";
-  static const char *header = "WMPB6";  /* data file header */
+  static const char *header = "WMPB7";  /* data file header (NEXTSPACE-J) */
   char s[STRING_BUF_SIZE];
   char t[STRING_BUF_SIZE];
   FILE *file;
   int pid = (int) getpid();
-  static int sizes[7];
+  static int sizes[8];
   sizes[0] = size_0;
   sizes[1] = size_1;
   sizes[2] = size_2;
@@ -177,6 +193,7 @@ notes_io(int save)
   sizes[4] = size_2;
   sizes[5] = size_2;
   sizes[6] = size_6;
+  sizes[7] = sizeof(data_t);  /* NEXTSPACE-J */
 
   s_block();
 
@@ -239,7 +256,7 @@ notes_io(int save)
     /* file format revision check */
     s[5] = '\0';
     rev = strtol(&s[4], 0, 10);
-    if (rev > 6) {
+    if (rev > 7) {  /* NEXTSPACE-J: 7 */
       fprintf(stderr, "Fatal error: The data file seems to have been created "
         "by a more recent version\nof wmpinboard.  Try and find a newer "
         "release, or remove `~%s'\nand lose all existing notes.\n",
@@ -276,8 +293,32 @@ notes_io(int save)
       state.counter = 0;
 
     notes_count = 0;
-    while (notes_count < MAX_NOTES)
-      if (fread(&ndata[notes_count], sizes[rev], 1, file)) {
+    while (notes_count < MAX_NOTES) {
+      data6_t old;  /* NEXTSPACE-J: an older record is converted */
+      data_t *d = &ndata[notes_count];
+      int ok, k;
+
+      if (rev >= 7)
+        ok = fread(d, sizes[rev], 1, file);
+      else {
+        memset(&old, 0, sizeof(old));
+        ok = fread(&old, sizes[rev], 1, file);
+        if (ok) {
+          memset(d, 0, sizeof(*d));
+          d->col = old.col;
+          d->x = old.x;
+          d->y = old.y;
+          for (k = 0; k < 59; k++)
+            d->text[k] = old.text[k] ? (unsigned char) old.text[k] : ' ';
+          d->text[59] = 0;
+          d->cursor = old.cursor;
+          memcpy(d->sketch, old.sketch, sizeof(d->sketch));
+          memcpy(d->creases, old.creases, sizeof(d->creases));
+          d->a_time = old.a_time;
+          d->a_flags = old.a_flags;
+        }
+      }
+      if (ok) {
         switch (rev) {
           case 0:
             ndata[notes_count].cursor = 0;
@@ -291,9 +332,11 @@ notes_io(int save)
             ndata[notes_count].a_time = -1;
             ndata[notes_count].a_flags = ALARM_DATE;
           default:
+            fix_text(notes_count);  /* NEXTSPACE-J: sane cells */
             notes_count++;
         }
       } else break;
+    }
     if (!state.counter) state.counter = notes_count;
     fclose(file);
     state.alarm.time = -1;
@@ -672,47 +715,11 @@ set_kbfocus(int get_it)
  * takes an action as specified by <type> (for command-line options affection
  * notes rather than interactive behavior)
  */
-/*
- * NEXTSPACE-J: a note holds Latin-1 characters only (its font has nothing
- * else).  The text of --add, given in the terminal's encoding (UTF-8), was
- * stored byte by byte: "\303\251" (e acute) became two odd characters and
- * Japanese a row of them.  It is now converted to Latin-1 and refused when
- * that is not possible; --dump converts the notes back to the terminal's
- * encoding.  <dir> 0: terminal -> Latin-1, 1: Latin-1 -> terminal.  The
- * result is to be freed; 0 if <s> has characters Latin-1 does not have.
- */
-char *
-latin1_convert(const char *s, int dir)
-{
-  const char *codeset;
-  iconv_t cd;
-  size_t in_left = strlen(s), out_left = 4*in_left + 1;
-  char *in = (char*) s, *out, *res;
-
-  setlocale(LC_CTYPE, "");
-  codeset = nl_langinfo(CODESET);
-  cd = dir ? iconv_open(codeset, "ISO-8859-1")
-           : iconv_open("ISO-8859-1", codeset);
-  if (cd == (iconv_t) -1) return strdup(s);
-  res = out = malloc(out_left);
-  if (!res) die("Out of memory.");
-  if (iconv(cd, &in, &in_left, &out, &out_left) == (size_t) -1 ||
-      iconv(cd, 0, 0, &out, &out_left) == (size_t) -1)
-  {
-    iconv_close(cd);
-    free(res);
-    return 0;
-  }
-  iconv_close(cd);
-  *out = '\0';
-  return res;
-}
-
 void
 action(actions type, const void *data)
 {
   const char *s;
-  char *conv;
+  cell_t *conv;
   int pid, running;
   int i, j, k;
   FILE *file;
@@ -837,11 +844,16 @@ action(actions type, const void *data)
         }
       }
       if (!strlen(s)) die("Won't add blank note.");
-      if (!(conv = latin1_convert(s, 0)))
-        die("A note can hold Latin-1 characters only (no Japanese).");
+      /* NEXTSPACE-J: from the terminal's encoding; Latin-1, JIS X 0208
+         (Japanese) and half-width katakana, `?' for other characters */
+      conv = mb_to_cells(s, -1, 0, &j);
+      if (j)
+        fprintf(stderr, "Warning: %d character%s a note can't hold "
+          "replaced by `?'.\n", j, j != 1 ? "s" : "");
       i = paste_string(k, 0, conv, type == A_ADD_RAW);
       free(conv);
       ndata[k].cursor = i > 58 ? 58 : i;
+      fix_text(k);
       notes_io(1);
       if (running) { 
         kill(pid, SIGUSR2);
@@ -925,13 +937,17 @@ help(void)
     "           --dump-raw         dump the *raw* contents of all notes\n"
     "           --del=NUMBER       delete note NUMBER (as identified by a dump)\n"
     "           --add=STRING       add a note with STRING as its contents, trying\n"
-    "                              to word-wrap the text\n"
+    "                              to word-wrap the text (Japanese can be\n"
+    "                              used: see below)\n"
     "           --add-raw=STRING   add a note with STRING as its *raw* contents\n\n"
     "general options:\n"
     "  -h,      --help             print this help\n"
     "  -i,      --info             print user configuration and statistical\n"
     "                              information\n"
     "  -v,      --version          print some more detailed version information\n\n"
+    "Japanese (NEXTSPACE-J): a note also holds Japanese (JIS X 0208, two cells\n"
+    "each, drawn with a 10-dot font of xfonts-mplus) and half-width katakana,\n"
+    "typed through the input method of XMODIFIERS or given to --add.\n\n"
     "See the wmpinboard(1) man page for more information, hints, and explanations.\n"
     "For themes and updates, check out the program's home page at\n"
     "<http://www.tu-ilmenau.de/~gomar/stuff/wmpinboard/>.\n",
@@ -1063,8 +1079,12 @@ parse_argv(int argc, char **argv)
  * draws a text cursor at character <pos> (block cursor if <block> is true)
  * _without_ updating the display
  */
-void
-draw_cursor(int pos, int block)
+/*
+ * NEXTSPACE-J: inverts cell <pos> only (selections are drawn so, cell by
+ * cell); draw_cursor() below covers both cells of a double-width character
+ */
+static void
+invert_cell(int pos, int block)
 {
   unsigned long c = palette[ndata[state.cur_note].col].fg;
   unsigned long d = palette[ndata[state.cur_note].col].bg;
@@ -1079,6 +1099,14 @@ draw_cursor(int pos, int block)
     6, 10);
 }
 
+void
+draw_cursor(int pos, int block)
+{
+  invert_cell(pos, block);
+  if (pos < 58 && cell_is_wide(ndata[state.cur_note].text[pos]))
+    invert_cell(pos+1, block);  /* NEXTSPACE-J */
+}
+
 /*
  * in edit mode, moves the cursor to a new position and updates the display
  * if <update> has a true value
@@ -1089,6 +1117,7 @@ set_cursor(int new_pos, int update)
   int in_sel = 0;
 
   if (new_pos > 58) return;
+  new_pos = cell_start(state.cur_note, new_pos);  /* NEXTSPACE-J */
   in_sel = (state.sel_from >= 0 && state.sel_to >= 0 &&
     ((state.sel_from <= new_pos && new_pos < state.sel_to) ||
     (state.sel_to <= new_pos && new_pos < state.sel_from)));
@@ -1107,6 +1136,9 @@ sel_text(int to)
 {
   int i, t;
  
+  /* NEXTSPACE-J: a double-width character is selected as a whole */
+  if (to < 59 && to % 10 && ndata[state.cur_note].text[to] == CELL_CONT)
+    to += to > state.sel_from ? 1 : -1;
   if (to == state.sel_to) return;
   if (state.sel_to >= 0) {
     i = state.sel_from < state.sel_to ? state.sel_from : state.sel_to;
@@ -1116,7 +1148,7 @@ sel_text(int to)
   print_letter(state.cur_note, ndata[state.cur_note].cursor, 1);
   i = state.sel_from < to ? state.sel_from : to;
   t = state.sel_from < to ? to : state.sel_from;
-  for (; i < t; i++) draw_cursor(i, 1);
+  for (; i < t; i++) invert_cell(i, 1);  /* NEXTSPACE-J */
   state.sel_to = to;
   set_cursor(ndata[state.cur_note].cursor, 1);
 }
@@ -1167,6 +1199,13 @@ set_mode(modes new)
       if (!opts.click_to_focus) set_kbfocus(1);
     default:
       XUndefineCursor(display, win);
+  }
+  /* NEXTSPACE-J: the input method is active while a note is edited */
+  if (InputContext) {
+    if (new == M_EDIT)
+      XSetICFocus(InputContext);
+    else if (new == M_NOOP || new == M_MOVE)
+      XUnsetICFocus(InputContext);
   }
 }
 
@@ -1498,7 +1537,8 @@ handle_ButtonPress(XEvent *event)
           if (state.lp_btn == state.button &&
             event->xbutton.time-state.lp_time < DCLICK_LIMIT)
           {
-            state.sel_from = i = char_at(event->xbutton.x, event->xbutton.y, 0);
+            state.sel_from = i = cell_start(state.cur_note,
+              char_at(event->xbutton.x, event->xbutton.y, 0));  /* N.-J */
             for (; state.sel_from &&
               ndata[state.cur_note].text[state.sel_from-1] != ' ' &&
               (state.button != 1 || state.sel_from%10 > 0); state.sel_from--);
@@ -1507,10 +1547,11 @@ handle_ButtonPress(XEvent *event)
               i++);
             sel_text(i);
             cb_copy(&ndata[state.cur_note].text[state.sel_from], i - 
-              state.sel_from);
+              state.sel_from);  /* NEXTSPACE-J: cells */
           } else {
             clear_selection();
-            state.sel_from = char_at(event->xbutton.x, event->xbutton.y, 0);
+            state.sel_from = cell_start(state.cur_note,
+              char_at(event->xbutton.x, event->xbutton.y, 0));  /* N.-J */
             state.selecting = 1;
           }
         }
@@ -1556,7 +1597,7 @@ void
 handle_ButtonRelease(XEvent *event)
 {
   XGCValues gcv;
-  char *s;
+  cell_t *s;  /* NEXTSPACE-J */
   int i;
 
   if (event->xbutton.button != state.button) return;
@@ -1643,8 +1684,8 @@ handle_ButtonRelease(XEvent *event)
         if (state.mode == M_EDIT) {
           if (!opts.click_to_focus || state.clicks_count > 1) {
             if (state.button == 2) {
-              ndata[state.cur_note].cursor = char_at(event->xbutton.x,
-                event->xbutton.y, 1);
+              ndata[state.cur_note].cursor = cell_start(state.cur_note,
+                char_at(event->xbutton.x, event->xbutton.y, 1));  /* N.-J */
               state.raw_paste = 0;
               cb_paste(state.cur_note, state.insert);
               init_edit_mode(state.cur_note);
@@ -1728,7 +1769,7 @@ handle_ButtonRelease(XEvent *event)
               set_mode(state.bbar_pressed == 1 ? M_DRAW : M_ERAS);
               break;
             case 2:  /* clear note's text */
-              memset(ndata[state.cur_note].text, 32, 59);
+              cells_fill(ndata[state.cur_note].text, ' ', 59);  /* N.-J */
 #ifdef CREASES
               wear_note(state.cur_note);
               wear_note(state.cur_note);
@@ -1906,18 +1947,52 @@ handle_MotionNotify(XEvent *event)
 }
 
 /*
+ * NEXTSPACE-J: types character <c> at the cursor (inserting or overwriting);
+ * a double-width character that does not fit on the cursor's line goes to
+ * the next one
+ */
+static void
+type_cell(cell_t c)
+{
+  int n = state.cur_note, cur = ndata[n].cursor, w, last, i;
+  cell_t *text = ndata[n].text;
+
+  w = cell_is_wide(c) ? 2 : 1;
+  last = row_last(cur);
+  if (w == 2 && cur == last) {
+    if (cur >= 58) {
+      XBell(display, 0);
+      return;
+    }
+    last = row_last(++cur);
+  }
+  if (state.insert)
+    for (i = last; i >= cur + w; i--) text[i] = text[i-w];
+  text[cur] = c;
+  if (w == 2) text[cur+1] = CELL_CONT;
+  fix_text(n);
+  ndata[n].cursor = cur;
+  redraw_text(n);
+  set_cursor(cur + w <= 58 ? cur + w : cur, 1);
+}
+
+/*
  * called from main event loop whenever a KeyPress event occurs
+ *
+ * NEXTSPACE-J: the input method (XIM: fcitx5 in NEXTSPACE-J) filters the
+ * events in the main loop; what it commits comes here as a KeyPress event
+ * whose string (XmbLookupString(), in the locale's encoding) may hold several
+ * characters, Japanese among them
  */
 void
 handle_KeyPress(XEvent *event)
 {
   KeySym ksym;
-  char ch[4];
-  char *s;
+  char ch[64];
+  cell_t *s, *typed = 0;
   int i, j = 0;
 
-  if (state.mode != M_EDIT || event->xkey.state & 0xdfe8 ||
-    (InputContext && XFilterEvent(event, win)))
+  if (state.mode != M_EDIT || event->xkey.state & 0xdfe8)
   {
     XSendEvent(display, RootWindow(display, DefaultScreen(display)), True,
       KeyPressMask, event);
@@ -1972,19 +2047,41 @@ handle_KeyPress(XEvent *event)
         return;
     }
   } else {
+    ksym = NoSymbol;
     if (InputContext) {
-      Status status_return;
-      j = XmbLookupString(InputContext, &event->xkey, ch, sizeof(ch),
-        &ksym, &status_return);
+      Status st;
+      char *buf = ch;
+
+      j = XmbLookupString(InputContext, &event->xkey, buf, sizeof(ch)-1,
+        &ksym, &st);
+      if (st == XBufferOverflow) {
+        buf = smalloc(j+1);
+        j = XmbLookupString(InputContext, &event->xkey, buf, j, &ksym, &st);
+      }
+      if (st != XLookupChars && st != XLookupBoth) j = 0;
+      if (st != XLookupKeySym && st != XLookupBoth) ksym = NoSymbol;
+      if (j > 0) typed = mb_to_cells(buf, j, 0, 0);
+      if (buf != ch) free(buf);
     } else {
-      j = XLookupString(&event->xkey, (char*) ch, sizeof(ch), &ksym,
+      j = XLookupString(&event->xkey, (char*) ch, sizeof(ch)-1, &ksym,
         &state.compose);
+      if (j > 0) {
+        typed = smalloc((j+1) * sizeof(cell_t));
+        for (i = 0; i < j; i++) typed[i] = (unsigned char) ch[i];
+        typed[j] = 0;
+      }
     }
     if (!j && (ksym & 0xff00) == 0x0600) {  /* cyrillic keysyms */
       ch[0] = (unsigned char) (ksym & 0x00ff);
       ch[1] = '\0';
-      if (ch[0] >= 0xbf || ch[0] == 0xa3 || ch[0] == 0xb3)
+      if ((unsigned char) ch[0] >= 0xbf || ch[0] == (char) 0xa3 ||
+        ch[0] == (char) 0xb3)
+      {
         j = 1;  /* filter extended KOI8 characters */
+        typed = smalloc(2 * sizeof(cell_t));
+        typed[0] = (unsigned char) ch[0];
+        typed[1] = 0;
+      }
     }
   }
   switch (ksym) {
@@ -1995,6 +2092,8 @@ handle_KeyPress(XEvent *event)
           ndata[state.cur_note].cursor%10, ' ');
         shift_string(state.cur_note, ndata[state.cur_note].cursor, 58,
           10-ndata[state.cur_note].cursor%10, ' ');
+        fix_text(state.cur_note);  /* NEXTSPACE-J */
+        redraw_text(state.cur_note);
       }
       set_cursor(10*(ndata[state.cur_note].cursor/10+1), 1);
       break;
@@ -2007,12 +2106,24 @@ handle_KeyPress(XEvent *event)
         set_cursor(ndata[state.cur_note].cursor, 1);
         break;
       }
+      if (ndata[state.cur_note].cursor == 57 &&
+        cell_is_wide(ndata[state.cur_note].text[57]))
+      { /* NEXTSPACE-J: the same for a double-width one */
+        ndata[state.cur_note].text[57] = ndata[state.cur_note].text[58] = ' ';
+        print_letter(state.cur_note, 57, 1);
+        print_letter(state.cur_note, 58, 1);
+        set_cursor(ndata[state.cur_note].cursor, 1);
+        break;
+      }
       print_letter(state.cur_note, ndata[state.cur_note].cursor--, 1);
+      /* NEXTSPACE-J: onto the start of a double-width character */
+      ndata[state.cur_note].cursor = cell_start(state.cur_note,
+        ndata[state.cur_note].cursor);
     case XK_Delete: case XK_KP_Delete:
       j = 1;  /* delete entire line if empty... */
       if (((ksym != XK_BackSpace && ksym != 0xfd1a) ||
         ndata[state.cur_note].cursor%10 == 9) &&
-        string_empty(&ndata[state.cur_note].text[10*
+        cells_empty(&ndata[state.cur_note].text[10*  /* NEXTSPACE-J */
           (ndata[state.cur_note].cursor/10)], 10))
       {
         ndata[state.cur_note].cursor = 10*(ndata[state.cur_note].cursor/10);
@@ -2030,8 +2141,14 @@ handle_KeyPress(XEvent *event)
           }
         }
       }
-        
-      for (i = ndata[state.cur_note].cursor; i < (j == 1 &&
+      /* NEXTSPACE-J: both cells of a double-width character */
+      if (j == 1 && ndata[state.cur_note].cursor < 58 &&
+        cell_is_wide(ndata[state.cur_note].text[ndata[state.cur_note].cursor]))
+      {
+        j = 2;
+      }
+
+      for (i = ndata[state.cur_note].cursor; i < (j < 10 &&
         ndata[state.cur_note].cursor/10 < 5 ?
         10*(ndata[state.cur_note].cursor/10+1)-j : 59-j); i++)
       {
@@ -2044,10 +2161,11 @@ handle_KeyPress(XEvent *event)
       { /* exceptions to the loop */
         ndata[state.cur_note].text[ndata[state.cur_note].cursor] = ' ';
       }
-      if (j > 1)  /* only when lines have been shifted */
+      fix_text(state.cur_note);  /* NEXTSPACE-J */
+      if (j > 2)  /* only when lines have been shifted */
         init_edit_mode(state.cur_note);
       else
-        print_letter(state.cur_note, i, 1);
+        redraw_text(state.cur_note);  /* NEXTSPACE-J */
       set_cursor(ndata[state.cur_note].cursor, 1);
       break;
     case XK_Up: case XK_KP_Up:
@@ -2107,9 +2225,12 @@ handle_KeyPress(XEvent *event)
         notes_io(1);
         if (++state.cur_note == notes_count) state.cur_note = 0;
         animate_note(0);
-      } else  /* move cursor */
-        if (ndata[state.cur_note].cursor < 58)
-          set_cursor(ndata[state.cur_note].cursor+1, 1);
+      } else {  /* move cursor (NEXTSPACE-J: over a double-width char.) */
+        i = ndata[state.cur_note].cursor +
+          (cell_is_wide(ndata[state.cur_note].text[ndata[state.cur_note].cursor])
+          ? 2 : 1);
+        if (i <= 58) set_cursor(i, 1);
+      }
       break;
     case XK_Tab: case XK_ISO_Left_Tab: /* change color */
       i = ndata[state.cur_note].col;
@@ -2149,19 +2270,14 @@ handle_KeyPress(XEvent *event)
       if (!opts.click_to_focus) set_kbfocus(0);
       break;
     default:
-      if (j) {
-        if (state.insert)
-          shift_string(state.cur_note, ndata[state.cur_note].cursor,
-            ndata[state.cur_note].cursor < 50 ?
-            10*(ndata[state.cur_note].cursor/10)+9 : 58, 1, ch[0]);
-        else {
-          ndata[state.cur_note].text[ndata[state.cur_note].cursor] = ch[0];
-          print_letter(state.cur_note, ndata[state.cur_note].cursor, 1);
-        }
-        set_cursor(ndata[state.cur_note].cursor < 58 ?
-          ndata[state.cur_note].cursor+1 : ndata[state.cur_note].cursor, 1);
-      }
+      /* NEXTSPACE-J: every character typed or committed by the input
+         method, through type_cell() */
+      if (j && typed)
+        for (i = 0; typed[i]; i++)
+          if (typed[i] >= 0x20 && typed[i] != 0x7f && typed[i] != CELL_CONT)
+            type_cell(typed[i]);
   }
+  free(typed);
 }
                                    /********/
 /*********************************** MAIN ************************************/
@@ -2179,12 +2295,13 @@ main(int argc, char **argv)
 
   srand(time(0));
   umask(077);  /* users' notes needn't be world-readable */
+  setlocale(LC_CTYPE, "");  /* NEXTSPACE-J: for --add, --dump and XIM */
 
   parse_argv(argc, argv);  /* evaluate command line parameters */
   init();                  /* initialize X window */
   XSetCommand(display, mainwin, argv, argc);
   XMapWindow(display, mainwin);
-/*  init_xlocale();          * initialize input context */
+  init_xlocale();          /* initialize input context (NEXTSPACE-J: on) */
 
   /* initialize internal images, palette, cursors */
   bbar = get_xpm((char**) bbar_xpm);
@@ -2209,6 +2326,7 @@ main(int argc, char **argv)
   cursors[2] = XCreateFontCursor(display, XC_pencil);  /* for sketch mode */
 
   load_font();
+  load_jfonts();  /* NEXTSPACE-J */
   load_theme(opts.theme);
   notes_io(1);  /* saves PID */
   render_pinboard(-1);
@@ -2218,6 +2336,8 @@ main(int argc, char **argv)
   for(;;) {  /*** MAIN EVENT LOOP ***/
     while (XPending(display)) {
       XNextEvent(display, &event);
+      /* NEXTSPACE-J: the input method sees every event first */
+      if (InputContext && XFilterEvent(&event, None)) continue;
 
       s_block();  /* BEGIN OF SYNC-PROHIBITING SECTION */
 
@@ -2242,7 +2362,20 @@ main(int argc, char **argv)
           state.clicks_count = 0;
           break;
         case LeaveNotify:
-          if (state.mode == M_EDIT && !opts.click_to_focus) set_kbfocus(0);
+          /* NEXTSPACE-J: not when the pointer is still over the tile, under
+             a window put over it (the input method's candidate list): the
+             keys would go to that window and the conversion be lost */
+          if (state.mode == M_EDIT && !opts.click_to_focus) {
+            Window r, c;
+            int rx, ry, wx, wy;
+            unsigned int m;
+
+            if (!XQueryPointer(display, win, &r, &c, &rx, &ry, &wx, &wy, &m)
+              || wx < 0 || wy < 0 || wx >= 64 || wy >= 64)
+            {
+              set_kbfocus(0);
+            }
+          }
           break;
         case KeyPress:
           handle_KeyPress(&event);
@@ -2252,6 +2385,14 @@ main(int argc, char **argv)
           cb_clear();
           break;
         case SelectionNotify:
+          /* NEXTSPACE-J: UTF8_STRING is asked for first, then STRING */
+          if (state.mode == M_EDIT && event.xselection.property == None &&
+            event.xselection.target != XA_STRING)
+          {
+            XConvertSelection(display, XA_PRIMARY, XA_STRING,
+              XInternAtom(display, "VT_SELECTION", 0), win, CurrentTime);
+            break;
+          }
           if (state.mode == M_EDIT) {
             cb_paste_external(event.xselection.requestor,
               event.xselection.property, 1, state.cur_note, state.insert,

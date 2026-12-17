@@ -23,6 +23,7 @@
 #include "misc.h"
 #include "notes.h"
 #include "xmisc.h"
+#include "jtext.h"  /* NEXTSPACE-J */
 
 #ifdef HAVE_STRING_H
 #include <string.h>
@@ -36,7 +37,7 @@ typedef CARD32 Atom32;
 XIC InputContext = 0;
 static char *rs_inputMethod = 0;
 static char *rs_preeditType = 0;
-static unsigned char *cb_buffer = 0;
+static cell_t *cb_buffer = 0;  /* NEXTSPACE-J: cells */
 
 /*
  * replaces <o_col> by <n_col> in an XImage ([no]_col are XGetPixel return
@@ -151,6 +152,11 @@ set_mask(int set)
 /*
  * sets up XIC-orientated keyboard handling
  * [stolen from the RXVT, minor adaptations]
+ *
+ * NEXTSPACE-J: the input method of XMODIFIERS (@im=fcitx in NEXTSPACE-J:
+ * fcitx5 with mozc) is used, "@im=none" only when it cannot be opened (this
+ * function was not called at all before); the window gets the events the
+ * input method asks for
  */
 void
 init_xlocale(void)
@@ -162,10 +168,16 @@ init_xlocale(void)
   int found;
 
   InputContext = 0;
-  setlocale(LC_ALL, "");
+  setlocale(LC_CTYPE, "");  /* NEXTSPACE-J: was LC_ALL */
+  if (!XSupportsLocale()) {
+    WARN("Xlib does not support the locale: no input method.");
+    return;
+  }
 
   if (!rs_inputMethod || !*rs_inputMethod) {
-    if ((p = XSetLocaleModifiers("@im=none")) && *p)
+    if ((p = XSetLocaleModifiers("")) && *p)  /* NEXTSPACE-J: XMODIFIERS */
+      xim = XOpenIM(display, 0, 0, 0);
+    if (!xim && (p = XSetLocaleModifiers("@im=none")) && *p)
       xim = XOpenIM(display, 0, 0, 0);
   } else {
     strcpy(tmp, rs_inputMethod);
@@ -204,7 +216,7 @@ init_xlocale(void)
     return;
   }
 
-  if (XGetIMValues(xim, XNQueryInputStyle, &xim_styles, 0) || !xim_styles) {
+  if (XGetIMValues(xim, XNQueryInputStyle, &xim_styles, NULL) || !xim_styles) {
     XCloseIM(xim);
 #ifdef DEBUG_IC
     fprintf(stderr, "Input method doesn't support any style.\n");
@@ -258,10 +270,18 @@ init_xlocale(void)
   }
 
   InputContext = XCreateIC(xim, XNInputStyle, input_style,
-    XNClientWindow, win, XNFocusWindow, win, 0);
+    XNClientWindow, win, XNFocusWindow, win, NULL);
 
   if (!InputContext) {
     XCloseIM(xim);
+  } else {  /* NEXTSPACE-J */
+    XWindowAttributes wa;
+    long mask = 0;
+
+    XGetICValues(InputContext, XNFilterEvents, &mask, NULL);
+    XGetWindowAttributes(display, win, &wa);
+    XSelectInput(display, win, wa.your_event_mask | mask);
+    XUnsetICFocus(InputContext);
   }
 }
 
@@ -287,25 +307,31 @@ create_win()
 
 /*
  * copies <text> to the X clipboard
+ *
+ * NEXTSPACE-J: <text> is cells; others get it as UTF8_STRING or (Latin-1)
+ * STRING, CUT_BUFFER0 as STRING if it is all Latin-1, else UTF8_STRING
  */
 void
-cb_copy(const char *text, int len)
+cb_copy(const cell_t *text, int len)
 {
-  int l;
+  char *s;
+  int i, latin1 = 1;
 
   if (!text) return;
 
   if (cb_buffer) free(cb_buffer);
-  l = len < 0 ? strlen(text) : len;
-  cb_buffer = smalloc(l+1);
-  strncpy((char *)cb_buffer, text, l);
-  cb_buffer[l] = 0;
+  cb_buffer = cells_dup(text, len);
 
   XSetSelectionOwner(display, XA_PRIMARY, win, CurrentTime);
   if (XGetSelectionOwner(display, XA_PRIMARY) != win)
     WARN("Failed to set XA_PRIMARY ownership.");
+  for (i = 0; cb_buffer[i]; i++)
+    if (cb_buffer[i] >= 0x100) latin1 = 0;
+  s = cells_to_mb(cb_buffer, -1, latin1 ? "ISO-8859-1" : "UTF-8");
   XChangeProperty(display, DefaultRootWindow(display), XA_CUT_BUFFER0,
-    XA_STRING, 8, PropModeReplace, cb_buffer, l);
+    latin1 ? XA_STRING : XInternAtom(display, "UTF8_STRING", 0), 8,
+    PropModeReplace, (unsigned char*) s, strlen(s));
+  free(s);
 }
 
 /*
@@ -316,10 +342,12 @@ void
 handle_SelectionRequest(XSelectionRequestEvent *rq)
 {
   XEvent ev;
-  Atom32 target_list[2];
-  static Atom xa_targets = None;
+  long target_list[3];  /* NEXTSPACE-J: Xlib takes format 32 as longs */
+  static Atom xa_targets = None, xa_utf8 = None;
+  char *s;
 
   if (xa_targets == None) xa_targets = XInternAtom(display, "TARGETS", 0);
+  if (xa_utf8 == None) xa_utf8 = XInternAtom(display, "UTF8_STRING", 0);
 
   ev.xselection.type = SelectionNotify;
   ev.xselection.property = None;
@@ -330,17 +358,22 @@ handle_SelectionRequest(XSelectionRequestEvent *rq)
   ev.xselection.time = rq->time;
 
   if (rq->target == xa_targets) {
-    target_list[0] = (Atom32) xa_targets;
-    target_list[1] = (Atom32) XA_STRING;
-    XChangeProperty(display, rq->requestor, rq->property, rq->target,
-      8*sizeof(target_list[0]), PropModeReplace,
+    target_list[0] = (long) xa_targets;
+    target_list[1] = (long) xa_utf8;  /* NEXTSPACE-J */
+    target_list[2] = (long) XA_STRING;
+    XChangeProperty(display, rq->requestor, rq->property, XA_ATOM,
+      32, PropModeReplace,
       (unsigned char*) target_list,
       sizeof(target_list)/sizeof(target_list[0]));
     ev.xselection.property = rq->property;
-  } else if (rq->target == XA_STRING) {
+  } else if (cb_buffer && (rq->target == XA_STRING || rq->target == xa_utf8)) {
+    /* NEXTSPACE-J: from cells, Latin-1 (`?' for others) or UTF-8 */
+    s = cells_to_mb(cb_buffer, -1,
+      rq->target == XA_STRING ? "ISO-8859-1" : "UTF-8");
     XChangeProperty(display, rq->requestor, rq->property, rq->target,
-      8, PropModeReplace, cb_buffer, strlen((char*) cb_buffer));
-      ev.xselection.property = rq->property;
+      8, PropModeReplace, (unsigned char*) s, strlen(s));
+    free(s);
+    ev.xselection.property = rq->property;
   }
   XSendEvent(display, rq->requestor, 0, 0, &ev);
 }
@@ -354,14 +387,15 @@ cb_paste(int note, int ins)
   Atom prop;
 
   if (cb_buffer) {
-    paste(note, ndata[note].cursor, (const char*) cb_buffer, ins,
-      state.raw_paste);
+    paste(note, ndata[note].cursor, cb_buffer, ins, state.raw_paste);
   } else if (XGetSelectionOwner(display, XA_PRIMARY) == None) {
     cb_paste_external(DefaultRootWindow(display), XA_CUT_BUFFER0, 0, note,
       ins, state.raw_paste);
   } else {
     prop = XInternAtom(display, "VT_SELECTION", 0);
-    XConvertSelection(display, XA_PRIMARY, XA_STRING, prop, win, CurrentTime);
+    /* NEXTSPACE-J: UTF-8 (STRING if refused, see main()) */
+    XConvertSelection(display, XA_PRIMARY,
+      XInternAtom(display, "UTF8_STRING", 0), prop, win, CurrentTime);
   }
 }
 
@@ -380,14 +414,21 @@ cb_paste_external(Window window, unsigned prop, int Delete, int note, int ins,
   int actual_fmt;
 
   if (prop == None) return;
-  if ((XGetWindowProperty(display, window, prop, 0, 64, Delete,
+  if ((XGetWindowProperty(display, window, prop, 0, 256, Delete,
     AnyPropertyType, &actual_type, &actual_fmt, &nitems, &bytes_after,
     &data) != Success))
   {
     XFree(data);
     return;
   }
-  if (nitems) paste(note, ndata[note].cursor, (const char*) data, ins, raw);
+  if (nitems && actual_fmt == 8) {
+    /* NEXTSPACE-J: UTF8_STRING or (Latin-1) STRING to cells */
+    cell_t *cells = mb_to_cells((const char*) data, nitems,
+      actual_type == XInternAtom(display, "UTF8_STRING", 0) ? "UTF-8" :
+      "ISO-8859-1", 0);
+    paste(note, ndata[note].cursor, cells, ins, raw);
+    free(cells);
+  }
   XFree(data);
 }
 
