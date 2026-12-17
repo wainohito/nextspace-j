@@ -14,7 +14,19 @@
  * with the motion and the releases that follow; plain pointer motion and
  * crossings are sent as well (hover effects).  Presses with the Command
  * modifier, and presses where the dockapp takes no clicks, are left to the
- * Dock (moving the icon), as before.
+ * Dock (moving the icon), as before.  No pointer grab is kept while a
+ * button is down (the implicit one of the press is given up): a dockapp
+ * that grabs the pointer itself on the press (a GTK menu: wmcliphist) can
+ * then have it; the pointer is followed with XQueryPointer instead.
+ *
+ * Each holder has a place of its own off the screen, on the tile's side of
+ * the screen (left or right, above or below): a dockapp that places a
+ * window of its own next to its icon window (the tooltips of wmbutton) puts
+ * it off the screen as well, on the side it would choose for the tile.
+ * Such override-redirect windows are moved next to the tile when mapped.
+ *
+ * The tile is drawn anew when the dockapp's shape changes (wmpinboard): the
+ * old picture outside the new shape would stay otherwise.
  *
  * Enlarging: a 64-pixel dockapp is pixel art (XPM).  It is first doubled
  * with Scale2x, which follows the edges of the pixel art (the digits and the
@@ -72,10 +84,16 @@ typedef struct WDockappScale {
   Picture bigpic;
   GC gc;
   Window hover;        /* the dockapp window the pointer was last sent to */
+  int slot;            /* the holder's place off the screen (-1: shared) */
+  int hx, hy, hsize;   /* the holder on the root window */
+  int ix, iy;          /* icon_win in the holder */
   struct WDockappScale *next;
 } WDockappScale;
 
 static WDockappScale *scaled_list = NULL;
+#define HOLDER_SLOTS 64
+#define HOLDER_CELL 2000 /* the room of a holder off the screen */
+static unsigned char slot_used[HOLDER_SLOTS];
 static int initialized = 0;
 static Bool available = False;
 static int damage_event_base = 0;
@@ -120,6 +138,148 @@ static WDockappScale *_scaleForDamage(Damage d)
       return ds;
   }
   return NULL;
+}
+
+static WDockappScale *_scaleForIconWin(Window w)
+{
+  for (WDockappScale *ds = scaled_list; ds; ds = ds->next) {
+    if (ds->icon_win == w)
+      return ds;
+  }
+  return NULL;
+}
+
+/* The tile's position on the root window */
+static void _tileOrigin(WDockappScale *ds, int *x, int *y)
+{
+  Window junk;
+
+  *x = *y = 0;
+  XTranslateCoordinates(dpy, ds->tile, DefaultRootWindow(dpy), 0, 0, x, y, &junk);
+}
+
+/* A place off the screen for the holder: on the tile's side of the screen
+   (left or right, above or below), in a cell of its own */
+static void _placeHolderAt(WDockappScale *ds, WScreen *scr);
+
+static void _placeHolder(WDockappScale *ds, WScreen *scr)
+{
+  ds->slot = -1;
+  for (int k = 0; k < HOLDER_SLOTS; k++) {
+    if (!slot_used[k]) {
+      slot_used[k] = 1;
+      ds->slot = k;
+      break;
+    }
+  }
+  if (ds->slot < 0) {
+    /* all taken: the old shared place (no window is placed next to it) */
+    ds->hx = ds->hy = -ds->hsize - 1000;
+    return;
+  }
+  _placeHolderAt(ds, scr);
+}
+
+static void _placeHolderAt(WDockappScale *ds, WScreen *scr)
+{
+  int tx, ty, i, j;
+
+  _tileOrigin(ds, &tx, &ty);
+  i = ds->slot % 8;
+  j = ds->slot / 8;
+  ds->hx = (tx + ds->hsize / 2 < scr->width / 2) ? -HOLDER_CELL * (i + 1)
+                                                 : scr->width + HOLDER_CELL / 2 + HOLDER_CELL * i;
+  ds->hy = (ty + ds->hsize / 2 < scr->height / 2) ? -HOLDER_CELL * (j + 1)
+                                                  : scr->height + HOLDER_CELL / 2 + HOLDER_CELL * j;
+}
+
+/* The tile may have moved to another side of the screen since (it is
+   placed after the dockapp is attached): the holder follows */
+static void _updateHolderSide(WDockappScale *ds)
+{
+  int hx = ds->hx, hy = ds->hy;
+
+  if (ds->slot < 0)
+    return;
+  _placeHolderAt(ds, ds->icon->core->screen_ptr);
+  if (ds->hx != hx || ds->hy != hy)
+    XMoveWindow(dpy, ds->holder, ds->hx, ds->hy);
+}
+
+static WDockappScale *_scaleForOffscreen(int cx, int cy)
+{
+  for (WDockappScale *ds = scaled_list; ds; ds = ds->next) {
+    if (ds->slot >= 0 && cx >= ds->hx - HOLDER_CELL / 2 && cx < ds->hx + HOLDER_CELL / 2 &&
+        cy >= ds->hy - HOLDER_CELL / 2 && cy < ds->hy + HOLDER_CELL / 2)
+      return ds;
+  }
+  return NULL;
+}
+
+/* One coordinate of a window placed next to the icon window, for the tile:
+   positions over the icon window are enlarged, the gaps beside it kept */
+static int _toTile(int r, int len, int iconlen, int scaledlen, double scale)
+{
+  if (r + len <= 0)
+    return r;
+  if (r >= iconlen)
+    return scaledlen + (r - iconlen);
+  return (int)floor(r * scale + 0.5);
+}
+
+/* An override-redirect window of a dockapp shown next to its icon window
+   off the screen: move it next to the tile */
+static void _placeDockappPopup(Window win)
+{
+  XWindowAttributes wa;
+  WDockappScale *ds;
+  WScreen *scr;
+  int tx, ty, nx, ny;
+  XErrorHandler old;
+
+  for (ds = scaled_list; ds; ds = ds->next) {
+    if (ds->holder == win)
+      return; /* ours */
+  }
+  old = XSetErrorHandler(_ignoreXError);
+  if (!XGetWindowAttributes(dpy, win, &wa) || !wa.override_redirect ||
+      wa.map_state != IsViewable ||
+      !(ds = _scaleForOffscreen(wa.x + wa.width / 2, wa.y + wa.height / 2))) {
+    XSync(dpy, False);
+    XSetErrorHandler(old);
+    return;
+  }
+  scr = ds->icon->core->screen_ptr;
+  _tileOrigin(ds, &tx, &ty);
+  nx = tx + ds->ox + _toTile(wa.x - (ds->hx + ds->ix), wa.width, ds->w, ds->sw, ds->scale);
+  ny = ty + ds->oy + _toTile(wa.y - (ds->hy + ds->iy), wa.height, ds->h, ds->sh, ds->scale);
+  if (nx + wa.width > scr->width)
+    nx = scr->width - wa.width;
+  if (nx < 0)
+    nx = 0;
+  if (ny + wa.height > scr->height)
+    ny = scr->height - wa.height;
+  if (ny < 0)
+    ny = 0;
+  XMoveWindow(dpy, win, nx, ny);
+  XSync(dpy, False);
+  XSetErrorHandler(old);
+}
+
+/* Is the window a GTK 3 toplevel (GDK sets _NET_WM_PID on it)? */
+static Bool _isGtkToplevel(Window w)
+{
+  Atom type = None;
+  int format;
+  unsigned long n = 0, after;
+  unsigned char *data = NULL;
+
+  if (XGetWindowProperty(dpy, w, XInternAtom(dpy, "_NET_WM_PID", False), 0, 1, False,
+                         AnyPropertyType, &type, &format, &n, &after, &data) != Success)
+    return False;
+  if (data)
+    XFree(data);
+  return (type != None);
 }
 
 Bool wDockappScaleIsScaled(WIcon *icon)
@@ -362,22 +522,29 @@ Bool wDockappScaleAttach(WIcon *icon)
   ds->oy = (size - ds->sh) / 2;
 
   /* The holder: off the screen, the tile's size and background */
+  ds->hsize = hsize;
+  _placeHolder(ds, scr);
+  ds->ix = (hsize - (int)w) / 2;
+  ds->iy = (hsize - (int)h) / 2;
   swa.override_redirect = True;
   swa.background_pixmap = scr->icon_tile_pixmap;
-  ds->holder = XCreateWindow(dpy, scr->root_win, -hsize - 1000, -hsize - 1000, hsize, hsize, 0,
+  ds->holder = XCreateWindow(dpy, scr->root_win, ds->hx, ds->hy, hsize, hsize, 0,
                              CopyFromParent, InputOutput, CopyFromParent,
                              CWOverrideRedirect | CWBackPixmap, &swa);
 
   XSetWindowBorderWidth(dpy, ds->icon_win, 0);
-  XReparentWindow(dpy, ds->icon_win, ds->holder, (hsize - (int)w) / 2, (hsize - (int)h) / 2);
+  XReparentWindow(dpy, ds->icon_win, ds->holder, ds->ix, ds->iy);
   XMapWindow(dpy, ds->icon_win);
   XAddToSaveSet(dpy, ds->icon_win);
   XCompositeRedirectWindow(dpy, ds->icon_win, CompositeRedirectManual);
   XMapWindow(dpy, ds->holder);
   /* A dockapp with no background (GTK 3) leaves what it does not paint as
      it was: in the tile that was the tile, off the screen it is black.  Give
-     it the tile's (the holder's) and have it drawn again. */
-  if ((int)depth == DefaultDepth(dpy, scr->screen)) {
+     it the tile's (the holder's) and have it drawn again.  Only to GTK 3:
+     the others have a background of their own, often their whole picture
+     (libdockapp's DASetPixmap: wmxres), which this would replace with the
+     bare tile until they set it again. */
+  if ((int)depth == DefaultDepth(dpy, scr->screen) && _isGtkToplevel(ds->icon_win)) {
     XErrorHandler old = XSetErrorHandler(_ignoreXError);
     XSetWindowBackgroundPixmap(dpy, ds->icon_win, ParentRelative);
     XClearArea(dpy, ds->icon_win, 0, 0, 0, 0, True);
@@ -424,6 +591,10 @@ Bool wDockappScaleAttach(WIcon *icon)
   ds->dst = XRenderCreatePicture(dpy, ds->tile, format, 0, NULL);
 
   ds->damage = XDamageCreate(dpy, ds->icon_win, XDamageReportNonEmpty);
+#ifdef USE_XSHAPE
+  if (w_global.xext.shape.supported)
+    XShapeSelectInput(dpy, ds->icon_win, ShapeNotifyMask);
+#endif
 
   icon->dockapp_scale = ds;
   ds->next = scaled_list;
@@ -448,6 +619,8 @@ void wDockappScaleDetach(WIcon *icon)
     }
   }
   icon->dockapp_scale = NULL;
+  if (ds->slot >= 0)
+    slot_used[ds->slot] = 0;
 
   /* The dockapp may be gone already */
   XSync(dpy, False);
@@ -589,6 +762,7 @@ static void _sendHover(WDockappScale *ds, XEvent *event)
   }
   if (ds->hover == None) {
     XEvent e = *event;
+    _updateHolderSide(ds);
     e.type = EnterNotify;
     e.xcrossing.mode = NotifyNormal;
     e.xcrossing.detail = NotifyAncestor;
@@ -609,11 +783,41 @@ static void _paintDamaged(void)
   }
 }
 
+/* Is an override-redirect window (a popup menu) being mapped? */
+static Bool _isPopupMap(Display *d, XEvent *ev, XPointer arg)
+{
+  (void)d;
+  if (ev->type == MapNotify && ev->xmap.override_redirect && ev->xmap.event != ev->xmap.window)
+    *(Bool *)arg = True;
+  return False; /* only looked at, left in the queue */
+}
+
+/* A pointer event made from where the pointer is */
+static void _makePointerEvent(XEvent *ev, int type, Window root, int rx, int ry, int tx, int ty,
+                              unsigned int state, unsigned int button)
+{
+  memset(ev, 0, sizeof(XEvent));
+  ev->type = type;
+  ev->xbutton.display = dpy;
+  ev->xbutton.root = root;
+  ev->xbutton.time = CurrentTime;
+  ev->xbutton.x_root = rx;
+  ev->xbutton.y_root = ry;
+  ev->xbutton.x = rx - tx;
+  ev->xbutton.y = ry - ty;
+  ev->xbutton.state = state;
+  ev->xbutton.button = button; /* (is_hint of a motion: 0) */
+  ev->xbutton.same_screen = True;
+}
+
 Bool wDockappScaleButtonPress(WIcon *icon, XEvent *event)
 {
   WDockappScale *ds;
-  unsigned int buttons;
+  unsigned int buttons, mask = 0;
   int fd = ConnectionNumber(dpy);
+  int tx, ty, last_x, last_y;
+  Bool popup = False;
+  XEvent ev;
 
   if (!icon || !(ds = icon->dockapp_scale))
     return False;
@@ -626,45 +830,82 @@ Bool wDockappScaleButtonPress(WIcon *icon, XEvent *event)
 
   /* The motion and the releases until no button is down.  Other events wait
      in the queue (the dockapp cannot go away under us), but the dockapp is
-     redrawn meanwhile. */
+     redrawn meanwhile.  The press's implicit grab is given up at once: the
+     dockapp may grab the pointer itself on the press (a GTK menu), which it
+     could not while we held it.  Where the pointer goes then and when the
+     buttons come up is also asked from the server: the events need not
+     come to us any more. */
+  XUngrabPointer(dpy, CurrentTime);
+  XFlush(dpy);
+  _tileOrigin(ds, &tx, &ty);
   buttons = Button1Mask << (event->xbutton.button - 1);
-  XGrabPointer(dpy, ds->tile, False, ButtonPressMask | ButtonReleaseMask | PointerMotionMask,
-               GrabModeAsync, GrabModeAsync, None, None, CurrentTime);
-  wEventPutBackReleaseIfUp(event);
+  last_x = event->xbutton.x_root;
+  last_y = event->xbutton.y_root;
   while (buttons & BUTTON_STATE_MASKS) {
-    XEvent ev;
+    Window root, child;
+    int rx, ry, wx, wy;
+    fd_set fds;
+    struct timeval tv = {0, 20000};
 
     if (XCheckMaskEvent(dpy, ButtonPressMask | ButtonReleaseMask | PointerMotionMask, &ev)) {
-      switch (ev.type) {
-        case MotionNotify:
-          while (XCheckTypedWindowEvent(dpy, ev.xmotion.window, MotionNotify, &ev))
-            ;
-          _sendPointerEvent(ds, &ev, False);
-          break;
-        case ButtonPress:
-          if (ev.xbutton.button <= 5)
-            buttons |= Button1Mask << (ev.xbutton.button - 1);
-          _sendPointerEvent(ds, &ev, False);
-          break;
-        case ButtonRelease:
-          if (ev.xbutton.button <= 5)
-            buttons &= ~(Button1Mask << (ev.xbutton.button - 1));
-          _sendPointerEvent(ds, &ev, False);
-          break;
+      /* it may have come to any of our windows: in the tile's coordinates */
+      if (ev.type == MotionNotify) {
+        while (XCheckTypedWindowEvent(dpy, ev.xmotion.window, MotionNotify, &ev))
+          ;
+        last_x = ev.xmotion.x_root;
+        last_y = ev.xmotion.y_root;
+      } else if (ev.xbutton.button <= 5) {
+        if (ev.type == ButtonPress)
+          buttons |= Button1Mask << (ev.xbutton.button - 1);
+        else
+          buttons &= ~(Button1Mask << (ev.xbutton.button - 1));
       }
+      ev.xbutton.x = ev.xbutton.x_root - tx;
+      ev.xbutton.y = ev.xbutton.y_root - ty;
+      _sendPointerEvent(ds, &ev, False);
       continue;
     }
     _paintDamaged();
+    XCheckIfEvent(dpy, &ev, _isPopupMap, (XPointer)&popup);
+    if (popup)
+      break; /* the dockapp opened a menu: the rest of the click is its own */
     XFlush(dpy);
-    if (!XPending(dpy)) {
-      fd_set fds;
-      struct timeval tv = {0, 50000};
-      FD_ZERO(&fds);
-      FD_SET(fd, &fds);
-      select(fd + 1, &fds, NULL, NULL, &tv);
+    FD_ZERO(&fds);
+    FD_SET(fd, &fds);
+    select(fd + 1, &fds, NULL, NULL, &tv);
+    if (XEventsQueued(dpy, QueuedAfterReading) &&
+        XCheckMaskEvent(dpy, ButtonPressMask | ButtonReleaseMask | PointerMotionMask, &ev)) {
+      XPutBackEvent(dpy, &ev);
+      continue;
+    }
+
+    /* Nothing for us: the pointer may be over a window that is not ours,
+       or grabbed by the dockapp */
+    if (!XQueryPointer(dpy, DefaultRootWindow(dpy), &root, &child, &rx, &ry, &wx, &wy, &mask))
+      break;
+    if (rx != last_x || ry != last_y) {
+      _makePointerEvent(&ev, MotionNotify, root, rx, ry, tx, ty, mask, 0);
+      last_x = rx;
+      last_y = ry;
+      _sendPointerEvent(ds, &ev, False);
+    }
+    if ((buttons & ~mask) & BUTTON_STATE_MASKS) {
+      /* up: the release may be on its way to us still */
+      XSync(dpy, False);
+      if (XCheckMaskEvent(dpy, ButtonReleaseMask, &ev)) {
+        XPutBackEvent(dpy, &ev);
+        continue;
+      }
+      for (unsigned int b = 1; b <= 5; b++) {
+        unsigned int bm = Button1Mask << (b - 1);
+        if ((buttons & bm) && !(mask & bm)) {
+          _makePointerEvent(&ev, ButtonRelease, root, rx, ry, tx, ty, buttons, b);
+          buttons &= ~bm;
+          _sendPointerEvent(ds, &ev, False);
+        }
+      }
     }
   }
-  XUngrabPointer(dpy, CurrentTime);
   _paintDamaged();
   return True;
 }
@@ -687,7 +928,32 @@ Bool wDockappScaleHandleEvent(XEvent *event)
     return False;
   }
 
+#ifdef USE_XSHAPE
+  if (w_global.xext.shape.supported &&
+      event->type == w_global.xext.shape.event_base + ShapeNotify) {
+    XShapeEvent *se = (XShapeEvent *)event;
+    if ((ds = _scaleForIconWin(se->window))) {
+      /* the tile anew (Expose): the old picture outside the new shape */
+      XClearArea(dpy, ds->tile, 0, 0, 0, 0, True);
+      return True;
+    }
+    return False;
+  }
+#endif
+
   switch (event->type) {
+    case MapNotify:
+      /* a dockapp's own popup (tooltip) next to its icon window */
+      if (event->xmap.override_redirect && event->xmap.event != event->xmap.window)
+        _placeDockappPopup(event->xmap.window);
+      break;
+    case ConfigureNotify:
+      if (event->xconfigure.override_redirect &&
+          event->xconfigure.event != event->xconfigure.window &&
+          _scaleForOffscreen(event->xconfigure.x + event->xconfigure.width / 2,
+                             event->xconfigure.y + event->xconfigure.height / 2))
+        _placeDockappPopup(event->xconfigure.window);
+      break;
     case MotionNotify:
       if ((ds = _scaleForTile(event->xmotion.window)) &&
           !(event->xmotion.state & BUTTON_STATE_MASKS))
