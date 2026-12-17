@@ -148,9 +148,12 @@ for mp in sorted(glob.glob(os.path.join(SRC, "WS-map-*.json"))):
             article(e["section"], secs[e["section"]]))
         parts = page.split("/")
         group = parts[1] if parts[0] == "Tasks" else parts[1] if parts[1] in ("Menus", "Panels") else parts[1]
-        if e["pages"]:
-            r = min([rank.get(p if p.endswith(".rtfd") else p + ".rtfd", 10**6) for p in e["pages"]])
+        known = [rank[q] for q in (p if p.endswith(".rtfd") else p + ".rtfd" for p in e["pages"])
+                 if q in rank]
+        if known:
+            r = min(known)
         else:
+            # NSJn or a named page written for NEXTSPACE-J: after the previous one
             r = prev_rank + 0.01
         prev_rank, prev_dir = r, os.path.dirname(page)
         entries.append((r, group, e["section"], page))

@@ -229,6 +229,13 @@
  },
  {
   "file": "WS-WorkingWithDisks.xlp",
+  "section": "ディスクを初期化する",
+  "pages": [
+   "Tasks/WorkingWithDisks/InitializingADisk.rtfd"
+  ]
+ },
+ {
+  "file": "WS-WorkingWithDisks.xlp",
   "section": "ディスクを取り出す",
   "pages": [
    "Tasks/WorkingWithDisks/EjectingADisk.rtfd"
