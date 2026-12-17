@@ -252,6 +252,10 @@
             {
                 current_value = previous_value / current_value;
             }
+            else
+            {
+                current_value = NAN; // shown as "Error"
+            }
             break;
         case EXPONENT_OP: // x^y
             current_value = pow(previous_value, current_value);
@@ -260,7 +264,10 @@
             current_value = pow(previous_value, 1/current_value);
             break;
         case MOD_OP:
-            current_value = (int)previous_value % (int)current_value;
+            if ((int)current_value != 0)
+                current_value = (int)previous_value % (int)current_value;
+            else
+                current_value = NAN; // shown as "Error"
             break;
         case EE_OP:
             current_value = previous_value * pow(10, current_value);
@@ -446,6 +453,10 @@
     if (current_value != 0.0)
     {
         current_value = 1/current_value;
+    }
+    else
+    {
+        current_value = NAN; // shown as "Error"
     }
     
     isNewDigit = YES;

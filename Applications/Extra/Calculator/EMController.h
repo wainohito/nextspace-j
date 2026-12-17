@@ -17,6 +17,7 @@
     EMResponder *em; 			// model responder to buttons
     IBOutlet NSTextField *displayField; // display field showing output
     NSUndoManager *undoManager;		// the undo manager
+    NSView *keyView;			// receives the typed keys
 }
 
 // prototypes for EMController class methods
@@ -39,6 +40,7 @@
 - (IBAction) goToFeedbackPage: (id) sender;
 
 // Arithmetic functions & constants
+- (void) typeDigit: (int) digit;
 - (void) digitButton: (id) sender;
 - (void)period:(id)sender;
 - (void)pi2:(id)sender;

@@ -8,6 +8,69 @@
 
 #import "EMController.h"
 
+/* Receives the keys typed in the calculator window (the buttons refuse
+   the keyboard focus) and sends them to the controller. */
+@interface EMKeyView : NSView
+{
+    EMController *controller;
+}
+- (id) initWithController: (EMController *)c;
+@end
+
+@implementation EMKeyView
+- (id) initWithController: (EMController *)c
+{
+    self = [super initWithFrame: NSZeroRect];
+    controller = c;
+    return self;
+}
+
+- (BOOL) acceptsFirstResponder
+{
+    return YES;
+}
+
+- (void) keyDown: (NSEvent *)event
+{
+    NSString *chars = [event charactersIgnoringModifiers];
+    unichar c;
+
+    if ([chars length] != 1
+        || ([event modifierFlags] & (NSCommandKeyMask | NSControlKeyMask | NSAlternateKeyMask)))
+    {
+        [super keyDown: event];
+        return;
+    }
+
+    c = [chars characterAtIndex: 0];
+    if (c >= '0' && c <= '9')
+        [controller typeDigit: c - '0'];
+    else if (c == '.' || c == ',')
+        [controller period: self];
+    else if (c == '+')
+        [controller add: self];
+    else if (c == '-')
+        [controller subtract: self];
+    else if (c == '*')
+        [controller multiply: self];
+    else if (c == '/')
+        [controller divide: self];
+    else if (c == '%')
+        [controller percentage: self];
+    else if (c == '^')
+        [controller exponent: self];
+    else if (c == '=' || c == '\r' || c == '\n' || c == NSEnterCharacter)
+        [controller enter: self];
+    else if (c == 0x1b || c == 'c' || c == 'C')
+        [controller clear: self];
+    else if (c == NSBackspaceCharacter || c == NSDeleteCharacter
+             || c == NSDeleteFunctionKey)
+        [controller undoAction: self];
+    else
+        [super keyDown: event];
+}
+@end
+
 @implementation EMController
 
 // -------------------------------------------------------
@@ -68,6 +131,18 @@ static void fixButtonTitles(NSView *view)
 
     while ((v = [e nextObject]) != nil)
     {
+        /* keep the keyboard focus on the key view (EMKeyView) */
+        if ([v isKindOfClass: [NSControl class]] && ![v isKindOfClass: [NSTextField class]])
+            [(NSControl *)v setRefusesFirstResponder: YES];
+        if ([v isKindOfClass: [NSMatrix class]])
+        {
+            NSEnumerator *ce = [[(NSMatrix *)v cells] objectEnumerator];
+            NSCell *cell;
+
+            while ((cell = [ce nextObject]) != nil)
+                [cell setRefusesFirstResponder: YES];
+        }
+
         if ([v isKindOfClass: [NSButton class]])
         {
             NSButton *b = (NSButton *)v;
@@ -110,7 +185,21 @@ static void fixButtonTitles(NSView *view)
     [[tempView cellWithTag: 13] setAction: @selector(setRadian:)];
     [[tempView cellWithTag: 14] setTarget: self];
     [[tempView cellWithTag: 14] setAction: @selector(setGradient:)];
+    /* the calculator starts in degrees: show it */
+    [tempView selectCellWithTag: 12];
 #endif
+
+    {
+        NSWindow *win = [displayField window];
+        EMKeyView *kv = [[EMKeyView alloc] initWithController: self];
+
+        [displayField setRefusesFirstResponder: YES];
+        [[win contentView] addSubview: kv];
+        [win setInitialFirstResponder: kv];
+        [win makeFirstResponder: kv];
+        keyView = kv;
+        [kv release];
+    }
     
 }
 
@@ -189,6 +278,18 @@ static void fixButtonTitles(NSView *view)
 - (void)updateDisplay
  {
     double current_value = [em getCurrentValue];
+
+    // a click on a button may have moved the keyboard focus
+    if (keyView != nil && [[displayField window] firstResponder] != keyView)
+        [[displayField window] makeFirstResponder: keyView];
+
+    if (isnan(current_value) || isinf(current_value))
+    {
+        // division by zero, logarithm of a negative number...
+        [displayField setStringValue: _(@"Error")];
+        return;
+    }
+
     char *y = "%15.";
     int i = [em getTrailingDigits];
     char *z = "f";
@@ -406,6 +507,13 @@ static void fixButtonTitles(NSView *view)
 // button does not explicitly need to point to a new
 // function.
 // -------------------------------------------------------
+- (void) typeDigit: (int) digit
+{
+    [self saveState];
+    [em newDigit: digit];
+    [self updateDisplay];
+}
+
 - (void) digitButton: (id) sender
 {
     [self saveState];
