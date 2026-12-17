@@ -50,8 +50,31 @@ static NSString *SKTAppAutosavingDelayPreferenceKey = @"autosavingDelay";
 #pragma mark *** Launching ***
 
 
+// Remove menu items that have no action in the nib (Group, Ungroup, Lock and
+// Unlock of the Format menu, Rich Text and ASCII of the Text menu are not
+// implemented in this version of Sketch). Print is connected to the document.
+static void SKTRemoveUnimplementedMenuItems(NSMenu *menu) {
+    NSInteger i;
+
+    for (i = [menu numberOfItems] - 1; i >= 0; i--) {
+	NSMenuItem *item = (NSMenuItem *)[menu itemAtIndex:i];
+	if ([item hasSubmenu]) {
+	    SKTRemoveUnimplementedMenuItems([item submenu]);
+	} else if (![item isSeparatorItem] && [item action] == NULL) {
+	    if ([[item keyEquivalent] isEqualToString:@"p"]) {
+		[item setAction:@selector(printDocument:)];
+	    } else {
+		[menu removeItemAtIndex:i];
+	    }
+	}
+    }
+}
+
+
 // Conformance to the NSObject(NSApplicationNotifications) informal protocol.
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
+
+    SKTRemoveUnimplementedMenuItems([NSApp mainMenu]);
 
     // The tool palette should always show up right away. Don't toggle: the
     // palette window may already be visible when its nib is loaded.

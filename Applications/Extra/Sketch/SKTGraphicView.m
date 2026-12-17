@@ -8,6 +8,7 @@
 #import "SKTGraphic.h"
 #import "SKTGrid.h"
 #import "SKTImage.h"
+#import "SKTText.h"
 #import "SKTRenderingView.h"
 #import "SKTToolPaletteController.h"
 #import "SKInspectorController.h"
@@ -312,6 +313,11 @@ A person who assumes that a -set... method always succeeds, and always sets the 
 	    NSRect newGraphicDrawingBounds = [[change objectForKey:NSKeyValueChangeNewKey] rectValue];
 	    [self setNeedsDisplayInRect:newGraphicDrawingBounds];
 
+	    // Keep the position and size shown in the inspector up to date.
+	    if ([[[SKInspectorController sharedInspectorController] window] isVisible]) {
+		[[SKInspectorController sharedInspectorController] refreshSelection];
+	    }
+
 	} else if ([keyPath isEqualToString:SKTGraphicDrawingContentsKey]) {
 
 	    // The graphic's drawing bounds hasn't changed, so just redraw the part of the view that it occupies right now.
@@ -541,6 +547,15 @@ A person who assumes that a -set... method always succeeds, and always sets the 
 	    
 	// Give the graphic that created the editing view a chance to tear down their relationships and then forget about them both.
 	[_editingGraphic finalizeEditingView:_editingView];
+
+	// Don't leave an empty text area behind (a click with the text tool that wasn't followed by typing).
+	if ([_editingGraphic isKindOfClass:[SKTText class]] && [[_editingGraphic valueForKey:@"contents"] length]==0) {
+	    NSMutableArray *mutableGraphics = [self mutableGraphics];
+	    if ([mutableGraphics containsObject:_editingGraphic]) {
+		[mutableGraphics removeObject:_editingGraphic];
+		[self changeSelectionIndexes:[NSIndexSet indexSet]];
+	    }
+	}
 	[_editingGraphic release];
 	_editingGraphic = nil;
 	[_editingView release];
@@ -750,6 +765,11 @@ A person who assumes that a -set... method always succeeds, and always sets the 
 	[self startEditingGraphic:_creatingGraphic];
 	
     } else {
+
+	// The graphic was sized to nothing (a simple click). Don't leave an empty graphic, like an empty text area, behind.
+	[mutableGraphics removeObject:_creatingGraphic];
+	[self changeSelectionIndexes:[NSIndexSet indexSet]];
+
     }
 
     // Done.

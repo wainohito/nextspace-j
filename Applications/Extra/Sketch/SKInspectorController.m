@@ -28,6 +28,36 @@
 
 - (void)windowDidLoad {
     [super windowDidLoad];
+    // The position and size fields have no action in the nib.
+    [boundsXField setTarget:self];
+    [boundsXField setAction:@selector(updateSelection:)];
+    [boundsYField setTarget:self];
+    [boundsYField setAction:@selector(updateSelection:)];
+    [boundsWField setTarget:self];
+    [boundsWField setAction:@selector(updateSelection:)];
+    [boundsHField setTarget:self];
+    [boundsHField setAction:@selector(updateSelection:)];
+    [self refreshSelection];
+}
+
+// Show the position and size of the selected graphic (only when exactly one is selected).
+- (void)refreshBounds:(NSArray *)sel {
+    NSArray *fields = [NSArray arrayWithObjects:boundsXField, boundsYField, boundsWField, boundsHField, nil];
+    BOOL single = ([sel count] == 1);
+    NSRect r = single ? [[sel objectAtIndex:0] bounds] : NSZeroRect;
+    CGFloat vals[4] = { r.origin.x, r.origin.y, r.size.width, r.size.height };
+    NSUInteger i;
+
+    for (i = 0; i < [fields count]; i++) {
+        NSTextField *f = [fields objectAtIndex:i];
+        if (single) {
+            [f setStringValue:[NSString stringWithFormat:@"%ld", (long)lround(vals[i])]];
+        }
+        else {
+            [f setStringValue:@""];
+        }
+        [f setEnabled:single];
+    }
 }
 
 - (BOOL)isSelectingLineColor {
@@ -44,6 +74,7 @@
     [lineButtton setState:0];
     [lineWidthSlider setIntegerValue:1];
     [lineWidthField setIntegerValue:1];
+    [self refreshBounds:sel];
 
     for (id it in sel) {
         if ([[it valueForKey:SKTGraphicIsDrawingFillKey] integerValue]) {
@@ -107,6 +138,20 @@
             [it setValue:[NSNumber numberWithInteger:val] forKey:SKTGraphicStrokeWidthKey];
             [it setValue:[NSNumber numberWithInteger:drs] forKey:SKTGraphicIsDrawingStrokeKey];
         }
+    }
+    else if (sender == boundsXField || sender == boundsYField ||
+             sender == boundsWField || sender == boundsHField) {
+        if ([sel count] == 1) {
+            id it = [sel objectAtIndex:0];
+            NSRect r = [it bounds];
+            // Change only the edited value (the others are shown rounded).
+            if (sender == boundsXField)      r.origin.x    = [boundsXField floatValue];
+            else if (sender == boundsYField) r.origin.y    = [boundsYField floatValue];
+            else if (sender == boundsWField) r.size.width  = [boundsWField floatValue];
+            else                             r.size.height = [boundsHField floatValue];
+            [(SKTGraphic *)it setBounds:r];
+        }
+        [self refreshBounds:sel];
     }
     else if (sender == lineWidthField) {
         [lineWidthSlider setIntegerValue:[lineWidthField integerValue]];
