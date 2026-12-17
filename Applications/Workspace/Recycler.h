@@ -85,7 +85,12 @@
 - (void)setIconImage:(NSImage *)image;
 - (void)updateIconImage;
 - (void)updatePanel;
+- (NSPanel *)panel;  // nil until shown first time
 
 - (void)empty;
+
+// Move `names` in `sourceDir` into the Recycler (they can be restored later).
+// Returns NO if the operation couldn't be started.
+- (BOOL)recycleFiles:(NSArray *)names fromDirectory:(NSString *)sourceDir;
 
 @end

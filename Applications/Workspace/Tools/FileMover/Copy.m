@@ -31,6 +31,25 @@
 
 // --- Copy
 
+// Give the copy the access and modification dates of the original, as
+// NeXTSTEP and the macOS Finder do. Failures are ignored: some file systems
+// (FAT owned by another user) can't keep the dates and that is not an error
+// worth stopping the copy for.
+static void CopyFileDates(NSString *sourceFile, NSString *targetFile, BOOL isSymlink)
+{
+  struct stat st;
+  struct timespec times[2];
+  const char *src = [sourceFile fileSystemRepresentation];
+  const char *dst = [targetFile fileSystemRepresentation];
+
+  if ((isSymlink ? lstat(src, &st) : stat(src, &st)) != 0) {
+    return;
+  }
+  times[0] = st.st_atim;
+  times[1] = st.st_mtim;
+  utimensat(AT_FDCWD, dst, times, isSymlink ? AT_SYMLINK_NOFOLLOW : 0);
+}
+
 void CleanUpAfterCopy(NSString *destDir, NSArray *files)
 {
   NSString *file;
@@ -134,6 +153,10 @@ BOOL CopyDirectory(NSString *sourceDir, NSString *targetDir, NSDictionary *fileA
 
   if (chmod([targetDir cString], [fileAttributes filePosixPermissions]) == -1) {
     [comm howToHandleProblem:AttributesUnchangeable argument:[NSString errnoDescription]];
+  }
+  // After the contents: creating files inside changes the folder's date.
+  if (!isStopped) {
+    CopyFileDates(sourceDir, targetDir, NO);
   }
 
   return result;
@@ -247,6 +270,7 @@ BOOL CopyRegular(NSString *sourceFile, NSString *targetFile, NSDictionary *fileA
     if (result == -1) {
       [comm howToHandleProblem:AttributesUnchangeable argument:[NSString errnoDescription]];
     }
+    CopyFileDates(sourceFile, targetFile, NO);
 
     if (doneSize < [fileAttributes fileSize]) {
       [comm showProcessingFilename:[sourceFile lastPathComponent]
@@ -319,6 +343,7 @@ BOOL CopySymbolicLink(NSString *sourceFile, NSString *targetFile, NSDictionary *
       [comm howToHandleProblem:WriteError];
       goto copySymlinkEnd;
     }
+    CopyFileDates(sourceFile, targetFile, YES);
     result = YES;
   } else  // Skip
   {
@@ -471,6 +496,7 @@ BOOL DuplicateSymbolicLink(NSString *sourceFile, NSString *targetFile, NSDiction
       [comm howToHandleProblem:WriteError];
       goto copySymlinkEnd;
     }
+    CopyFileDates(sourceFile, targetFile, YES);
   } else  // "Skip"
   {
     goto copySymlinkEnd;

@@ -316,6 +316,44 @@ static NSMutableArray *fileList = nil;
   [appIconView setImage:iconImage];
 }
 
+- (BOOL)recycleFiles:(NSArray *)names fromDirectory:(NSString *)sourceDir
+{
+  NSString *dbPath = [_path stringByAppendingPathComponent:@".recycler.db"];
+  NSMutableDictionary *db;
+  id operation;
+
+  if ([names count] == 0 || sourceDir == nil) {
+    return NO;
+  }
+
+  // Original location of every item: used by "Restore"
+  if ([[NSFileManager defaultManager] fileExistsAtPath:dbPath]) {
+    db = [[NSMutableDictionary alloc] initWithContentsOfFile:dbPath];
+  } else {
+    db = [NSMutableDictionary new];
+  }
+  for (NSString *name in names) {
+    [db setObject:sourceDir forKey:name];
+  }
+
+  operation = [[ProcessManager shared] startOperationWithType:MoveOperation
+                                                       source:sourceDir
+                                                       target:_path
+                                                        files:names];
+  if (operation) {
+    [db writeToFile:dbPath atomically:YES];
+  }
+  [db release];
+  [self updateIconImage];
+
+  return (operation != nil);
+}
+
+- (NSPanel *)panel
+{
+  return panel;
+}
+
 - (void)updatePanel
 {
   NSString *iconLabel;

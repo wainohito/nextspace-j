@@ -38,6 +38,8 @@
 
 - (void)switchModule:(id)sender;
 
+- (NSWindow *)window;  // nil until shown first time
+
 @end
 
 extern NSString *ShelfIconSlotWidth;

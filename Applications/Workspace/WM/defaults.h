@@ -184,6 +184,7 @@ extern struct WPreferences {
 
   int edge_resistance;
   int resize_increment;
+  char alt_drag_moves_window; /* grab Alternate+click inside client windows */
   char attract;
 
   unsigned int workspace_border_size; /* Size in pixels of the workspace border */

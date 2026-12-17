@@ -46,6 +46,7 @@
 #import "Controller+NSWorkspace.h"
 #import "Controller.h"
 
+#import "DiskInitializer.h"
 #import "Finder.h"
 #import "Launcher.h"
 #import "Preferences.h"
@@ -825,6 +826,9 @@ static NSString *installedNextSpaceVersion(void)
   // Fill menu 'View' with file viewers
   [self _loadViewMenu:[viewMenuItem submenu]];
 
+  // Edit > Delete has no action in WorkspaceManager.gorm
+  [self _connectEditMenu];
+
   // File Viewers and Console
   fileViewers = [[NSMutableArray alloc] init];
 
@@ -1284,10 +1288,143 @@ static NSString *installedNextSpaceVersion(void)
   [recycler empty];
 }
 
+// Help
+// Context help (F1 or Help key, see WSApplication -sendEvent:): show Help
+// panel article about the key window.
+// Articles are relative to Workspace's Help directory.
+- (NSString *)_helpArticleForWindow:(NSWindow *)window
+{
+  FileViewer *fv;
+
+  if (window == nil) {
+    return nil;
+  }
+  if ((fv = [self fileViewerForWindow:window]) != nil) {
+    return [fv isRootViewer] ? @"Objects/Panels/FileViewer.rtfd"
+                             : @"Objects/Panels/FolderWindow.rtfd";
+  }
+  if ([window isKindOfClass:[NXTHelpPanel class]]) {
+    return @"Tasks/GettingStarted/IntroGetStart.rtfd";
+  }
+
+  // Window -> article table. Panels are created on first use (nil before).
+  struct {
+    id window;
+    NSString *article;
+  } table[] = {
+    {[inspector window], @"Objects/Panels/InspectorPanel.rtfd"},
+    {[finder window], @"Objects/Panels/FinderPanel.rtfd"},
+    {[procPanel window], @"Objects/Panels/ProcessesPanel.rtfd"},
+    {[preferences window], @"Objects/Panels/PreferencesPanel.rtfd"},
+    {[console window], @"Objects/Panels/ConsoleWindow.rtfd"},
+    {infoPanel, @"Objects/Panels/InfoPanel.rtfd"},
+    {legalPanel, @"Objects/Panels/LegalPanel.rtfd"},
+    {[launcher window], @"Objects/Menus/Main/ToolsMenu.rtfd"},
+    {[recycler panel], @"Tasks/WorkingWithFiles/RetrievingFiles.rtfd"},
+  };
+  for (unsigned i = 0; i < sizeof(table) / sizeof(table[0]); i++) {
+    if (table[i].window != nil && table[i].window == window) {
+      return table[i].article;
+    }
+  }
+  return nil;
+}
+
+// Edit > Delete -> First Responder's delete: (FileViewer moves the selection
+// to the Recycler, text fields delete text).
+- (void)_connectEditMenu
+{
+  for (NSMenuItem *menuItem in [[NSApp mainMenu] itemArray]) {
+    NSMenu *submenu = [menuItem submenu];
+    BOOL isEditMenu = NO;
+
+    for (NSMenuItem *item in [submenu itemArray]) {
+      if (sel_isEqual([item action], @selector(paste:))) {
+        isEditMenu = YES;
+        break;
+      }
+    }
+    if (isEditMenu) {
+      NSMenuItem *deleteItem = (NSMenuItem *)[submenu itemWithTitle:_(@"Delete")];
+
+      if (deleteItem == nil) {
+        // The only item without action (Cut, Copy, Paste, Select All have one)
+        for (NSMenuItem *item in [submenu itemArray]) {
+          if ([item action] == NULL && ![item isSeparatorItem] && ![item hasSubmenu]) {
+            deleteItem = item;
+            break;
+          }
+        }
+      }
+      NSDebugLLog(@"Workspace", @"Edit menu: connecting '%@' (action %@) to delete:",
+                  [deleteItem title], NSStringFromSelector([deleteItem action]));
+      if (deleteItem && [deleteItem action] == NULL) {
+        [deleteItem setTarget:nil];
+        [deleteItem setAction:@selector(delete:)];
+      }
+      return;
+    }
+  }
+}
+
+// Workspace window under the mouse pointer (menus excluded) or nil
+- (NSWindow *)_windowUnderPointer
+{
+  NSPoint location = [NSEvent mouseLocation];
+  Class menuPanelClass = NSClassFromString(@"NSMenuPanel");
+  NSWindow *keyWindow = [NSApp keyWindow];
+
+  // GSOrderedWindows() doesn't always follow the stacking of panels: the
+  // window that has the keyboard wins when the pointer is over it.
+  if (keyWindow && [keyWindow isVisible] && NSPointInRect(location, [keyWindow frame])) {
+    return keyWindow;
+  }
+  for (NSWindow *window in GSOrderedWindows()) {
+    if ([window isVisible] && NSPointInRect(location, [window frame])) {
+      if (menuPanelClass && [window isKindOfClass:menuPanelClass]) {
+        return nil;
+      }
+      return window;
+    }
+  }
+  return nil;
+}
+
+// The window the user asks about: the one under the mouse pointer (panels
+// like Inspector don't become key), then the key and the main window.
+- (void)showContextHelp:(id)sender
+{
+  NSArray *candidates;
+  NXTHelpPanel *helpPanel;
+  NSString *article;
+  NSWindow *window;
+
+  if ((helpPanel = [NXTHelpPanel sharedHelpPanel]) == nil) {
+    return;  // no help - panel has shown alert
+  }
+  candidates = [NSArray arrayWithObjects:[self _windowUnderPointer] ?: [NSNull null],
+                                         [NSApp keyWindow] ?: [NSNull null],
+                                         [NSApp mainWindow] ?: [NSNull null], nil];
+  for (window in candidates) {
+    if ((id)window == [NSNull null]) {
+      continue;
+    }
+    // Help attached by the panel itself (e.g. Disk > Initialize...)
+    if ([helpPanel showHelpAttachedTo:window]) {
+      return;
+    }
+    if ((article = [self _helpArticleForWindow:window]) != nil) {
+      [helpPanel showFile:article atMarker:nil];
+      break;
+    }
+  }
+  [helpPanel makeKeyAndOrderFront:self];
+}
+
 // Disk
-// TODO
 - (void)initializeDisk:(id)sender
 {
+  [[DiskInitializer sharedInitializer] showPanel];
 }
 
 - (void)checkForDisks:(id)sender
@@ -1490,8 +1627,6 @@ static NSString *installedNextSpaceVersion(void)
       [menuItem setTitle:_(@"Show")];
     }
   } else if ([menuTitle isEqualToString:_(@"Disk")]) {
-    if ([[menuItem title] isEqualToString:_(@"Initialize...")])
-      return NO;
     if ([[menuItem title] isEqualToString:_(@"Check for Disks")] && !mediaAdaptor)
       return NO;
   } else if ([menuTitle isEqualToString:_(@"View")]) {

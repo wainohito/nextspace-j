@@ -37,9 +37,11 @@
 #import <Workspace.h>
 
 #import <stdio.h>
+#import <sys/stat.h>
 #import "math.h"
 
 #import "Controller.h"
+#import "Recycler.h"
 #import "ModuleLoader.h"
 #import "Inspectors/Inspector.h"
 #import <Finder.h>
@@ -1469,6 +1471,40 @@
 
 // --- OSEMediaManager events
 
+// YES if `path` is the top of a mounted file system
+static BOOL IsMountPoint(NSString *path)
+{
+  struct stat pathStat, parentStat;
+
+  if (path == nil || [path length] == 0 ||
+      stat([path fileSystemRepresentation], &pathStat) != 0 ||
+      stat([[path stringByDeletingLastPathComponent] fileSystemRepresentation], &parentStat) != 0) {
+    return NO;
+  }
+  return (pathStat.st_dev != parentStat.st_dev || pathStat.st_ino == parentStat.st_ino);
+}
+
+// SystemKit converts D-Bus byte arrays (MountPoints) byte by byte, so a
+// non-ASCII mount point (e.g. a volume named in Japanese) arrives as Latin-1
+// characters. Decode such a string back as UTF-8.
+static NSString *RepairedMountPoint(NSString *mountPoint)
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSData *bytes;
+  NSString *repaired;
+
+  if ([fm fileExistsAtPath:mountPoint] ||
+      ![mountPoint canBeConvertedToEncoding:NSISOLatin1StringEncoding]) {
+    return mountPoint;
+  }
+  bytes = [mountPoint dataUsingEncoding:NSISOLatin1StringEncoding];
+  repaired = [[[NSString alloc] initWithData:bytes encoding:NSUTF8StringEncoding] autorelease];
+  if (repaired && [fm fileExistsAtPath:repaired]) {
+    return repaired;
+  }
+  return mountPoint;
+}
+
 // volumeDid* methods are for updating views.
 - (void)volumeDidMount:(NSNotification *)notif
 {
@@ -1479,6 +1515,7 @@
   if (mountPoint == nil) {
     return;
   }
+  mountPoint = RepairedMountPoint(mountPoint);
 
   NSDebugLLog(@"FileViewer", @"Volume '%@' did mount at path: %@",
               [[notif userInfo] objectForKey:@"UNIXDevice"], mountPoint);
@@ -1511,8 +1548,18 @@
   NSString *iconPath;
 
   if (mountPoint == nil) {
+    // Unmounted outside Workspace (e.g. by Disk > Initialize... or
+    // udisksctl): SystemKit doesn't tell which volume. Remove the volume
+    // icons whose folder is no longer a mount point.
+    for (icon in [[[shelf icons] copy] autorelease]) {
+      iconPath = [[icon paths] objectAtIndex:0];
+      if ([icon info] != nil && !IsMountPoint(iconPath)) {
+        [shelf removeIcon:icon];
+      }
+    }
     return;
   }
+  mountPoint = RepairedMountPoint(mountPoint);
 
   NSDebugLLog(@"FileViewer", @"Volume '%@' mounted at '%@' did unmount",
               [[notif userInfo] objectForKey:@"UNIXDevice"], mountPoint);
@@ -1660,6 +1707,61 @@
                                 objects:objects];
 }
 
+// Folder and names that Edit > Delete moves to the Recycler (like Cut: the
+// selected items, or the displayed folder itself if nothing is selected).
+// NO if there's nothing that may be recycled.
+- (BOOL)_getRecycleDirectory:(NSString **)directory files:(NSArray **)names
+{
+  Recycler *recycler = [(Controller *)[NSApp delegate] recycler];
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSString *dir = [self absolutePath];
+  NSArray *objects = selection;
+  NSString *recyclerPath;
+
+  if (recycler == nil || dir == nil) {
+    return NO;
+  }
+  if ([objects count] == 0) {
+    // The folder itself: never "/", the home folder or a disk
+    if ([dir isEqualToString:@"/"] || [dir isEqualToString:NSHomeDirectory()] ||
+        IsMountPoint(dir)) {
+      return NO;
+    }
+    objects = [NSArray arrayWithObject:[dir lastPathComponent]];
+    dir = [dir stringByDeletingLastPathComponent];
+  }
+  // Items already in the Recycler: use Destroy
+  recyclerPath = [recycler path];
+  if ([dir isEqualToString:recyclerPath] ||
+      [dir hasPrefix:[recyclerPath stringByAppendingString:@"/"]]) {
+    return NO;
+  }
+  if (![fm isWritableFileAtPath:dir]) {
+    return NO;
+  }
+  if (directory) {
+    *directory = dir;
+  }
+  if (names) {
+    *names = objects;
+  }
+  return YES;
+}
+
+// Edit > Delete: move to the Recycler (text fields being edited get delete:
+// first and delete the selected text).
+- (void)delete:(id)sender
+{
+  NSString *dir = nil;
+  NSArray *names = nil;
+
+  if (![self _getRecycleDirectory:&dir files:&names]) {
+    NSBeep();
+    return;
+  }
+  [[(Controller *)[NSApp delegate] recycler] recycleFiles:names fromDirectory:dir];
+}
+
 - (void)paste:(id)sender
 {
   NSDictionary *operation = processManager.editOperation;
@@ -1788,18 +1890,19 @@
 }
 
 // File -> Compress / Decompress.
-// Compress: selected files are packed into "<name>.tar.gz" (one file) or
-// "Archive.tar.gz" (several files) in the same folder.
-// Decompress (selection is a tar archive): archive contents are extracted
-// into the same folder. If archive contains more than one item at top level
-// they are placed into a new folder named after archive.
+// Compress: selected files are packed into "<name>.tar.gz" or "<name>.zip"
+// (one file) or "Archive.tar.gz" / "Archive.zip" (several files) in the same
+// folder. The format is asked every time; the last used one is the default.
+// Decompress (selection is a tar or zip archive): archive contents are
+// extracted into the same folder. If archive contains more than one item at
+// top level they are placed into a new folder named after archive.
 
 static NSString *ArchiveStem(NSString *name)
 {
   NSString *lower = [name lowercaseString];
 
   for (NSString *ext in @[ @".tar.gz", @".tar.bz2", @".tar.xz", @".tgz", @".tbz2", @".txz",
-                           @".tar" ]) {
+                           @".tar", @".zip" ]) {
     if ([lower hasSuffix:ext] && [name length] > [ext length]) {
       return [name substringToIndex:[name length] - [ext length]];
     }
@@ -1890,21 +1993,32 @@ static NSString *UniquePath(NSString *dir, NSString *base, NSString *ext)
   [task release];
 }
 
-+ (void)_startArchiveTask:(NSArray *)args
++ (void)_startArchiveTask:(NSString *)launchPath
+                     arguments:(NSArray *)args
                    inDirectory:(NSString *)dir
                         result:(NSString *)result
                           info:(NSDictionary *)extraInfo
 {
-  NSTask *task = [NSTask new];
+  NSTask *task;
   NSMutableDictionary *info = [NSMutableDictionary dictionaryWithDictionary:extraInfo];
 
+  if (![[NSFileManager defaultManager] isExecutableFileAtPath:launchPath]) {
+    NXTRunAlertPanel([info[@"Decompress"] boolValue] ? _(@"Decompress") : _(@"Compress"),
+                     _(@"%@ command is not installed."), nil, nil, nil, launchPath);
+    if ([info[@"Decompress"] boolValue]) {
+      [[NSFileManager defaultManager] removeFileAtPath:result handler:nil];
+    }
+    return;
+  }
+
+  task = [NSTask new];
   info[@"Result"] = result;
   if (compressTasks == nil) {
     compressTasks = [NSMutableDictionary new];
   }
   [compressTasks setObject:info forKey:[NSValue valueWithPointer:task]];
 
-  [task setLaunchPath:@"/usr/bin/tar"];
+  [task setLaunchPath:launchPath];
   [task setArguments:args];
   [task setCurrentDirectoryPath:dir];
   [task setStandardInput:[NSFileHandle fileHandleWithNullDevice]];
@@ -1929,7 +2043,7 @@ static NSString *UniquePath(NSString *dir, NSString *base, NSString *ext)
   NSFileManager *fm = [NSFileManager defaultManager];
   NSString *dir = [self absolutePath];
   NSArray *files = selection;
-  NSString *base, *result;
+  NSString *base, *result, *format, *launchPath;
   NSMutableArray *args;
 
   if ([files count] == 0) {
@@ -1944,15 +2058,24 @@ static NSString *UniquePath(NSString *dir, NSString *base, NSString *ext)
     NSString *name = [files lastObject];
     NSString *stem = ArchiveStem(name);
 
+    BOOL isZip = [[name lowercaseString] hasSuffix:@".zip"];
+
     // Extract into a new (temporary named) folder first
     result = UniquePath(dir, [stem stringByAppendingString:@".extract"], @"");
     if (![fm createDirectoryAtPath:result attributes:nil]) {
       NXTRunAlertPanel(_(@"Decompress"), _(@"Failed to decompress %@."), nil, nil, nil, name);
       return;
     }
-    args = [NSMutableArray arrayWithObjects:@"-x", @"-f",
-                           [dir stringByAppendingPathComponent:name], @"-C", result, nil];
-    [[self class] _startArchiveTask:args
+    if (isZip) {
+      // -n: never overwrite (folder is new anyway), never ask on stdin
+      args = [NSMutableArray arrayWithObjects:@"-q", @"-n",
+                             [dir stringByAppendingPathComponent:name], @"-d", result, nil];
+    } else {
+      args = [NSMutableArray arrayWithObjects:@"-x", @"-f",
+                             [dir stringByAppendingPathComponent:name], @"-C", result, nil];
+    }
+    [[self class] _startArchiveTask:(isZip ? @"/usr/bin/unzip" : @"/usr/bin/tar")
+                          arguments:args
                 inDirectory:dir
                      result:result
                        info:@{
@@ -1968,11 +2091,42 @@ static NSString *UniquePath(NSString *dir, NSString *base, NSString *ext)
   } else {
     base = _(@"Archive");
   }
-  result = UniquePath(dir, base, @".tar.gz");
 
-  args = [NSMutableArray arrayWithObjects:@"-c", @"-z", @"-f", result, @"--", nil];
-  [args addObjectsFromArray:files];
-  [[self class] _startArchiveTask:args
+  // Ask for the format. The last used one is the default button.
+  {
+    OSEDefaults *df = [OSEDefaults userDefaults];
+    NSString *lastFormat = [df objectForKey:@"CompressFormat"];
+    BOOL zipFirst = [lastFormat isEqualToString:@"zip"];
+    NSString *what = ([files count] == 1) ? [files lastObject]
+                                          : [NSString stringWithFormat:_(@"%lu items"),
+                                                                       (unsigned long)[files count]];
+    NSInteger answer;
+
+    answer = NXTRunAlertPanel(_(@"Compress"),
+                              _(@"Compress %@ in which format?\nZIP can be opened on Windows and macOS too."),
+                              zipFirst ? @"ZIP" : @"tar.gz", zipFirst ? @"tar.gz" : @"ZIP",
+                              _(@"Cancel"), what);
+    if (answer == NSAlertOtherReturn) {
+      return;
+    }
+    format = ((answer == NSAlertDefaultReturn) == zipFirst) ? @"zip" : @"tar.gz";
+    [df setObject:format forKey:@"CompressFormat"];
+  }
+
+  if ([format isEqualToString:@"zip"]) {
+    result = UniquePath(dir, base, @".zip");
+    // -y: store symbolic links as links (like tar)
+    args = [NSMutableArray arrayWithObjects:@"-r", @"-q", @"-y", result, @"--", nil];
+    [args addObjectsFromArray:files];
+    launchPath = @"/usr/bin/zip";
+  } else {
+    result = UniquePath(dir, base, @".tar.gz");
+    args = [NSMutableArray arrayWithObjects:@"-c", @"-z", @"-f", result, @"--", nil];
+    [args addObjectsFromArray:files];
+    launchPath = @"/usr/bin/tar";
+  }
+  [[self class] _startArchiveTask:launchPath
+                        arguments:args
               inDirectory:dir
                    result:result
                      info:@{@"Name" : ([files count] == 1) ? [files lastObject] : base}];
@@ -2103,6 +2257,8 @@ static NSString *UniquePath(NSString *dir, NSString *base, NSString *ext)
       }
     } else if ([[menuItem title] isEqualToString:_(@"Paste")]) {
       return ([processManager editOperation] != nil);
+    } else if (sel_isEqual([menuItem action], @selector(delete:))) {
+      return [self _getRecycleDirectory:NULL files:NULL];
     }
   }
 

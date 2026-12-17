@@ -193,46 +193,25 @@ static NSTimeInterval tInterval = 0;
   BOOL result = NO;
   NSPasteboard *dragPb = [sender draggingPasteboard];
   NSArray *types = [dragPb types];
-  NSString *dbPath;
-  NSMutableDictionary *db;
-  NSFileManager *fm = [NSFileManager defaultManager];
   NSMutableArray *items;
   NSString *sourceDir;
-
-  dbPath = [recycler.path stringByAppendingPathComponent:@".recycler.db"];
-  if ([fm fileExistsAtPath:dbPath]) {
-    db = [[NSMutableDictionary alloc] initWithContentsOfFile:dbPath];
-  } else {
-    db = [NSMutableDictionary new];
-  }
 
   NSDebugLLog(@"Recycler", @"Recycler: perform dragging");
 
   [recycler setIconImage:[NSImage imageNamed:@"recycler"]];
 
   if ([types containsObject:NSFilenamesPboardType] == YES) {
-    NSString *name, *path;
+    NSArray *paths = [dragPb propertyListForType:NSFilenamesPboardType];
 
-    items = [[dragPb propertyListForType:NSFilenamesPboardType] mutableCopy];
-    sourceDir = [[items objectAtIndex:0] stringByDeletingLastPathComponent];
-
-    for (NSUInteger i = 0; i < [items count]; i++) {
-      path = [items objectAtIndex:i];
-      name = [path lastPathComponent];
-      [db setObject:[path stringByDeletingLastPathComponent] forKey:name];
-      [items replaceObjectAtIndex:i withObject:name];
+    sourceDir = [[paths objectAtIndex:0] stringByDeletingLastPathComponent];
+    items = [NSMutableArray array];
+    for (NSString *path in paths) {
+      [items addObject:[path lastPathComponent]];
     }
-
-    [[ProcessManager shared] startOperationWithType:MoveOperation
-                                             source:sourceDir
-                                             target:[recycler path]
-                                              files:items];
-    [items release];
-    [db writeToFile:dbPath atomically:YES];
+    [recycler recycleFiles:items fromDirectory:sourceDir];
     result = YES;
   }
 
-  [db release];
   [recycler updateIconImage];
 
   return result;

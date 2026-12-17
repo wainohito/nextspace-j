@@ -53,6 +53,8 @@
   BOOL modeChanged;
   unsigned oldMode;
   unsigned mode;
+  // Several files: bits that differ among them (shown as "-")
+  unsigned oldNoChangeMask;
 }
 
 - (void)changeOwner:sender;

@@ -83,6 +83,11 @@ static Preferences *shared = nil;
   }
 }
 
+- (NSWindow *)window
+{
+  return panel;
+}
+
 - (void)activate
 {
   if (panel == nil) {

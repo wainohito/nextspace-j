@@ -2659,9 +2659,12 @@ void wWindowResetMouseGrabs(WWindow *wwin)
   XUngrabButton(dpy, AnyButton, AnyModifier, wwin->client_win);
 
   if (!WFLAGP(wwin, no_bind_mouse)) {
-    /* grabs for Alternate+drag */
-    wHackedGrabButton(AnyButton, wPreferences.alt_modifier_mask, wwin->client_win, True,
-                      ButtonPressMask | ButtonReleaseMask, GrabModeSync, GrabModeAsync, None, None);
+    /* grabs for Alternate+drag (only if enabled - applications use Alternate+click) */
+    if (wPreferences.alt_drag_moves_window) {
+      wHackedGrabButton(AnyButton, wPreferences.alt_modifier_mask, wwin->client_win, True,
+                        ButtonPressMask | ButtonReleaseMask, GrabModeSync, GrabModeAsync, None,
+                        None);
+    }
 
     /* for CTRL+Wheel to Scroll Horiz, we have to grab CTRL as well
      * but we only grab it for Button4 and Button 5 since a lot of apps

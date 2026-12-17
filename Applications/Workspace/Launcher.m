@@ -92,6 +92,11 @@
   [completionList setAction:@selector(listItemClicked:)];
 }
 
+- (NSWindow *)window
+{
+  return window;
+}
+
 - (void)activate
 {
   if (window == nil) {

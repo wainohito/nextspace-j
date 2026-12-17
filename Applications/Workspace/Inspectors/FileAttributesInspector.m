@@ -523,6 +523,11 @@ static void fitColumnTitles(NSView *view, CGFloat slot)
   int uid, gid;
   NSEnumerator *e = [files objectEnumerator];
   NSString *file, *fp;
+  unsigned noChangeMask = [permissionsView noChangeMask];
+  // Bits the user changed: toggled bits that were the same in all files and
+  // "-" bits (differing among files) that were clicked.
+  unsigned changedBits =
+      (((mode ^ oldMode) & ~oldNoChangeMask) | (oldNoChangeMask & ~noChangeMask)) & 0777;
 
   NSDebugLLog(@"Ispector", @"FileAttributesInspector: ok:%@ %@", [sender className], path);
 
@@ -542,14 +547,31 @@ static void fitColumnTitles(NSView *view, CGFloat slot)
     fp = [path stringByAppendingPathComponent:file];
 
     // Permissions changed
-    if (mode != oldMode) {
-      fattrs = [[NSMutableDictionary alloc] init];
-      [fattrs setObject:[NSNumber numberWithInt:mode] forKey:NSFilePosixPermissions];
-      if ([fm changeFileAttributes:fattrs atPath:fp] == NO) {
-        NXTRunAlertPanel(_(@"Workspace Inspector"), _(@"Couldn't change permissions for \n%@."),
-                         nil, nil, nil, fp);
+    if (changedBits != 0) {
+      unsigned newMode = mode;
+
+      if ([files count] > 1) {
+        // Apply only the changed bits, keep the other bits of each file
+        NSDictionary *attrs = [fm fileAttributesAtPath:fp traverseLink:NO];
+        unsigned fileMode = [attrs filePosixPermissions];
+
+        if ([[attrs fileType] isEqualToString:NSFileTypeSymbolicLink]) {
+          continue;  // chmod would change the link target
+        }
+        newMode = (fileMode & ~changedBits) | (mode & changedBits);
+        if (newMode == fileMode) {
+          newMode = (unsigned)-1;
+        }
       }
-      RELEASE(fattrs);
+      if (newMode != (unsigned)-1) {
+        fattrs = [[NSMutableDictionary alloc] init];
+        [fattrs setObject:[NSNumber numberWithInt:newMode] forKey:NSFilePosixPermissions];
+        if ([fm changeFileAttributes:fattrs atPath:fp] == NO) {
+          NXTRunAlertPanel(_(@"Workspace Inspector"), _(@"Couldn't change permissions for \n%@."),
+                           nil, nil, nil, fp);
+        }
+        RELEASE(fattrs);
+      }
     }
 
     // Owner and group: change only if differ (chown to the same owner of
@@ -570,6 +592,10 @@ static void fitColumnTitles(NSView *view, CGFloat slot)
       }
     }
   }
+
+  // What is shown is what the files have now
+  oldMode = mode;
+  oldNoChangeMask = [permissionsView noChangeMask];
 
   [super revert:self];
 }
@@ -621,6 +647,7 @@ static void fitColumnTitles(NSView *view, CGFloat slot)
     // Permissions
     modeChanged = NO;
     oldMode = mode = [fattrs filePosixPermissions];
+    oldNoChangeMask = 0;
     [permissionsView setMode:mode];
     [permissionsView setNoChangeMask:0000];
     if (![[fattrs fileOwnerAccountName] isEqualToString:NSUserName()] && geteuid() != 0)
@@ -653,11 +680,29 @@ static void fitColumnTitles(NSView *view, CGFloat slot)
       om = m;
     }
 
-    // Display permissions
-    // TODO: make multiple files permissions editable
+    // Display permissions: "-" for bits that differ among the files. A click
+    // sets such a bit to the same value in all files; only the bits the user
+    // changed are applied (see -ok:).
+    modeChanged = NO;
+    oldMode = mode = m;  // last file permissions in selection
+    oldNoChangeMask = mask;
     [permissionsView setNoChangeMask:mask];
-    [permissionsView setMode:m];  // last file permissions in selection
-    [permissionsView setEditable:NO];
+    [permissionsView setMode:m];
+    {
+      BOOL editable = YES;
+
+      if (geteuid() != 0) {
+        for (NSString *name in files) {
+          NSDictionary *attrs =
+              [fm fileAttributesAtPath:[path stringByAppendingPathComponent:name] traverseLink:NO];
+          if (![[attrs fileOwnerAccountName] isEqualToString:NSUserName()]) {
+            editable = NO;
+            break;
+          }
+        }
+      }
+      [permissionsView setEditable:editable];
+    }
 
     // Date
     tz = [NSTimeZone timeZoneForSecondsFromGMT:0];

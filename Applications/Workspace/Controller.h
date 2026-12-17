@@ -147,6 +147,7 @@
 - (void)saveLegalToFile:(id)sender;
 
 - (void)showLauncher:sender;
+- (void)showContextHelp:(id)sender;
 - (void)setDockVisibility:(id)sender;
 
 - (void)ringBell;

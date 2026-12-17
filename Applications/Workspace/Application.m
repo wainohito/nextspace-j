@@ -261,6 +261,25 @@ static NSSize scaledIconSizeForSize(NSSize imageSize)
   [_app_icon_window orderFrontRegardless];
 }
 
+// F1 or Help key: context help for the key window (Controller -showContextHelp:).
+// Window manager doesn't grab these keys, so they come here whenever a
+// Workspace window or panel has keyboard focus.
+- (void)sendEvent:(NSEvent *)theEvent
+{
+  if ([theEvent type] == NSKeyDown &&
+      !([theEvent modifierFlags] & (NSCommandKeyMask | NSAlternateKeyMask | NSControlKeyMask))) {
+    NSString *chars = [theEvent charactersIgnoringModifiers];
+    unichar c = ([chars length] == 1) ? [chars characterAtIndex:0] : 0;
+
+    if ((c == NSF1FunctionKey || c == NSHelpFunctionKey) &&
+        [[self delegate] respondsToSelector:@selector(showContextHelp:)]) {
+      [[self delegate] performSelector:@selector(showContextHelp:) withObject:self];
+      return;
+    }
+  }
+  [super sendEvent:theEvent];
+}
+
 - (void)_openDocument:(NSString *)filePath
 {
   [_listener application:self openFile:filePath];

@@ -48,4 +48,6 @@
 - (void)updateButtonsState;
 - (void)reloadCompletionList;
 
+- (NSWindow *)window;  // nil until shown first time
+
 @end

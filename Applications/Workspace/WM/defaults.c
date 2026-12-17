@@ -418,6 +418,11 @@ WDefaultEntry optionList[] = {
     {"HelpBalloons", "NO", NULL, &wPreferences.help_balloon, getBool, NULL, NULL, NULL},
     {"EdgeResistance", "30", NULL, &wPreferences.edge_resistance, getScaledInt, NULL, NULL, NULL},
     {"ResizeIncrement", "0", NULL, &wPreferences.resize_increment, getInt, NULL, NULL, NULL},
+    /* Alternate(Super)+drag inside a window moves the window. Off by default: GNUstep
+       applications use Alternate+click/drag themselves (copy on file drag, ...).
+       Alternate+drag on the title bar or frame always moves the window. */
+    {"AlternateDragMovesWindow", "NO", NULL, &wPreferences.alt_drag_moves_window, getBool, NULL,
+     NULL, NULL},
     {"Attraction", "NO", NULL, &wPreferences.attract, getBool, NULL, NULL, NULL},
     {"DisableBlinking", "NO", NULL, &wPreferences.dont_blink, getBool, NULL, NULL, NULL},
     {"SingleClickLaunch", "NO", NULL, &wPreferences.single_click, getBool, NULL, NULL, NULL},
@@ -585,8 +590,10 @@ WDefaultEntry optionList[] = {
     /* {"MinimizeAllKey", "\"Command+M\"", (void *)WKBD_MINIMIZEALL, NULL, getKeybind, setKeyGrab,
        NULL, NULL}, */
     /* Focus switch */
-    {"RaiseKey", "\"Command+Up\"", (void *)WKBD_RAISE, NULL, getKeybind, setKeyGrab, NULL, NULL},
-    {"LowerKey", "\"Command+Down\"", (void *)WKBD_LOWER, NULL, getKeybind, setKeyGrab, NULL, NULL},
+    /* Command(Alt)+Up/Down are left to applications (move line, jump to start or end of
+       document, ...). Windows are raised/lowered with a click on the title bar. */
+    {"RaiseKey", "None", (void *)WKBD_RAISE, NULL, getKeybind, setKeyGrab, NULL, NULL},
+    {"LowerKey", "None", (void *)WKBD_LOWER, NULL, getKeybind, setKeyGrab, NULL, NULL},
     {"FocusNextKey", "\"Command+grave\"", (void *)WKBD_NEXT_WIN, NULL, getKeybind, setKeyGrab, NULL,
      NULL},
     {"FocusPrevKey", "\"Command+Shift+grave\"", (void *)WKBD_PREV_WIN, NULL, getKeybind, setKeyGrab,

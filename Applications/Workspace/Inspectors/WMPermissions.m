@@ -228,6 +228,12 @@ enum {
   return displaysExecute;
 }
 
+// The Inspector panel doesn't become key: take the click that activates it
+- (BOOL)acceptsFirstMouse:(NSEvent *)event
+{
+  return editable;
+}
+
 - (BOOL)acceptsFirstResponder
 {
   return editable;
@@ -298,13 +304,15 @@ enum {
   else
     userField = OtherField;
 
-  if (nochange & (1 << (userField + permField)))
+  if (nochange & (1 << (userField + permField))) {
+    // "-" (differs among selected files): first click grants it to all
     nochange &= ~(1 << (userField + permField));
-
-  if (mode & (1 << (userField + permField)))
-    mode &= ~(1 << (userField + permField));
-  else
     mode |= (1 << (userField + permField));
+  } else if (mode & (1 << (userField + permField))) {
+    mode &= ~(1 << (userField + permField));
+  } else {
+    mode |= (1 << (userField + permField));
+  }
 
   [self setNeedsDisplay:YES];
 

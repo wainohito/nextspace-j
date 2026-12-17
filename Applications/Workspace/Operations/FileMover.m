@@ -136,7 +136,10 @@ static inline void ReportGarbage(NSString *garbage)
 {
   problem = FileExists;
 
-  ASSIGN(problemDesc, ([NSString stringWithFormat:_(@"%@/%@ already exists"), target, currFile]));
+  // currTargetDir is the folder being processed (subfolder of target)
+  ASSIGN(problemDesc, ([NSString stringWithFormat:_(@"%@/%@ already exists"),
+                                                  ([currTargetDir length] > 0) ? currTargetDir : target,
+                                                  currFile]));
   ASSIGN(problemSolutionDesc, _(@"You can skip this file to proceed with operation"
                                 @" or overwrite existing file with the new one"));
   ASSIGN(solutions, (@[ _(@"Overwrite"), _(@"Skip") ]));

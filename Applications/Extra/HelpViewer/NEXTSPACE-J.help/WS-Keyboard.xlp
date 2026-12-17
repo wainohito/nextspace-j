@@ -18,7 +18,7 @@ Alt (Command)、Windows キー (Alternate)、Ctrl (Control) の各キーは、�
 <li><b>Windows キーを押しながらクリック</b>: Windows キーを押したままマウスボタンをクリックします。</li>
 <li><b>Ctrl キーを押しながらダブルクリック</b>: Ctrl キーを押したままダブルクリックします。</li>
 </ul>
-<note>Windows キーを押しながらウインドウの中をクリックやドラッグすると、ウインドウの移動として扱われます。</note>
+<note>Windows キーを押しながらのクリックやドラッグは、ウインドウの中ではアプリケーションに渡ります (ファイルビューアではコピーのドラッグ)。タイトルバーや枠の上では、ウインドウの移動になります。</note>
 → 修飾キーの位置
 </section>
 <section name="キーボードでの操作">
@@ -66,6 +66,7 @@ Alt (Command)、Windows キー (Alternate)、Ctrl (Control) の各キーは、�
 <li>検索ウインドウを開く: Alt+F</li>
 <li>プロセスパネルを開く: Alt+Shift+P</li>
 <li>ヘルプを開く: Alt+?</li>
+<li>今のウインドウやパネルについてのヘルプを開く: F1</li>
 <li>ログアウトする: Alt+Q</li>
 </ul>
 <caution>Alt+R は「ファイル」メニューの「完全に削除」です。ごみ箱を通さずに削除するので注意してください。</caution>
