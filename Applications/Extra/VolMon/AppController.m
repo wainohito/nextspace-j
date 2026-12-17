@@ -56,6 +56,18 @@
   if ([NSApp isScriptingSupported]) {
     [NSApp initializeApplicationScripting];
   }
+
+  // The preferences panel is not implemented: remove "Preferences..." from
+  // the Info menu (the audio settings are in the Preferences application).
+  {
+    NSMenu *info = [[[NSApp mainMenu] itemAtIndex:0] submenu];
+    NSInteger i;
+    for (i = [info numberOfItems] - 1; i >= 0; i--) {
+      if (sel_isEqual([[info itemAtIndex:i] action], @selector(showPrefPanel:))) {
+        [info removeItemAtIndex:i];
+      }
+    }
+  }
 }
 
 - (BOOL) applicationShouldTerminate: (id)sender
@@ -100,8 +112,6 @@
   [menu removeAllItems];
 
   NSString *active = [[soundServer defaultOutput] activePort];
-
-NSLog(@">>>%@", active);
 
   for (SNDDevice *device in [soundServer outputList]) {
     if ([[device availablePorts] count] > 0) {
@@ -244,6 +254,15 @@ NSLog(@">>>%@", active);
 - (void) showAudioPreferences: (id)sender
 {
   id preferences = [NSConnection rootProxyForConnectionWithRegisteredName:@"Preferences" host:@""];
+  if (!preferences) {
+    // Start Preferences and wait (up to 10 seconds) until it can be reached.
+    NSInteger i;
+    [[NSWorkspace sharedWorkspace] launchApplication:@"Preferences"];
+    for (i = 0; i < 40 && !preferences; i++) {
+      [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.25]];
+      preferences = [NSConnection rootProxyForConnectionWithRegisteredName:@"Preferences" host:@""];
+    }
+  }
   if (preferences) {
     [preferences performSelector:@selector(showPreferencesForModule:) withObject:@"Sound"];
   }
