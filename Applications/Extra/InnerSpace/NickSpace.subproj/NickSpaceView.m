@@ -483,6 +483,38 @@ void doSeg(float x1, float y1, float x2, float y2)
 	{
 	  NSLog(@"Failed to load inspector");
 	}
+      else
+	{
+	  // NEXTSPACE-J: "Number" is too common a word for the shared
+	  // translation dictionary; translate it under its own key.
+	  NSString *label = [[NSBundle bundleForClass: [self class]]
+			      localizedStringForKey: @"Number of lines"
+					      value: @"Number"
+					      table: nil];
+	  NSMutableArray *views = [NSMutableArray arrayWithObject: inspector];
+	  while ([views count] > 0)
+	    {
+	      id v = [views lastObject];
+	      [views removeLastObject];
+	      if ([v isKindOfClass: [NSView class]])
+		[views addObjectsFromArray: [v subviews]];
+	      if ([v isKindOfClass: [NSMatrix class]])
+		{
+		  NSEnumerator *e = [[v cells] objectEnumerator];
+		  id c;
+		  while ((c = [e nextObject]))
+		    if ([c respondsToSelector: @selector(title)]
+			&& [[c title] isEqualToString: @"Number"])
+		      [c setTitle: label];
+		}
+	      else if ([v isKindOfClass: [NSTextField class]]
+		       && [[v stringValue] isEqualToString: @"Number"])
+		[v setStringValue: label];
+	      else if ([v isKindOfClass: [NSBox class]]
+		       && [[v title] isEqualToString: @"Number"])
+		[v setTitle: label];
+	    }
+	}
       
       /* Set target/action for buttons in the matrix */
       [[addRemoveButtons cellAtRow:0 column:0] setTarget:self];

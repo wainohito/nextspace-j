@@ -4,6 +4,9 @@
 #include <Foundation/NSString.h>
 #include <Foundation/NSUserDefaults.h>
 #include "InnerSpaceController.h"
+#include <GNUstepGUI/GSDisplayServer.h>
+#include <X11/Xlib.h>
+#include <X11/extensions/scrnsaver.h>
 
 #define TIME 0.10
 
@@ -19,9 +22,13 @@
     {
       module = [[modules allKeys] objectAtIndex: row];
       [defaults setObject: module forKey: @"currentModule"];
+      ASSIGN(currentModuleName, module);
       [self loadModule: module];
-      [self createSaverWindow: YES];
-      [self startTimer];
+      // draw on the desktop only when "Run in Background" is on
+      if (isInBackground)
+        {
+          [self doSaverInBackground: self];
+        }
     }
 
   NSDebugLog(@"Called");
@@ -32,6 +39,16 @@
 {
   isInBackground = ([inBackground state] == NSOnState);
   [defaults setObject:[NSNumber numberWithInt:isInBackground] forKey:@"runInBackgroud"];
+  if (isInBackground)
+    {
+      if (!currentModule && currentModuleName)
+        [self loadModule: currentModuleName];
+      [self doSaverInBackground: self];
+    }
+  else if (!isSaverRunning)
+    {
+      [self stopSaver];
+    }
 }
 
 - (void) locker: (id)sender
@@ -39,9 +56,66 @@
   isLocker = ([locker state] == NSOnState);
 }
 
+// NEXTSPACE-J: start the saver after "saverDelay" seconds (default 600)
+// without input.  The X server's MIT-SCREEN-SAVER extension tells the
+// idle time.
+- (BOOL) canMeasureIdleTime
+{
+  Display *dpy = (Display *)[GSCurrentServer() serverDevice];
+  int event_base, error_base;
+
+  return (dpy && XScreenSaverQueryExtension(dpy, &event_base, &error_base));
+}
+
+- (void) checkIdleTime: (NSTimer *)atimer
+{
+  Display *dpy = (Display *)[GSCurrentServer() serverDevice];
+  XScreenSaverInfo *info;
+  NSTimeInterval delay = [defaults floatForKey: @"saverDelay"];
+  unsigned long idle;
+
+  if (!isSaver || isSaverRunning || !dpy)
+    return;
+  if (delay < 10)
+    delay = 10;
+
+  info = XScreenSaverAllocInfo();
+  if (info == NULL)
+    return;
+  XScreenSaverQueryInfo(dpy, DefaultRootWindow(dpy), info);
+  idle = info->idle;
+  XFree(info);
+
+  if (idle >= delay * 1000)
+    {
+      [self doSaver: self];
+    }
+}
+
+- (void) updateIdleTimer
+{
+  if (isSaver && !idleTimer)
+    {
+      idleTimer = [NSTimer scheduledTimerWithTimeInterval: 5.0
+                                                   target: self
+                                                 selector: @selector(checkIdleTime:)
+                                                 userInfo: nil
+                                                  repeats: YES];
+      RETAIN(idleTimer);
+    }
+  else if (!isSaver && idleTimer)
+    {
+      [idleTimer invalidate];
+      RELEASE(idleTimer);
+      idleTimer = nil;
+    }
+}
+
 - (void) saver: (id)sender
 {
   isSaver = ([saver state] == NSOnState);
+  [defaults setBool: isSaver forKey: @"useAsScreenSaver"];
+  [self updateIdleTimer];
 }
 
 - (void) doSaver: (id)sender
@@ -50,7 +124,7 @@
     [self loadModule:currentModuleName];
   }
   if (currentModule) {
-    NSLog(@"Do Saver");
+    isSaverRunning = YES;
     [self createSaverWindow: NO];
     [saverWindow setLevel: NSScreenSaverWindowLevel];
     [self startTimer];
@@ -72,17 +146,21 @@
 
 - (void) setSpeed: (id)sender
 {
-  [self resetTimer];
+  [defaults setFloat: [speedSlider floatValue] forKey: @"runSpeed"];
+  if (timer != nil)
+    [self resetTimer];
 }
 
 - (void) loadDefaults
 {
   NSMutableDictionary *appDefs = [NSMutableDictionary dictionaryWithObjectsAndKeys:
-						 @"Black",@"currentModule",nil];
+						 @"Black",@"currentModule",
+					       [NSNumber numberWithFloat: 0.10], @"runSpeed",
+					       [NSNumber numberWithInt: 600], @"saverDelay",
+					       nil];
   int row = 0;
-  float runSpeed = 0.10;
+  float runSpeed;
 
-  [defaults setFloat: runSpeed forKey: @"runSpeed"];
   defaults = [NSUserDefaults standardUserDefaults];
   [defaults registerDefaults: appDefs];
   
@@ -92,7 +170,10 @@
   isInBackground = [[defaults objectForKey:@"runInBackgroud"]intValue];
   [inBackground setState:isInBackground];
 
-  currentModuleName = [defaults stringForKey: @"currentModule"];
+  isSaver = [defaults boolForKey: @"useAsScreenSaver"];
+  [saver setState: isSaver];
+
+  currentModuleName = RETAIN([defaults stringForKey: @"currentModule"]);
   row = [[modules allKeys] indexOfObject: currentModuleName];  
   if(row < [[modules allKeys] count])
     {
@@ -100,7 +181,6 @@
       [moduleList selectRow: row inColumn: 0];
     }
 
-  NSLog(@"current module = %@",currentModuleName);
 }
 
 - (NSMutableDictionary *) modules
@@ -144,16 +224,55 @@
 
 - (void) awakeFromNib
 {
+  NSEnumerator *e;
+  NSView *v;
+
   modules = RETAIN([NSMutableDictionary dictionary]);
   [self findModules];
   [self loadDefaults];
   RETAIN(emptyView); // hold on to this.
+
+  // There is no screen locker: hide its check box (the disabled button
+  // below "Screen Saver"; it may have no outlet).
+  [locker setHidden: YES];
+  isLocker = NO;
+  e = [[[saver superview] subviews] objectEnumerator];
+  while ((v = [e nextObject]) != nil)
+    {
+      NSRect sf = [saver frame];
+      NSRect f = [v frame];
+      if (v != saver && [v isKindOfClass: [NSButton class]]
+          && ![(NSButton *)v isEnabled]
+          && fabs(NSMinX(f) - NSMinX(sf)) < 6
+          && fabs(NSMinY(f) - NSMinY(sf)) < 2 * NSHeight(sf) + 10)
+        {
+          [v setHidden: YES];
+        }
+    }
+
+  // The label above the speed slider: as wide as the slider.
+  e = [[[speedSlider superview] subviews] objectEnumerator];
+  while ((v = [e nextObject]) != nil)
+    {
+      NSRect sf = [speedSlider frame];
+      NSRect f = [v frame];
+      if (v != speedSlider && [v isKindOfClass: [NSTextField class]]
+          && fabs(NSMinX(f) - NSMinX(sf)) < 6
+          && NSMinY(f) >= NSMaxY(sf) - 2 && NSMinY(f) < NSMaxY(sf) + 20
+          && NSWidth(f) < NSWidth(sf))
+        {
+          f.size.width = NSWidth(sf);
+          [v setFrame: f];
+        }
+    }
 }
 
 - (void) dealloc
 {
   RELEASE(saverWindow);
   RELEASE(timer);
+  [idleTimer invalidate];
+  RELEASE(idleTimer);
   RELEASE(currentModule);
   RELEASE(modules);
   RELEASE(currentModuleName);
@@ -168,11 +287,24 @@
   [iconView setFrame:NSMakeRect(8, 8, 48, 48)];
   [iconView setNeedsDisplay:YES];
 
-  if (currentModuleName && isInBackground) {
-    NSLog(@"Run in Background %@", currentModuleName);
+  if (currentModuleName) {
+    // shows the module's settings in the preferences
     [self loadModule:currentModuleName];
-    [self doSaverInBackground: self];
+    if (isInBackground) {
+      [self doSaverInBackground: self];
+    }
   }
+
+  if ([self canMeasureIdleTime])
+    {
+      [self updateIdleTimer];
+    }
+  else
+    {
+      // no way to know when the user is idle
+      [saver setHidden: YES];
+      isSaver = NO;
+    }
 }
 
 - (void) windowWillClose: (NSNotification*) not
@@ -233,13 +365,11 @@
   // run the saver in on the desktop...
   if(desktop)
     {
-      NSLog(@"desktop");
       [saverWindow setLevel: NSDesktopWindowLevel];
       [saverWindow makeOmnipresent];
     } 
   else
     {
-      NSLog(@"screensaver");
       [saverWindow setLevel: NSScreenSaverWindowLevel];
       [saverWindow makeFullscreen:YES];
     }
@@ -279,6 +409,7 @@
 - (void) stopAndStartSaver
 {
   [NSCursor unhide];
+  isSaverRunning = NO;
   [self stopSaver];
   if (isInBackground) {
     [self doSaverInBackground: self];
@@ -503,8 +634,7 @@
 
 - (NSString*) browser: (NSBrowser*)sender titleOfColumn: (int)column
 {
-  NSLog(@"Delegate called....");
-  return @"Modules";
+  return _(@"Modules");
 }
 
 - (void) browser: (NSBrowser *)sender 

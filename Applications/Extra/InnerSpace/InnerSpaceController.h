@@ -22,6 +22,7 @@
   // internal vars.
   SaverWindow *saverWindow;
   NSTimer *timer;
+  NSTimer *idleTimer;
   ModuleView *currentModule;
   NSMutableDictionary *modules;
   NSUserDefaults *defaults;
@@ -31,6 +32,7 @@
   BOOL isSaver;
   BOOL isLocker;
   BOOL isInBackground;
+  BOOL isSaverRunning;
 }
 // methods called from interface
 - (void) selectSaver: (id)sender;
