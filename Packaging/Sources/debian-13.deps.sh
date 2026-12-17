@@ -158,6 +158,9 @@ APPS_RUN_DEPS="
     xfonts-base
     x11-xkb-utils
     x11-xserver-utils
+    unzip
+    zip
+    lhasa
 "
 # X drivers for x86 only (arm64 and others use modesetting in xserver-xorg-core)
 case "$(dpkg --print-architecture)" in
@@ -209,6 +212,8 @@ EXTRA_APPS_BUILD_DEPS="
     libvncserver-dev
     libdbus-1-dev
     libfreetype-dev
+    libxss-dev
+    libfontconfig-dev
 "
 EXTRA_APPS_RUN_DEPS="
     vlc-bin
@@ -228,6 +233,8 @@ EXTRA_APPS_RUN_DEPS="
     python3
     firefox-esr
     chromium
+    libxss1
+    fontconfig
 "
 # Applications/Extra/Dockapps: building the dockapps of src/ (the Debian
 # dockapps themselves are listed in Applications/Extra/Dockapps/dockapps.list)
@@ -261,4 +268,11 @@ DOCKAPPS_BUILD_DEPS="
     libxpm-dev
     libxext-dev
     lm-sensors
+    libgtk2.0-dev
+    libgtk-3-dev
+    libplayerctl-dev
+    libcurl4-gnutls-dev
+    libsystemd-dev
+    libxt-dev
+    pkgconf
 "
