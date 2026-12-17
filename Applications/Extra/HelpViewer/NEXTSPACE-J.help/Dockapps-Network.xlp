@@ -1,0 +1,81 @@
+<document>
+<section name="ネットワークのドックアップについて">
+この章では、ネットワークの通信量やインタフェースの情報、無線 LAN、ダウンロードの 7 つのドックアップを説明します。wmifs、wmnd、wmnetload、wmifinfo、wmwave、wmwifi、wmget です。<br><br>
+インタフェースの名前は、今の Linux では enp1s0 や wlp2s0 のような長い名前です。表示の幅が足りないドックアップでは、名前の一部 (たとえば EN1S0) だけが出ます。<br><br>
+wmwave と wmwifi は無線 LAN のある機械でないと意味のある表示になりません。仮想マシンでは確かめられないので、動作は実機で確認してください。
+</section>
+<section name="wmifs（ネットワークの通信量）">
+<b>表示</b>: 上にインタフェースの名前 (5 文字まで) と送受信のランプ、下に通信量のグラフを表示します。<br><br>
+<b>操作</b>: 名前をクリックすると、次のインタフェースに切り替わります。<br><br>
+<b>設定</b>
+<ul>
+<li>~/.wmifsrc (または /etc/wmifsrc): クリックしたときのコマンドなど (書き方は <code>man wmifs</code>)。</li>
+<li>引数: <code>-i 名前</code> 最初に表示するインタフェース、<code>-l</code> そのインタフェースに固定、<code>-w</code> 波形のグラフ、<code>-c 色</code>。ラッパーは引数を付けません (このとき、使われているインタフェースを自動で選びます)。</li>
+</ul>
+<b>出自</b>: Martijn Pieterse ほか作 (Debian パッケージ wmifs、GPL-2+)。
+</section>
+<section name="wmnd（ネットワークの通信量のグラフ）">
+<b>表示</b>: インタフェースの名前、受信 (▼) と送信 (▲) の速さ、通信量のグラフを表示します。<br><br>
+<b>操作</b>
+<ul>
+<li>グラフを左クリック: グラフの表示のしかた (モード) を順に切り替えます。</li>
+<li>名前を左クリック、またはホイール: 次のインタフェースに切り替えます。名前を右クリック: 長い名前の表示に切り替えます (説明書による)。</li>
+</ul>
+<b>設定</b>
+<ul>
+<li>~/.wmndrc: 設定ファイル。なければ既定値で動きます。</li>
+<li>引数: <code>-i 名前</code> 最初のインタフェース、<code>-l</code> 長い名前、<code>-w モード</code> グラフの形、<code>-c</code>・<code>-C</code>・<code>-L 色</code> 色、<code>-q</code> 記録を減らす。ラッパーは引数を付けません。</li>
+</ul>
+<b>注意</b>: 起動するたびに dockapps.log に「wmnd [linux_proc]: detected enp1s0」のような行が記録されます。見つけたインタフェースの報告で、エラーではありません (<code>-q</code> を付けると出ません)。<br><br>
+<b>出自</b>: Yuri D'Elia、Timecop ほか作 (Debian パッケージ wmnd、GPL-2+)。
+</section>
+<section name="wmnetload（ネットワークの状態と通信量）">
+<b>表示</b>: インタフェースの名前、通信量の数字 (既定はビット/秒で、K などの単位付き)、通信量のグラフを表示します。<br><br>
+<b>操作</b>
+<ul>
+<li>右クリック: 次のインタフェースに切り替えます (lo を含めて順に)。</li>
+<li>左クリック: バックライトが点く・消えます。</li>
+</ul>
+<b>設定</b>: 引数 <code>-i 名前</code> 最初のインタフェース、<code>-b</code> バイト/秒で表示 (既定はビット/秒)、<code>-u 秒</code> 更新の間隔、<code>-a 値</code> 通信量がこれを超えると警告、<code>-bl</code> バックライト、<code>-n</code> 名前を表示しない。一覧は端末で <code>wmnetload -h</code>。ラッパーは引数を付けません。<br><br>
+<b>NEXTSPACE-J での変更</b>: 元のプログラムは、64 ビットの Linux でインタフェースの一覧を読み違え、起動したときにインタフェースの名前が空になって赤い「Err」を表示していました。読み方を直して、最初から通信量を表示するようにしています。<br><br>
+<b>出自</b>: Peter Memishian 作 (ソースから NEXTSPACE-J がビルド、/usr/local/bin/wmnetload、GPL-2)。
+</section>
+<section name="wmifinfo（インタフェースの情報）">
+<b>表示</b>: インタフェースの名前と状態のランプ、IP アドレス、ネットマスク、ゲートウェイ、MAC アドレスを表示します。<br><br>
+<b>操作</b>
+<ul>
+<li>左クリック: 次のインタフェースに切り替えます。</li>
+<li>右クリック: <code>-u</code>・<code>-d</code> で指定したコマンド (インタフェースを上げる・下げる) を実行します。指定していなければ、使い方の案内を記録するだけです。</li>
+</ul>
+<b>設定</b>: 引数 <code>-i 名前</code> 最初のインタフェース、<code>-l</code> 液晶風の表示、<code>-u コマンド</code>・<code>-d コマンド</code> 右クリックのコマンド。ラッパーは引数を付けません。<br><br>
+<b>出自</b>: Ico Doornekamp 作 (Debian パッケージ wmifinfo、GPL-2+)。
+</section>
+<section name="wmwave（無線 LAN の電波）">
+<b>表示</b>: 無線 LAN のリンクの品質、信号と雑音の強さをバーで表示します (説明書による)。無線 LAN がないと「NO CARD」と出ます。<br><br>
+<b>設定</b>: 引数 <code>-r ミリ秒</code> で更新の間隔 (既定 100)。ラッパーは引数を付けません。<br><br>
+<b>注意</b>: /proc/net/wireless から値を読みます。仮想マシンには無線 LAN がないので「NO CARD」の表示しか確かめていません。<br><br>
+<b>出自</b>: Carsten Schuermann 作 (Debian パッケージ wmwave、GPL-2)。
+</section>
+<section name="wmwifi（無線 LAN の状態）">
+<b>表示</b>: 無線 LAN のインタフェースの名前と信号の強さを表示します (説明書による)。インタフェースがないと、そのことを知らせる文字が流れます。<br><br>
+<b>操作</b> (説明書による): 左クリックで文字の流れの切り替え、中クリックで次のインタフェース、右クリックで詳しい情報。<br><br>
+<b>設定</b>: 引数 <code>-bl</code> バックライト、<code>-lc</code>・<code>-fg</code>・<code>-bg 色</code> 色、<code>-tc</code>・<code>-tn</code>・<code>-ts</code> 配色の種類、<code>-i 秒</code> 更新の間隔。ラッパーは引数を付けません。<br><br>
+<b>注意</b>: 仮想マシンには無線 LAN がないので、インタフェースがないという表示しか確かめていません。<br><br>
+<b>出自</b>: Jess Mahan 作 (ソースから NEXTSPACE-J がビルド、/usr/local/bin/wmwifi、GPL-2)。
+</section>
+<section name="wmget（ダウンロードマネージャ）">
+<b>表示</b>: 4 本の進み具合のバーです。何もダウンロードしていないときは、いちばん上に「wmget」と出ます。ダウンロード中は、ファイル名の先頭 9 文字と進み具合が出ます。<br><br>
+<b>操作</b>
+<ul>
+<li>端末で <code>wmget URL</code> を実行すると、動いている wmget にダウンロードを頼みます (ジョブの番号が表示されます)。ファイルはホームフォルダに保存されます。</li>
+<li>バーを中クリックすると、選択している URL を貼り付けてダウンロードします (説明書による)。</li>
+<li>ダウンロード中のバーをクリックすると、割合の表示と中止のボタンが出ます (説明書による)。中止は確認なしで実行されます。</li>
+</ul>
+<b>設定</b>: ~/.wmgetrc (保存先のフォルダ、プロキシなど。書き方は <code>man wmget</code>)。同じ名前のファイルがあると上書きしません。<br><br>
+<b>NEXTSPACE-J のラッパー</b>: ドックアップとして動かすには <code>wmget dock</code> と起動する必要があるので、ラッパーは <code>dock</code> を付けて起動します。<br><br>
+<b>保存先の指定</b>: <code>wmget -o 保存先 URL</code>。保存先がフォルダならその中に元の名前で、ファイル名ならその名前で保存します。<code>/</code> で始まらない保存先は、ダウンロード先のフォルダ (既定はホームフォルダ) からの位置です。<br><br>
+<b>注意</b>: <code>wmget URL</code> と <code>-o</code> を付けたダウンロードと保存は確かめましたが、中クリックの貼り付けと中止のボタンは確かめていません。<br><br>
+<b>NEXTSPACE-J での変更</b>: 元のプログラムは、<code>-o</code> に <code>/</code> で始まる保存先 (例 <code>/tmp/a.txt</code>) を指定すると、それを使わずにダウンロード先のフォルダに保存していました。NEXTSPACE-J 版では、指定した保存先に保存します。<br><br>
+<b>出自</b>: Aaron Trickey 作 (Debian のソースパッケージ wmget 0.6.1、MIT (Expat) ライセンス。NEXTSPACE-J がソースからビルドしています)。
+</section>
+</document>

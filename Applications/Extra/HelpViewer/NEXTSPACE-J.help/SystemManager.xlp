@@ -1,0 +1,68 @@
+<document>
+<section name="概要">
+システム管理 (SystemManager) は、システムのサービス (systemd のユニット) の一覧・状態の確認・開始と停止、電源の操作、管理用の小さなスクリプト (管理タスク) の実行をまとめたアプリです。<br><br>
+出自: GNUstep Desktop (gs-desktop、Ondrej Florian 作)。ソースのヘッダは GPL 2 以降、gs-desktop 全体は MIT ライセンスです。
+</section>
+<section name="画面の見かた">
+<ul>
+<li><b>システムサービス</b> ウインドウ: 上に操作ボタンと絞り込みの欄、中央にユニットの一覧 (ユニット、読み込み、状態、詳細、説明)、下に選んだユニットの詳しい状態 (<code>systemctl status</code> の出力) を表示します。</li>
+<li><b>制御</b> パネル: シャットダウン、スリープ、再起動、緊急モード の 4 つのボタンです。</li>
+<li>コマンドを実行する黒いパネル: サービスの開始・停止などを実行するとき、その様子を表示します。終わると最後に「[Process exited]」と表示され、結果を読めるよう開いたままになります。読み終えたらパネルを閉じてください (<b>ウインドウ &gt; ウインドウを閉じる</b> でも閉じられます)。閉じなくても、一覧はコマンドが終わった時点で更新されます。</li>
+</ul>
+</section>
+<section name="基本的な使い方">
+<b>サービスの状態を見る</b>
+<ol>
+<li><b>システム &gt; バックグラウンドサービス</b> を選びます。</li>
+<li>一覧に出す種類をチェックボックスで選びます (初めは「サービス」だけ)。右のポップアップで「すべて / 動作中 / 失敗」を切り替えられます。</li>
+<li>その下の欄に文字を入れて <b>更新</b> を押すと、名前か説明にその文字を含むものだけに絞り込みます。</li>
+<li>一覧の行をクリックすると、下の欄に詳しい状態が出ます。</li>
+</ol>
+<b>サービスを開始・停止する</b>
+<ol>
+<li>一覧でユニットを選び、<b>開始</b>、<b>停止</b>、<b>有効にする</b> (起動時に自動で開始)、<b>無効にする</b> のどれかを押します。</li>
+<li>黒いパネルに実行するコマンドが表示され、管理者のパスワードを聞かれます。自分のログインのパスワードを打って Return を押します (sudo グループのユーザーだけが実行できます)。</li>
+</ol>
+</section>
+<section name="メニュー">
+<ul>
+<li><b>システム &gt; バックグラウンドサービス</b>: システムサービスのウインドウを開きます。</li>
+<li><b>システム &gt; コントロールパネル</b>: 電源操作のパネルを開きます。</li>
+<li><b>システム &gt; 管理タスク</b>: 管理タスクのフォルダ (アプリの中の Resources/Tasks) をファイルビューアで開きます。</li>
+</ul>
+</section>
+<section name="電源の操作">
+コントロールパネルのボタンを押すと、本当に実行してよいかを確かめるパネルが出ます。実行を選ぶと、黒いパネルに経過が表示されて実行されます。押す前に書類を保存してください。
+<ul>
+<li><b>シャットダウン</b>: 電源を切ります (<code>systemctl poweroff</code>)。</li>
+<li><b>スリープ</b>: サスペンドします (<code>systemctl suspend</code>)。</li>
+<li><b>再起動</b>: 再起動します (<code>systemctl reboot</code>)。</li>
+<li><b>緊急モード</b>: レスキューモードに切り替えます (<code>systemctl rescue</code>)。管理者の権限が要るので、黒いパネルでパスワードを聞かれます。デスクトップは終了します。</li>
+</ul>
+ふだんは Workspace の終了 (ログアウト) から電源を切るほうが安全です。
+</section>
+<section name="管理タスク">
+管理タスクのフォルダには、ダブルクリックで実行する .command ファイルがあります。
+<ul>
+<li><b>Update-System</b>: <code>apt update</code> と <code>apt upgrade</code>。ふだんの更新には「システム更新」アプリを使ってください。</li>
+<li><b>Root-Terminal</b>: root の端末を開きます (<code>sudo -i</code>)。</li>
+<li><b>Config-Network</b> / <b>Network-Info</b> / <b>Wifi-SSIDs</b>: nmtui / nmcli でネットワークの設定と情報表示。</li>
+<li><b>Hardware-Info</b>: ハードウェアの情報 (CPU、メモリ、ディスク、USB と PCI の機器)。inxi が入っていれば inxi の表示を使います。</li>
+<li><b>Make-Disk-Image</b>: 空のディスクイメージファイルを作ります。端末で、作るファイルのパス、大きさ (MB)、ファイルシステム (vfat、exfat、ext4) を順に聞かれます。</li>
+<li><b>Build-Config</b>: GNUstep のコンパイル用フラグの表示。</li>
+</ul>
+</section>
+<section name="設定とファイル">
+<ul>
+<li>一覧と状態は <code>systemctl</code> の出力です (アプリの中の <code>Resources/commands/system_process</code>、Perl)。開始・停止などは <code>Resources/commands/system_control</code> が sudo で実行します。</li>
+<li>ウインドウの位置は defaults の <code>SystemManager</code> ドメインに保存されます。</li>
+</ul>
+</section>
+<section name="既知の問題と注意">
+<ul>
+<li>ログイン時に起動するアプリは Workspace の Dock の設定で指定してください (GNUstep Desktop の「ユーザセッションの起動」の設定は NEXTSPACE-J では使われないので、メニューにありません)。</li>
+<li>システムのパッケージの更新には「システム更新」アプリを使ってください。</li>
+<li>管理タスクとコントロールパネルの電源操作は、Workspace のファイルビューアと黒いパネル (端末) で動きます。パスワードは端末で聞かれます。</li>
+</ul>
+</section>
+</document>

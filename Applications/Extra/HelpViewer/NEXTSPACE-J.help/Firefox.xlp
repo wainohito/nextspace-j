@@ -1,0 +1,40 @@
+<document>
+<section name="概要">
+Firefox.app は、Debian の Firefox (Firefox ESR) ウェブブラウザを NEXTSPACE-J のアプリとして使えるようにする「ラッパー」です。/Applications や Dock から起動でき、Firefox のウインドウが前にあるときは GNUstep のメインメニューが使えます。ほかのアプリのサービスメニューから URL を開くこともできます。<br><br>
+ブラウザそのものの使い方は Firefox のヘルプ (Firefox のメニュー &gt; ヘルプ) を見てください。<br><br>
+出自: GNUstep Desktop の extra-apps のラッパーを NEXTSPACE-J 用に直したものです。中身は Debian の firefox-esr パッケージです。ラッパーの仕組みは WrapperFactory を見てください。
+</section>
+<section name="基本的な使い方">
+<ol>
+<li>/Applications の Firefox.app をダブルクリックするか、Dock のアイコンを押すと Firefox が起動します。</li>
+<li>Workspace で HTML ファイルなどを Firefox.app で開くと、起動中の Firefox に新しいタブで開きます。</li>
+<li>Firefox.app を終了すると、Firefox のウインドウも閉じます。</li>
+</ol>
+<note>Dock に入れるときは、Firefox.app (/Applications のもの) を Dock にドラッグしてください。</note>
+</section>
+<section name="メニュー">
+Firefox のウインドウが前にあるとき、GNUstep のメインメニューが表示されます。
+<ul>
+<li><b>情報</b>: 情報パネル... (Firefox の版を表示)、環境設定...、ヘルプ...。</li>
+<li><b>ページ</b>: 新規ウインドウ、新規タブ。</li>
+<li><b>編集</b>: カット、コピー、ペースト、すべてを選択。Firefox のウインドウにキー操作 (Ctrl+X など) を送ります。</li>
+<li><b>ウインドウ</b>: ウインドウを最小化、ウインドウを閉じる、前面に整列。</li>
+<li><b>サービス</b>、<b>隠す</b>、<b>終了</b>。</li>
+</ul>
+</section>
+<section name="サービス">
+ほかのアプリの <b>サービス</b> メニューに <b>Firefox で URL を開く</b> が加わります。選んだ文字 (URL) を Firefox で開きます。前後の空白は無視されます。URL は「-」で始まらないものに限ります (コマンドのオプションと取り違えないため)。
+</section>
+<section name="設定とファイル">
+<ul>
+<li>ふだんの Firefox のプロファイル (<code>~/.mozilla/firefox</code>) とキーの設定を使います。端末から起動した Firefox と同じブックマークや履歴です。</li>
+<li>ウインドウは WM クラス <code>Wrapper_Firefox</code> で起動します。Firefox 自身のアプリアイコンは出ないように設定されています (WMWindowAttributes)。</li>
+<li>ラッパーのスクリプトは <code>/Applications/Firefox.app/Resources</code> にあります (Start、Open、Activate、Launcher、Service_000)。</li>
+</ul>
+</section>
+<section name="既知の問題と注意">
+<ul>
+<li>Firefox が前回正しく終了しなかったときは、起動時に「セッションの復元」の画面が出ます。これは Firefox 自身の動きです。</li>
+</ul>
+</section>
+</document>

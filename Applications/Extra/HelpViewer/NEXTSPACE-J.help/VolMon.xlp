@@ -1,0 +1,43 @@
+<document>
+<section name="概要">
+VolMon は、アプリアイコンの中で音量を調節する小さなアプリです。スピーカーの音量、スピーカーの消音、マイクの消音を、アイコンの上で操作できます。<br><br>
+出自: GNUstep Desktop (gs-desktop、Ondrej Florian 作、MIT ライセンス)。音は NEXTSPACE の SoundKit を通して PulseAudio で扱います。
+</section>
+<section name="画面の見かた">
+ウインドウはありません。アプリアイコンの中に次の 3 つがあります。
+<ul>
+<li>左の縦のスライダー: スピーカーの音量。</li>
+<li>右上のスピーカーのボタン: 押すとスピーカーを消音、もう一度押すと元に戻します。</li>
+<li>右下のマイクのボタン: 押すとマイクを消音/解除します。</li>
+</ul>
+</section>
+<section name="基本的な使い方">
+<ol>
+<li>VolMon を起動し、アイコンを Dock に入れておくと便利です。</li>
+<li>音量はアイコンのスライダーを上下に動かして変えます。</li>
+<li>出力先 (ライン出力、ヘッドホンなど) を切り替えるには、<b>音声出力</b> メニューから選びます。いま使っているものにチェックが付いています。</li>
+<li>詳しい設定は、メニューの <b>環境設定</b> で Preferences のサウンドの設定を開きます。</li>
+</ol>
+</section>
+<section name="メニュー">
+<ul>
+<li><b>情報 &gt; 情報パネル...</b>: 版などを表示します。</li>
+<li><b>編集</b>: ほかのアプリと同じです (VolMon では使いません)。</li>
+<li><b>環境設定</b>: Preferences のサウンドの設定を開きます。Preferences が起動していなければ起動します。</li>
+<li><b>音声出力</b>: 出力先の一覧です。選ぶとその出力先に切り替えます。</li>
+<li><b>スクリプト</b>、<b>隠す</b>、<b>終了</b>。</li>
+</ul>
+</section>
+<section name="設定とファイル">
+<ul>
+<li>PulseAudio (または PipeWire の PulseAudio 互換機能) が動いている必要があります。</li>
+<li>VolMon 自身は設定を保存しません。音量や消音の状態は PulseAudio が覚えています。</li>
+</ul>
+</section>
+<section name="既知の問題と注意">
+<ul>
+<li>音声出力の一覧は、出力先の「ポート」の名前で表示されます。</li>
+<li>VolMon 自身の設定項目はありません。</li>
+</ul>
+</section>
+</document>

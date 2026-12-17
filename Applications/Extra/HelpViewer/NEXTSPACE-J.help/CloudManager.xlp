@@ -1,0 +1,59 @@
+<document>
+<section name="概要">
+クラウドマネージャ (CloudManager) は、Google Drive や Dropbox などのクラウドストレージを rclone でホームフォルダーの下にマウントし、普通のフォルダーとして使えるようにするアプリです。サービスの登録・開始・停止と、動作中のメッセージの確認ができます。<br><br>
+出自: Ondrej Florian 作 (2022〜2023 年、NEXTSPACE 向け)。GPL 2 以降。外部コマンド rclone を使います。
+</section>
+<section name="画面の見かた">
+<b>コントロールパネル</b> ウィンドウ<br>
+<ul>
+<li><b>左の一覧</b>: 登録済みのサービスです。クリックすると右側に詳細が出ます。</li>
+<li><b>サービス名と状態</b>: 右上に選んだサービスの名前とリモート名、その下に状態 (「停止中」「実行中」「終了しました」) が出ます。</li>
+<li><b>開始 / 停止</b>: 選んだサービスを開始・停止します。</li>
+<li><b>メッセージ欄</b>: サービスのプログラムが出力したメッセージです。rclone のエラー (標準エラー出力) もここに表示されます。</li>
+<li><b>自動起動</b>: 入れておくと、クラウドマネージャを起動したときにそのサービスを自動的に開始します。</li>
+<li><b>ローカルのマウントポイント</b>: クラウドの中身が見えるフォルダー (既定では <code>~/Cloud/サービス名</code>) です。</li>
+<li><b>開く</b>: マウントポイントをファイルビューアー (Workspace) で開きます。</li>
+<li><b>新しいサービスを登録</b>: rclone の設定画面を開きます。</li>
+</ul>
+</section>
+<section name="基本的な使い方">
+<ol>
+<li>クラウドマネージャを起動すると、コントロールパネルが開きます (閉じたときはメニューの <b>コントロールパネル</b> で開けます)。</li>
+<li><b>新しいサービスを登録</b> を押すと、端末画面で <code>rclone config</code> が始まります。<b>n</b> (New remote) を入力し、名前とクラウドの種類を選んで、画面の質問に答えていきます。</li>
+<li>設定が終わったら、<b>q</b> で rclone config を終えます。設定パネルが閉じ、登録済みのリモートが一覧に読み込まれます (終える前に <b>OK</b> を押しても読み込まれます)。</li>
+<li>一覧でサービスを選び、<b>開始</b> を押します。状態が「実行中」になったら、<b>開く</b> でマウントポイントを開き、ファイルを読み書きできます。</li>
+<li>使い終わったら <b>停止</b> を押します。アプリを終了したときも、動作中のサービスはすべて停止されます。</li>
+</ol>
+</section>
+<section name="メニュー">
+<ul>
+<li><b>情報</b>: 情報パネルなど。</li>
+<li><b>編集</b>: カット、コピー、ペーストなど。</li>
+<li><b>コントロールパネル</b>: コントロールパネルのウィンドウを開きます。</li>
+<li><b>ウインドウ</b>: 開いているウィンドウの一覧。</li>
+<li><b>隠す</b> (h) / <b>終了</b> (q): 終了すると、動作中のサービスをすべて停止します。</li>
+</ul>
+</section>
+<section name="独自サービス">
+rclone 以外に、<code>~/Library/CloudManager/Services/</code> (または <code>/Library/CloudManager/Services/</code>) に置いた実行可能ファイル <code>名前.cservice</code> もサービスとして一覧に出ます。開始すると、そのファイルがマウントポイントのパスを引数として実行され、標準出力がメッセージ欄に表示されます。<br><br>
+ソースには次の 3 つの例が付いていますが、インストールはされていません。<br><br>
+<ul>
+<li><b>FTP-Drop</b>: <code>~/Cloud/FTP-Drop</code> をポート 2121 の FTP サーバーで公開します (ユーザー ftp / パスワード ftp、匿名は読み出しのみ)。python3-pyftpdlib が必要です。</li>
+<li><b>Web-Drop</b>: <code>~/Cloud/Web-Drop</code> をポート 8888 の HTTP サーバーで公開し、<code>/nxpasteboard</code> でペーストボードの読み書きもできます。nxpasteboard コマンドが必要です。</li>
+<li><b>Share-Screen</b>: x11vnc で画面をパスワードなしで共有します。x11vnc が必要です。</li>
+</ul>
+</section>
+<section name="設定とファイル">
+<ul>
+<li>defaults ドメイン <code>CloudManager</code> (<code>~/Library/Preferences/CloudManager.plist</code>)。default_base (マウントポイントを作る場所、既定は <code>~/Cloud</code>)、rclone_services (登録済みリモートの一覧)、autostart_services (自動起動するサービスの一覧) などを記録します。</li>
+<li>rclone の設定ファイル: <code>~/.config/rclone/rclone.conf</code>。</li>
+<li>依存コマンド: <code>/usr/bin/rclone</code> と FUSE (<code>fusermount3</code>)。アプリ内の補助スクリプト <code>Resources/services/rclone-config</code> と <code>rclone-proc</code> から呼び出されます。</li>
+</ul>
+</section>
+<section name="既知の問題と注意">
+<ul>
+<li>rclone 自身が出すメッセージ (エラーなど) は英語です。</li>
+<li>Google Drive などブラウザでの認証が必要な種類は、この版では確かめていません。うまくいかないときは、端末で <code>rclone config</code> を直接実行して設定し、そのあと <b>新しいサービスを登録</b> を開いて <b>q</b> で閉じると一覧に読み込まれます。</li>
+</ul>
+</section>
+</document>

@@ -1,0 +1,61 @@
+<document>
+<section name="概要">
+Dock アプリ (Dockapps) は、Dock のタイルの中で動く小さなアプリケーションです。Window Maker 用に作られた「ドックアップ (dockapp)」を NEXTSPACE の Dock で使えるようにしたもので、時計、CPU やメモリの使用状況、ネットワークの通信量、音量ミキサーなど 45 種類が /Applications/Dockapps にあります。<br><br>
+各 .app は、ドックアップのプログラムを起動するだけの小さな包み (ラッパー) です。プログラム本体の多くは Debian のパッケージです。11 は NEXTSPACE-J がソースからビルドしたもので、5 つ (cputnik、wmbluecpu、wmnetload、wmwifi、wmamixer) は Debian にないもの、6 つ (bubblefishymon、wmcliphist、wmget、wmmisc、wmpinboard、wmusic) は Debian のソースを NEXTSPACE 向けに直したものです (/usr/local/bin。パッケージでは /Library/bin)。<br><br>
+ドックアップごとの説明は、次の章にあります。<br><br>
+出自: 各ドックアップの作者による Window Maker dockapps (ほとんどが GPL。作者とライセンスは各章の項にあります)。ラッパー、アイコン、NEXTSPACE-J での修正は NEXTSPACE-J (Applications/Extra/Dockapps) が作っています。
+</section>
+<section name="章の案内">
+<ul>
+<li><b>時計・カレンダー</b>: wmclock、wmtime、wmclockmon、wmcalclock、wmitime、wmmoonclock、wmsun</li>
+<li><b>CPU・メモリ・ディスク</b>: asmon、wmmon、wmcpuload、cputnik、wmbluecpu、wmcore、wmcube、wmbubble、bubblefishymon、wmmemload、wmsysmon、wmmisc、wmtop、wmdiskmon、wmfsm、wmgtemp、wmtemp</li>
+<li><b>ネットワーク</b>: wmifs、wmnd、wmnetload、wmifinfo、wmwave、wmwifi、wmget</li>
+<li><b>サウンド・電源・画面</b>: wmix、wmamixer、wmusic、wmressel、wmxres、wmbattery、wmshutdown</li>
+<li><b>ツール・その他</b>: wmbutton、wmcalc、wmcliphist、wmpinboard、wmstickynotes、wmpuzzle、wmwork</li>
+</ul>
+</section>
+<section name="起動と Dock への置き方">
+<ol>
+<li>ファイルビューアで /Applications/Dockapps を開きます。</li>
+<li>使いたいドックアップの .app をダブルクリックすると起動し、画面の下のアイコンヤードにタイルが現れます。</li>
+<li>Dock に置くには、次のどちらかをします。
+<ul>
+<li>動いているタイルを、Alt (コマンドキー) を押しながら Dock の空いている場所へドラッグする。</li>
+<li>ファイルビューアの上の段 (パスの列) に出ている .app のアイコンを、Dock の空いている場所へドラッグする。このときはまだ起動していないので、Dock のアイコンをダブルクリックして起動します。起動したドックアップはそのアイコンの中に入ります。</li>
+</ul></li>
+<li>ログインしたときに自動で起動するには、Workspace の 情報 &gt; 環境設定... の Dock で、そのドックアップの「ログイン時に起動」にチェックを付けます。</li>
+</ol>
+タイルの中をクリックすると、その操作はドックアップに渡ります。タイルを動かすときは、いつも Alt を押しながらドラッグします。ドックアップのタイルには、ほかのアプリケーションのアイコンのような右クリックのメニューはありません。<br><br>
+Dock の設定に出るドックアップのコマンドは変えられません。引数を変えて起動したいときは、端末からコマンドを実行してください (例: <code>wmsun -lat 34.69 -lon -135.50</code>)。
+</section>
+<section name="止め方">
+<ul>
+<li>アイコンヤードにあるドックアップは、Alt を押しながらタイルをごみ箱 (Dock のいちばん下) へドラッグすると終了します。</li>
+<li>Dock に置いたドックアップは、Alt を押しながら Dock の外へドラッグすると Dock から外れ、動いたままアイコンヤードに移ります。続けてごみ箱へドラッグすると終了します。</li>
+<li>ログアウトすると、/Applications/Dockapps のドックアップはすべて止められます (nextspace-logout)。</li>
+</ul>
+</section>
+<section name="画面の拡大 (HiDPI) と CPU の使用">
+画面の拡大率が 100% より大きいときは、ドックアップの絵 (64×64 ピクセル) が Dock のタイルの大きさに合わせて拡大表示されます。クリックした位置も、拡大前の位置に直してドックアップに渡されます。<br><br>
+拡大は Workspace が絵を描き直して行うので、絵がいつも動いているドックアップ (wmcube、wmbubble、bubblefishymon など) は、そのぶん X サーバーと Workspace の CPU を使います。仮想マシンでの測定では、wmcube 1 つで合わせて 20% 近くになりました。時計や数字だけのドックアップはほとんど負担になりません。<br><br>
+GTK 3 で作られた wmressel、wmshutdown、wmstickynotes は、/usr/local/bin の起動スクリプトが、画面が高解像度のときにメニューや窓の文字を 2 倍にします。
+</section>
+<section name="設定とファイル">
+<ul>
+<li>ラッパー: <code>/Applications/Dockapps/名前.app</code>。実行ファイルはドックアップのウインドウクラス (例 wmtime.wmtime) の名前になっていて、Dock が動いているドックアップと .app のアイコンを結び付けられるようにしています。<code>Resources/dockapp</code> にプログラム名が書かれています。</li>
+<li>NEXTSPACE-J のラッパーが引数を付けて起動するもの: <code>wmix -k</code>、<code>wmamixer -w</code>、<code>wmget dock</code>、<code>wmsun</code> と <code>wmmoonclock</code> (東京の緯度・経度 <code>-lat 35.68 -lon -139.77</code>)。</li>
+<li>/usr/local/bin の起動スクリプトで手直しをしているもの: wmdiskmon (表示するディスクを自動で指定)、wmfsm (見かけのファイルシステムを除く ~/.wmfsmrc を作る)、wmbattery (電池がないときの記録を捨てる)、wmbutton (~/.wmbutton がないとき NEXTSPACE-J の既定のボタンを使う)、GTK 3 で作られた 4 つ (wmressel、wmshutdown、wmstickynotes、wmcliphist。マウスの入力を Dock のタイルで受け取れるようにし、wmcliphist 以外は文字の大きさも合わせる)。</li>
+<li>起動の記録とエラー出力: <code>~/.local/state/nextspace/dockapps.log</code>。起動するたびに日時とコマンドが 1 行記録され、ドックアップのエラー出力もここに入ります。ドックアップが起動しないときはここを確認してください。</li>
+<li>各ドックアップの設定は、それぞれのドット・ファイル (~/.wmbutton、~/.wmndrc など) やコマンドラインの引数で行います。Debian のパッケージのものと Debian のソースを直した 6 つは、端末で <code>man ドックアップ名</code> で原文の説明を読めます。</li>
+</ul>
+</section>
+<section name="既知の問題と注意">
+<ul>
+<li>wmpinboard のメモには日本語を書けません (英数字と、é などの西欧の文字だけです)。</li>
+<li>wmgtemp と wmtemp は、温度センサーが見つからないとすぐに終了します (仮想マシンなどでは動きません)。</li>
+<li>wmwave と wmwifi は、無線 LAN がないと意味のある表示になりません。wmbattery は、電池がないと 00% のままです。</li>
+<li>wmshutdown は、Workspace のログアウトを通らずに電源を切ります。保存していない作業が失われることがあります。</li>
+<li>時計のドックアップはシステムのタイムゾーンで時刻を表示します。Workspace の時計とずれるときは、システムのタイムゾーンを確かめてください。</li>
+</ul>
+</section>
+</document>

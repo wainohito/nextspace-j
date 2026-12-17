@@ -1,0 +1,107 @@
+<document>
+<section name="ツール・その他のドックアップについて">
+この章では、起動ボタン、電卓、クリップボードの履歴、伝言板、付箋、パズル、作業時間の記録の 7 つのドックアップを説明します。wmbutton、wmcalc、wmcliphist、wmpinboard、wmstickynotes、wmpuzzle、wmwork です。<br><br>
+これらは自分のデータ (メモ、履歴、記録) をホームフォルダのファイルに保存します。ファイルの場所は、それぞれの項にあります。
+</section>
+<section name="wmbutton（アプリケーションを起動するボタン）">
+<b>表示</b>: 3×3 の 9 つのボタンの絵です。最初は NEXTSPACE のアプリケーションのアイコンが並びます。<br><br>
+<b>操作</b>: ボタンを左クリックすると、設定ファイルでそのボタンに割り当てたコマンドを実行します。中クリック・右クリックにも別のコマンドを割り当てられます (左が 1〜9、中が 11〜19、右が 21〜29 の番号)。ポインタを載せると、少しして左・中・右のコマンドの名前がツールチップで出ます。<br><br>
+<b>最初のボタン</b> (~/.wmbutton がないとき。NEXTSPACE-J の既定)
+<ul>
+<li>上の段: 端末 (Terminal)、TextEdit、ホームフォルダのファイルビューア。ホームフォルダのボタンを中クリックすると /Applications のファイルビューアが開きます。</li>
+<li>中の段: ヘルプビューア (HelpViewer)、環境設定 (Preferences)、電卓 (EdenMath)。</li>
+<li>下の段: 辞書 (Dictionary)、画面の撮影 (ScreenShot)、付箋 (Affiche)。</li>
+</ul>
+<b>設定</b>
+<ul>
+<li>~/.wmbutton: ボタンごとのコマンド (書き方は <code>man wmbutton</code>)。~/.wmbutton.xpm: ボタンの絵 (54×54 ピクセルの XPM。18×18 の絵を 3×3 に並べたもの)。</li>
+<li>~/.wmbutton がないときは、/usr/local/bin/wmbutton の起動スクリプトが NEXTSPACE-J の既定 (上の「最初のボタン」) を使います。そのファイルは /usr/local/share/dockapps/wmbutton/ の wmbutton.conf と wmbutton.xpm です (パッケージでは /Library/share/dockapps/wmbutton/)。自分のボタンにするときは、wmbutton.conf を ~/.wmbutton にコピーして書き換えます。絵も変えるときは wmbutton.xpm を ~/.wmbutton.xpm にコピーして書き換えます。~/.wmbutton だけを作ると、Debian の既定の絵 (ブラウザ、端末など) になります。</li>
+<li>引数: <code>-f ファイル</code> 別の設定ファイル、<code>-b ファイル</code> ボタンの絵 (XPM)、<code>-m</code> 中クリックを使わない、<code>-n</code> ツールチップを出さない、<code>-v</code> 実行するコマンドを記録する。ラッパーは引数を付けません。</li>
+</ul>
+<b>注意</b>: /etc/wmbutton.conf (Debian の既定) には、入っていないプログラム (iceweasel、gimp、emacs など) が割り当てられています。NEXTSPACE-J では使いませんが、引数 <code>-f /etc/wmbutton.conf</code> で起動するとこちらになり、入っていないプログラムのボタンを押しても何も起きません。<br><br>
+<b>出自</b>: Edward H. Flora 作、Rodolfo García Peñas が保守 (Debian パッケージ wmbutton、GPL-2+)。
+</section>
+<section name="wmcalc（小さな電卓）">
+<b>表示</b>: 上に数字の表示と、メモリ 0〜9 の目印 (中身があると赤い点)、下に 20 個のボタンです。<br><br>
+<b>操作</b>
+<ul>
+<li>ボタンの左クリック: 数字の入力と計算 (足す・引く・掛ける・割る・2 乗・平方根など)。計算は入力した順に行われ、掛け算を先に計算するような順序の規則はありません。</li>
+<li>表示の部分の左クリック: 電卓を初期化します。中クリック: メモリをすべて消します。右クリック: 入力中の数字だけを消します (中・右は説明書による)。</li>
+<li>数字のボタンの右クリック: 表示している数をメモリに入れます。中クリック: メモリの数を呼び出します (説明書による)。</li>
+<li>電卓の絵のボタン: 設定ファイルの CalcStart のプログラム (既定は xcalc) を起動します。</li>
+</ul>
+<b>設定</b>: ~/.wmcalc。初めて起動したときに /etc/wmcalc.conf から作られ、メモリの中身もここに保存されます。最初からメモリ 2 に e (自然対数の底)、3 に π が入っています。<br><br>
+<b>出自</b>: Edward H. Flora 作 (Debian パッケージ wmcalc、GPL-2)。
+</section>
+<section name="wmcliphist（クリップボードの履歴）">
+<b>表示</b>: クリップボードの絵です。<br><br>
+<b>働き</b>: 選択した文字 (PRIMARY。マウスで選んだだけで入るもの) を、新しい順に 10 件まで覚えます。履歴のメニューから項目を選ぶと、それがもう一度選択に入り、中クリックで貼り付けられます。日本語も扱えます。<br><br>
+<b>操作</b>
+<ul>
+<li>タイルを左クリック: 履歴のメニューが出ます。項目を選ぶと、それが選択に入ります。</li>
+<li><b>Ctrl+Alt+V</b>: ポインタの位置に履歴のメニューを出します。</li>
+<li>Ctrl+Alt+C: ひとつ前の項目を選択に戻します (設定ファイルの説明による)。</li>
+</ul>
+<b>設定</b>
+<ul>
+<li>~/.wmcliphistrc: キー (menukey など)、覚える件数 (keep)、扱うクリップボード (clipboard PRIMARY または CLIPBOARD)、項目に応じた動作 (action) など。最初は空のファイルです。書き方の例は /usr/local/share/dockapps/wmcliphist/wmcliphistrc にあります (パッケージでは /Library/share/dockapps/wmcliphist/wmcliphistrc)。</li>
+<li>履歴は ~/.wmcliphist.data に保存されます。</li>
+<li>引数: <code>-n 件数</code>、<code>-b クリップボード</code> など (<code>man wmcliphist</code>)。</li>
+</ul>
+<b>NEXTSPACE-J のラッパー</b>: GTK 3 で作られていますが、アイコンの絵が崩れないように、/usr/local/bin/wmcliphist の起動スクリプトは文字の拡大をしません。<br><br>
+<b>NEXTSPACE-J での変更</b>: 元のプログラムは、画面の下の端でメニューを出すと、下に場所がないためにメニューがスクロールの矢印だけに縮んで、項目が見えませんでした。NEXTSPACE-J 版では、下に場所がないときはポインタの上にメニューを出します。<br><br>
+<b>出自</b>: Michal Krause 作 (Debian のソースパッケージ wmcliphist 2.1、GPL-2+。NEXTSPACE-J がソースからビルドしています)。
+</section>
+<section name="wmpinboard（小さな伝言板）">
+<b>表示</b>: コルクの伝言板に、小さなメモ (色付きの四角) がピンで留めてあります。初めて起動すると、使い方の案内のメモが 1 枚あります。<br><br>
+<b>操作</b>
+<ul>
+<li>上の「TO DO」の札を左クリック: 新しいメモを作り、書き込む画面 (編集モード) になります。</li>
+<li>編集モード: キーボードで文字を打ちます (1 枚に 10 文字×6 行まで)。右下の三角を左クリックすると伝言板に戻ります。何も書かなかったメモは消えます。三角を右クリックすると、色の変更・手書き・削除などのボタンの面が出ます (説明書による)。</li>
+<li>メモを左クリック: そのメモを開きます。右ボタンでドラッグ: メモを動かします (説明書による)。</li>
+</ul>
+<b>端末から</b>: <code>wmpinboard --dump</code> でメモの一覧、<code>wmpinboard --add="文字"</code> で追加、<code>wmpinboard --del=番号</code> で削除できます。動いている wmpinboard にもすぐ反映されます。<br><br>
+<b>設定</b>: メモは ~/.wmpinboarddata に保存されます。引数 <code>--light</code> で動きを省く、<code>-t 秒</code> で編集モードが自動で終わるまでの時間 (既定 60 秒)、<code>--alarm-cmd=コマンド</code> でアラームのときのコマンド。<br><br>
+<b>注意</b>
+<ul>
+<li>日本語は書けません。メモの文字は、プログラムに組み込まれた西欧の文字 (Latin-1: 英数字、記号、é・ü などの文字) の小さなフォントで描かれ、1 文字 1 バイトで保存されるためです。日本語を書けるようにするには作りを大きく変える必要があり、NEXTSPACE-J では直していません。</li>
+<li><code>--add</code> で日本語を渡すと、「A note can hold Latin-1 characters only (no Japanese).」と出て、メモは作られません。</li>
+</ul>
+<b>NEXTSPACE-J での変更</b>: 元のプログラムは、<code>--add</code> の文字を端末の文字コード (UTF-8) のまま 1 バイトずつメモに入れていたため、é は 2 つのおかしな文字に、日本語は記号の列に化けていました。NEXTSPACE-J 版では、<code>--add</code> の文字を Latin-1 に直してメモに入れ (直せない文字があれば断ります)、<code>--dump</code> はメモの文字を端末の文字コードに直して表示します。<br><br>
+<b>出自</b>: Marco Goetze 作 (Debian のソースパッケージ wmpinboard 1.0.1、GPL-2+。NEXTSPACE-J がソースからビルドしています)。
+</section>
+<section name="wmstickynotes（デスクトップの付箋）">
+<b>表示</b>: 付箋の絵です。<br><br>
+<b>操作</b>
+<ul>
+<li>タイルをクリック: 黄色の新しい付箋がデスクトップに出ます。付箋をクリックして文字を打ちます。</li>
+<li>付箋の上の帯をドラッグすると移動します。</li>
+<li>付箋の右上の ☒ をクリック: 付箋を消します。確認はありません。</li>
+</ul>
+<b>設定</b>: 付箋は ~/.wmstickynotes に 1 枚 1 ファイルで、打つそばから保存されます。次に起動したときに元の位置に出ます。引数 <code>-d フォルダ</code> で保存先、<code>-n</code> で保存しない。<br><br>
+<b>NEXTSPACE-J のラッパー</b>: GTK 3 で作られているので、/usr/local/bin/wmstickynotes の起動スクリプトで、画面が高解像度のときに文字を 2 倍にしています。<br><br>
+<b>出自</b>: Heath Caldwell 作 (Debian パッケージ wmstickynotes、GPL-3+)。
+</section>
+<section name="wmpuzzle（スライドパズル）">
+<b>表示</b>: 4×4 のマスに分けたペンギンの絵で、1 マスが空いています。<br><br>
+<b>操作</b>
+<ul>
+<li>左クリック: 空いたマスの隣 (同じ列・行) のマスを動かします。</li>
+<li>右クリック: 今の状態を保存します。中クリック: 保存した状態に戻します (説明書による)。</li>
+</ul>
+<b>設定</b>: 保存した状態は ~/.wmpuzzlerc。引数 <code>-a</code> 終了するときに自動で保存、<code>-k</code> 矢印キーで操作、<code>-s 回数</code> 混ぜる回数、XPM のファイル名を付けるとその絵でパズルをします (48×48 以上)。<br><br>
+<b>出自</b>: Martin A. Godisch 作 (Debian パッケージ wmpuzzle、GPL-2+)。
+</section>
+<section name="wmwork（作業時間の記録）">
+<b>表示</b>: 上の段にそのプロジェクトの合計時間、2 段目に今回の作業時間、3 段目にプロジェクトの名前 (英数字 3 文字)、下にボタンが並びます。<br><br>
+<b>操作</b>
+<ul>
+<li>✔ (V): 時間を測り始めます。</li>
+<li>‖: 一時停止します。</li>
+<li>✕: 止めて記録します。合計時間を ~/.wmwork/worklog に、今回の時間をプロジェクトのファイル ~/.wmwork/名前 に書き足し、今回の時間を 0 に戻します。</li>
+<li>&lt; と &gt;: プロジェクトを切り替えます (測っていないときだけ)。</li>
+</ul>
+<b>設定</b>: プロジェクトは ~/.wmwork/worklog に <code>名前:秒数:コメント</code> の形で 1 行ずつ書きます (wmwork が動いていないときに編集してください)。最初は <code>---</code> という名前のプロジェクトが 1 つだけです。引数 <code>-d</code> で日.時:分の形の表示。<br><br>
+<b>出自</b>: Martin A. Godisch 作 (Debian パッケージ wmwork、GPL-2+)。
+</section>
+</document>

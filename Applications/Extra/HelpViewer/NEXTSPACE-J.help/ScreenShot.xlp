@@ -1,0 +1,65 @@
+<document>
+<section name="概要">
+ScreenShot は、画面の写真 (スクリーンショット) を撮るアプリです。範囲を選ぶ、ウインドウ 1 枚、画面全体の 3 とおりで撮れます。画面の動きを動画に録ることもできます。<br><br>
+撮った画像は /tmp に TIFF ファイルとして保存され、そのファイルが開かれます (ふつうは画像を表示するアプリで開きます)。<br><br>
+出自: GNUstep Desktop (gs-desktop、Ondrej Florian 作、MIT ライセンス)。NeXT / Mac OS X の Grab.app をおおまかに手本にしています。撮影には scrot、録画には ffmpeg と slop を使います。
+</section>
+<section name="画面の見かた">
+ScreenShot にはふつうのウインドウはありません。メインメニューと、カメラの形のアプリアイコンだけで操作します。<br><br>
+録画中は、アプリアイコンに <b>停止</b> ボタンが現れます。
+</section>
+<section name="基本的な使い方">
+<b>範囲を選んで撮る</b>
+<ol>
+<li><b>取り込む &gt; 選択</b> を選びます。ScreenShot は自分を隠します。</li>
+<li>撮りたい範囲をマウスでドラッグして囲みます。</li>
+<li>撮った画像のファイルが開きます。</li>
+</ol>
+<b>ウインドウを撮る</b>
+<ol>
+<li><b>取り込む &gt; ウインドウ</b> を選びます。</li>
+<li>撮りたいウインドウをクリックします。そのウインドウが前に出てから、枠付きで撮られます。</li>
+</ol>
+<b>画面全体を撮る</b>
+<ol>
+<li><b>取り込む &gt; 画面</b> を選びます。ScreenShot が隠れてから約 1 秒後に、画面全体が撮られます。</li>
+</ol>
+撮影をやめるときは、範囲やウインドウを選ぶ前に Esc キーを押します。
+</section>
+<section name="画面を録画する">
+<ol>
+<li><b>録画 &gt; 画面</b> で画面全体、<b>録画 &gt; 選択</b> でドラッグして囲んだ範囲、<b>録画 &gt; カメラ</b> でカメラ (/dev/video0) の映像を録ります。音声は録りません。</li>
+<li>録画を終えるには、アプリアイコンの <b>停止</b> ボタンを押すか、<b>録画 &gt; 停止</b> を選びます。</li>
+<li>動画は /tmp に MP4 ファイルとして保存され、そのファイルが開かれます。</li>
+</ol>
+</section>
+<section name="メニュー">
+<ul>
+<li><b>情報 &gt; 情報パネル...</b>: 版などを表示します。</li>
+<li><b>取り込む &gt; 選択</b> (コマンド-a): 範囲を選んで撮ります。</li>
+<li><b>取り込む &gt; ウインドウ</b> (コマンド-w): クリックしたウインドウを撮ります。</li>
+<li><b>取り込む &gt; 画面</b> (コマンド-z): 画面全体を撮ります。</li>
+<li><b>録画 &gt; 選択 / 画面 / カメラ</b>: 録画を始めます。</li>
+<li><b>録画 &gt; 停止</b>: 録画を止めます。</li>
+<li><b>ウインドウ</b>、<b>サービス</b>、<b>隠す</b>、<b>終了</b>: ほかのアプリと同じです。</li>
+</ul>
+</section>
+<section name="サービス">
+ほかのアプリの <b>サービス</b> メニューに <b>ScreenShot &gt; 選択範囲</b> と <b>ScreenShot &gt; ウインドウ</b> が加わります。選ぶと撮影を行い、撮った画像を呼び出したアプリに貼り込みます (画像を受け取れるアプリだけで使えます)。<br><br>
+実行中の ScreenShot のアプリアイコンのメニュー (右クリック) から撮影することもできます。
+</section>
+<section name="設定とファイル">
+<ul>
+<li>保存先: 静止画は <code>/tmp/番号-screenshot.tiff</code>、動画は <code>/tmp/番号-screencapture.mp4</code> です。/tmp は再起動で消えることがあるので、残したいものは別の場所に保存し直してください。</li>
+<li>必要なコマンド: <code>scrot</code> (撮影)、<code>xdotool</code> (ウインドウの選択)、<code>ffmpeg</code> と <code>slop</code> (録画)。scrot が無いと「Scrot command not found」、ffmpeg が無いと「ffmpeg command not found」と表示されます。</li>
+<li>撮影と録画の手順は、アプリの中の <code>Resources/takeshot</code> と <code>Resources/capture</code> (シェルスクリプト) に書かれています。</li>
+</ul>
+</section>
+<section name="既知の問題と注意">
+<ul>
+<li>設定項目はありません (<b>情報</b> メニューに環境設定はありません)。</li>
+<li>撮影の後でファイルを開く処理は Workspace に頼っています。</li>
+<li><b>ヘルプ...</b> と <b>スクリプト</b> は、使えないときは灰色で表示されます。</li>
+</ul>
+</section>
+</document>

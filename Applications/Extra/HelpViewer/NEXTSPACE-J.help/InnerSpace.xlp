@@ -1,0 +1,54 @@
+<document>
+<section name="概要">
+InnerSpace はスクリーンセーバのアプリです。NeXTSTEP 時代の BackSpace と同じ仕組みの「モジュール」を読み込み、画面いっぱいにアニメーションを表示します。モジュールはデスクトップの背景として動かすこともできます。<br><br>
+付属のモジュール: <b>NickSpace</b> (色とりどりの線が伸びていく)、<b>Boxes</b> (半透明の四角が重なっていく)、<b>Black</b> (画面を黒くするだけ)。<br><br>
+出自: InnerSpace (Gregory Casamento 作、GNUstep)。NickSpace は BackSpace 用に Michael Koehrsen が 1995 年に作ったモジュールで、作者の許可を得て GPL で InnerSpace に同梱されたものです。Boxes と Black も BackSpace 時代のモジュールの移植です。
+</section>
+<section name="画面の見かた">
+<b>アプリアイコン</b><br>
+星空の絵の下に <b>A</b> と <b>C</b> の 2 つのボタンがあります。<b>A</b> を押すとスクリーンセーバをすぐに始めます。<br><br>
+<b>環境設定</b> ウインドウ (情報 &gt; 環境設定...)<br>
+<ul>
+<li>左上の一覧: 使えるモジュールの一覧です。クリックしたモジュールが選ばれ、下に設定項目が表示されます。<b>バックグラウンドで実行</b> がオンのときは、すぐにデスクトップの背景で動き始めます。</li>
+<li><b>スクリーンセーバ</b>: オンにすると、一定時間 (既定 10 分) キーボードとマウスの操作がないときに、選んだモジュールでスクリーンセーバを自動で始めます。X サーバが XScreenSaver 拡張に対応していないときは、このチェックボックスは表示されません。</li>
+<li><b>アニメーション速度</b>: 左ほど速く、右ほど遅くなります。設定は保存され、次回の起動時にも使われます。</li>
+<li><b>バックグラウンドで実行</b>: オンにすると、選んだモジュールを常にデスクトップの背景で動かします。次に InnerSpace を起動したときも背景で動き始めます。</li>
+<li><b>今すぐ有効化</b>: スクリーンセーバを画面いっぱいに表示します。</li>
+<li><b>モジュールの設定</b>: 選んだモジュールに設定項目があれば、ここに表示されます。NickSpace では線の間隔・本数・最大長、使う色 (カラーウェルと ▲▼ で切り替え、<b>追加</b> / <b>削除</b>) を設定できます。</li>
+</ul>
+</section>
+<section name="基本的な使い方">
+<ol>
+<li>InnerSpace を起動し、<b>情報 &gt; 環境設定...</b> を開きます。</li>
+<li>一覧からモジュールをクリックして選びます。</li>
+<li><b>今すぐ有効化</b> を押すか、メニューの <b>有効化</b>、またはアイコンの <b>A</b> ボタンを押すと、スクリーンセーバが画面いっぱいに表示されます。</li>
+<li>マウスをクリックするかキーを押すと、スクリーンセーバが終わります。</li>
+</ol>
+</section>
+<section name="メニュー">
+<ul>
+<li><b>情報 &gt; 情報パネル...</b>: バージョンと作者を表示します。</li>
+<li><b>情報 &gt; 環境設定...</b> (p): 環境設定ウインドウを開きます。</li>
+<li><b>情報 &gt; ヘルプ...</b> (?): このヘルプを開きます。</li>
+<li><b>有効化</b>: スクリーンセーバをすぐに始めます。</li>
+<li><b>隠す</b> (h) / <b>終了</b> (q)</li>
+</ul>
+</section>
+<section name="設定とファイル">
+設定は defaults ドメイン InnerSpace に保存されます (選んだモジュール currentModule、背景で実行 runInBackgroud、スクリーンセーバ useAsScreenSaver、速度 runSpeed など)。<br><br>スクリーンセーバが始まるまでの時間は、画面からは変えられません。端末で <code>defaults write InnerSpace saverDelay 300</code> のように秒数で指定します (既定 600 秒、最短 10 秒)。InnerSpace を起動し直すと有効になります。NickSpace の色は同じドメインの colors に保存されます。<br><br>
+モジュール (拡張子 .InnerSpace のバンドル) は次の場所から読み込まれます。
+<ul>
+<li>/Applications/InnerSpace.app/Resources (付属のモジュール)</li>
+<li>~/GNUstep/Library/InnerSpace</li>
+<li>~/Library/InnerSpace</li>
+</ul>
+自作や追加のモジュールは、ホームの Library/InnerSpace フォルダに置いてください。
+</section>
+<section name="既知の問題と注意">
+<ul>
+<li>自動で始まるのは InnerSpace が起動しているあいだだけです。ログインのたびに使うときは、InnerSpace を自動起動に登録してください。</li>
+<li>画面のロック機能はありません (元の <b>画面をロック</b> のチェックボックスは隠してあります)。</li>
+<li>動画の全画面再生中など、操作がなくてもスクリーンセーバが始まってしまうことがあります。</li>
+</ul>
+</section>
+</document>

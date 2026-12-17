@@ -1,0 +1,88 @@
+<document>
+<section name="サウンド・電源・画面のドックアップについて">
+この章では、音量、音楽プレーヤー、画面の解像度、電池、電源に関する 7 つのドックアップを説明します。wmix、wmamixer、wmusic、wmressel、wmxres、wmbattery、wmshutdown です。<br><br>
+<b>実機での確認が必要なもの</b>: 画面モードの切り替え (wmressel、wmxres)、電池の表示 (wmbattery)、電源を切る・再起動 (wmshutdown) は、仮想マシンでは実際の動作を確かめていません。
+</section>
+<section name="wmix（音量ミキサー）">
+<b>表示</b>: 今のチャンネル (Master など) の名前、音量のつまみ、左右のバランスのスライダー、録音 (REC)・ステレオ (ST)・消音 (MUTE) の表示があります。<br><br>
+<b>操作</b>
+<ul>
+<li>ホイール: 音量を上げ下げします。画面の中央に、チャンネル名と音量のバー (OSD) が出ます。</li>
+<li>左右の矢印のボタン: 操作するチャンネルを切り替えます (説明書による)。</li>
+<li>つまみ・スライダーのドラッグ、REC・MUTE のクリック: 音量・バランス・録音・消音の切り替え (説明書による)。</li>
+</ul>
+<b>設定</b>
+<ul>
+<li>~/.wmixrc: ホイールで変わる量 (wheelstep)、OSD の有無と色、表示しないチャンネル (exclude) など (書き方は <code>man wmix</code>)。</li>
+<li>引数: <code>-k</code> 音量キーを使わない、<code>-m デバイス</code> ミキサーのデバイス、<code>-f ファイル</code> 別の設定ファイル、<code>-v</code> 見つけたチャンネルを報告。</li>
+</ul>
+<b>NEXTSPACE-J のラッパー</b>: <code>-k</code> を付けて起動します。キーボードの音量キーは Workspace がすでに使っているので、wmix が同じキーを取ろうとすると警告が記録されるだけでした。音量キーはそのまま Workspace で働きます。<br><br>
+<b>出自</b>: Tim Copperfield (timecop) ほか作 (Debian パッケージ wmix、GPL-2+)。
+</section>
+<section name="wmamixer（音量ミキサー ALSA）">
+<b>表示</b>: 操作するミキサー (チャンネル) の絵と番号、チャンネルごとの音量のバーを表示します。<br><br>
+<b>操作</b>
+<ul>
+<li>左右の矢印: 操作するミキサーを切り替えます。</li>
+<li>ミキサーの絵をクリック: ミキサーの名前を表示します。</li>
+<li>ホイール、バーのクリック: 音量を変えます。</li>
+</ul>
+<b>設定</b>: 引数 <code>-d デバイス</code> で ALSA のデバイス (既定は default。README によると、default はサウンドサーバーが使っていることが多く、そのときは Master と Capture の 2 つだけが見えます。サウンドカードのすべてのチャンネルを操作するには <code>-d hw:0</code> のようにカードを指定します。カードの番号は <code>aplay -l</code> で調べます)、<code>-l 色</code>・<code>-b 色</code> で LED と背景の色。<br><br>
+<b>NEXTSPACE-J のラッパー</b>: Dock に入るように <code>-w</code> (withdrawn) を付けて起動します。<br><br>
+<b>出自</b>: Sam Hawker の wmmixer、Damian Kramer の wmsmixer を元に Roman Dobosz が作成 (ソースから NEXTSPACE-J がビルド、/usr/local/bin/wmamixer、GPL-2)。
+</section>
+<section name="wmusic（音楽プレーヤーのリモコン）">
+<b>表示</b>: 再生時間、曲の情報、再生・停止などのボタン、回る矢印を表示します。MPRIS に対応した音楽プレーヤー (D-Bus で操作できるもの) を操作します。<br><br>
+<b>操作</b>: ボタンで再生・一時停止・停止・前後の曲、ホイールで音量、表示の部分のダブルクリックで <code>-c</code> のプレーヤーを起動します (一時停止のボタンは確かめました。ほかは説明書による)。<br><br>
+<b>設定</b>: 引数 <code>-c コマンド</code> プレーヤーを起動するコマンド、<code>-r</code> 起動時にプレーヤーも起動、<code>-V 割合</code> ホイールで変わる音量、<code>-l</code> 残り時間を表示、<code>-a</code> 一時停止中は矢印を止める。ラッパーは引数を付けません。<br><br>
+<b>注意</b>
+<ul>
+<li>プレーヤーを動かしていないときは 00:00 と「--」のままです。MPRIS に対応したプレーヤー (VLC など) を起動すると、数秒で曲名と再生時間が出ます。</li>
+<li>プレーヤーを終了すると、数秒で「--」に戻ります。</li>
+</ul>
+<b>NEXTSPACE-J での変更</b>: 元のプログラムは、表示を更新する 0.1 秒ごとに D-Bus (セッションバス) に接続し直してプレーヤーを探していたため、プレーヤーがないときも CPU を 5〜7% ほど使っていました (仮想マシンでの測定)。NEXTSPACE-J 版では、セッションバスへの接続を起動中ずっと保ち、プレーヤーを探すのはプレーヤーがないあいだ 2 秒ごと、プレーヤーがまだあるかを確かめるのは 1 秒ごとにしています。プレーヤーがないときの CPU は 0.5% ほどになりました (同じ仮想マシンでの測定。再生中は表示の更新で 1.5% ほど)。<br><br>
+<b>出自</b>: Bastien Nocera 作、John Chapin、Window Maker Team が保守 (Debian のソースパッケージ wmusic 2.1.1、GPL-2+。NEXTSPACE-J がソースからビルドしています)。
+</section>
+<section name="wmressel（画面の解像度の切り替え）">
+<b>表示</b>: 今の画面の解像度とリフレッシュレート (例 1920x1200、59 Hz) を表示します。<br><br>
+<b>操作</b>: クリックすると、使える画面モードのメニューが出ます。モードを選ぶと切り替わります。Esc でメニューを閉じます。<br><br>
+<b>設定</b>: 引数 <code>-r</code> メニューにリフレッシュレートも出す、<code>-s 番号</code> 画面の番号。ラッパーは引数を付けません。<br><br>
+<b>注意</b>
+<ul>
+<li>GTK 3 で作られているので、NEXTSPACE-J は /usr/local/bin/wmressel の起動スクリプトで、画面が高解像度のときにメニューの文字を 2 倍にしています。</li>
+<li>ほかのプログラムで解像度を変えても、表示は更新されません (元のプログラムの制限)。</li>
+<li>メニューが出ることは確かめましたが、実際にモードを切り替えることは確かめていません (実機で確認が必要です)。</li>
+</ul>
+<b>出自</b>: Sébastien Liénard (Slix) 作 (Debian パッケージ wmressel、GPL-2+)。
+</section>
+<section name="wmxres（画面モードの切り替え）">
+<b>表示</b>: 画面モード (解像度) の名前と、それを選ぶ矢印、切り替えのボタンを表示します。X の XFree86-VidMode 拡張を使います。<br><br>
+<b>操作</b>: 矢印でモードを選び、ボタンでそのモードに切り替えます。<br><br>
+<b>設定</b>: 引数の一覧は端末で <code>wmxres -h</code>。ラッパーは引数を付けません。<br><br>
+<b>注意</b>
+<ul>
+<li>X の VidMode 拡張が必要です。</li>
+<li>モードの選択は確かめましたが、実際の切り替えは確かめていません (実機で確認が必要です)。解像度は Preferences のディスプレイでも変えられます。</li>
+</ul>
+<b>出自</b>: Lilian 作 (Debian パッケージ wmxres、GPL-2+)。
+</section>
+<section name="wmbattery（電池の残量）">
+<b>表示</b>: 電池の残量のダイアル、残量 (%)、残り時間、AC アダプタ・充電の状態を表示します。電池のないコンピュータでは 00:00 と 00% のままです。<br><br>
+<b>設定</b>: 引数 <code>-l 割合</code>・<code>-c 割合</code> 残量が少ない・とても少ないとみなす値、<code>-a ファイル.au</code> 少なくなったときに鳴らす音、<code>-x コマンド</code> 実行するコマンド、<code>-e</code> 残り時間を自分で見積もる、<code>-w 秒</code> 更新の間隔。ラッパーは引数を付けません。<br><br>
+<b>NEXTSPACE-J での変更</b>: 電池も AC アダプタもないコンピュータ (デスクトップ機や仮想マシン) では、元のプログラムが 2 秒ごとに「unknown battery state」を出力し、dockapps.log がその行で埋まっていました。/usr/local/bin/wmbattery の起動スクリプトがこの行だけを捨てます。<br><br>
+<b>注意</b>: 実際の電池での表示は確かめていません (実機で確認が必要です)。<br><br>
+<b>出自</b>: Joey Hess 作、Window Maker Developers Team が保守 (Debian パッケージ wmbattery、GPL-2)。
+</section>
+<section name="wmshutdown（シャットダウンと再起動）">
+<b>表示</b>: 電源のボタンの絵です。<br><br>
+<b>操作</b>: クリックすると、確認のダイアログ (英語) が出ます。Halt で電源を切り、Reboot で再起動し、Cancel で何もせずに閉じます。<br><br>
+<b>設定</b>: 引数 <code>-s</code> サスペンドのボタンも出す、<code>-b</code> ハイバネートのボタンも出す。ラッパーは引数を付けません。<br><br>
+<b>注意</b>
+<ul>
+<li>wmshutdown は logind に直接電源を切るよう頼みます。Workspace の「ログアウト」と違い、アプリケーションに終了を確かめたり、保存していない書類を尋ねたりしません。保存していない作業は失われることがあります。ふだんは Workspace のメニューの「ログアウト」を使い、出てくるパネルの「電源オフ」で電源を切ってください。</li>
+<li>GTK 3 で作られているので、NEXTSPACE-J は /usr/local/bin/wmshutdown の起動スクリプトで、画面が高解像度のときにダイアログの文字を 2 倍にしています。</li>
+<li>Cancel で閉じることだけを確かめています。実際に電源を切る・再起動することは実機で確認してください。</li>
+</ul>
+<b>出自</b>: Rafael V. Aroca 作、Window Maker Developers Team が保守 (Debian パッケージ wmshutdown、GPL-2+)。
+</section>
+</document>

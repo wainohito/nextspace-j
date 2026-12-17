@@ -63,6 +63,14 @@
 - (NSMutableAttributedString*) contentWithLevel: (int) level ;
 + (void) setTextFormatter: (id) obj;
 + (void) setBundle: (NSBundle*) obj;
+- (NSMutableAttributedString*) overviewContent;
+- (Section*) page;
+- (NSArray*) indexPath;
+- (NSString*) path;
 @end
+
+/* Attribute put on rendered section headings; its value is an NSValue
+   holding the (non retained) Section. */
+extern NSString *HVSectionAttributeName;
 
 #endif

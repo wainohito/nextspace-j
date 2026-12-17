@@ -1,0 +1,93 @@
+<document>
+<section name="概要">
+HelpViewer（ヘルプビューア）は、このヘルプを読むためのアプリケーションです。NEXTSPACE-J のアプリケーションの説明と使い方をまとめた「NEXTSPACE-J ヘルプ」を、起動すると最初に開きます。<br><br>
+GNUstep のヘルプ形式（<code>.help</code> バンドルと XLP ファイル）で書かれた他のヘルプも開けます。<br><br>
+出自: Nicolas Roard 作、Riccardo Mottola 改良の GNUstep HelpViewer 0.4（GPL v2 以降）。NEXTSPACE-J で日本語表示、ヘルプ全体の検索、節への移動などを加えています。
+</section>
+<section name="画面の見かた">
+<ul>
+<li><b>ツールバー</b>: 左から「戻る」「進む」、検索欄、「本棚」、「検索」（虫めがね）のボタンです。</li>
+<li><b>ブラウザ</b>（中段）: ヘルプの目次です。左の列から「分類 → アプリケーション → 節」の順に並びます。まだ読み込んでいない章には印が付いています。</li>
+<li><b>本文</b>（下段）: 選んだページの内容です。ブラウザと本文の境目はドラッグして高さを変えられます。</li>
+</ul>
+</section>
+<section name="ページを読む">
+<ol>
+<li>ブラウザの左の列で分類（「基本」など）をクリックすると、その分類のアプリケーションが次の列に並び、本文には分類の一覧が表示されます。</li>
+<li>アプリケーション名をクリックすると、そのアプリケーションのページ全体が本文に表示され、右の列に節の一覧が出ます。</li>
+<li>節の名前をクリックすると、本文がその節の見出しまでスクロールします。</li>
+</ol>
+本文中の青い下線付きの文字はリンクです。クリックすると、ヘルプ内の該当箇所か、ウェブブラウザでそのページが開きます。
+</section>
+<section name="検索する">
+<ol>
+<li>検索欄に探したい言葉を入力します（日本語・英語どちらも可。大文字と小文字は区別しません）。</li>
+<li>Return キーを押すか、虫めがねのボタンを押します。</li>
+<li>ヘルプ全体からその言葉を含むページの一覧が表示されます。見出しの横の数字はそのページでの出現回数、下の灰色の文はその前後の文章です。</li>
+<li>見出しをクリックすると、そのページが開き、最初に出てくる箇所が選択されます。</li>
+</ol>
+<note>検索欄が空のまま虫めがねのボタンを押すと、表示中のページの中だけを探す「検索」パネルが開きます。メニューの <b>編集 &gt; 検索</b> からも開けます。</note>
+</section>
+<section name="戻る・進む・本棚">
+<ul>
+<li><b>戻る</b>（左矢印）: 直前に見たページ、節、検索結果に戻ります。</li>
+<li><b>進む</b>（右矢印）: 戻る前の場所に進みます。</li>
+<li><b>本棚</b>: NEXTSPACE-J ヘルプを最初から開き直します。</li>
+</ul>
+</section>
+<section name="メニュー">
+<ul>
+<li><b>情報 &gt; ヘルプ...</b>: このページを表示します。</li>
+<li><b>ファイルを開く</b>: 別のヘルプ（<code>.help</code> または <code>.xlp</code>）を開きます。</li>
+<li><b>編集</b>: コピー、すべてを選択、ページ内の検索など。</li>
+<li><b>プリント...</b>: 表示中のページを印刷します。</li>
+</ul>
+</section>
+<section name="設定とファイル">
+<ul>
+<li>NEXTSPACE-J ヘルプの本体は <code>/Applications/HelpViewer.app/Resources/NEXTSPACE-J.help</code> にあります。<code>main.xlp</code> が目次、各アプリケーションの説明は <code>アプリ名.xlp</code> です。</li>
+<li>本棚ボタンと起動時に開くヘルプは、defaults の <code>bookshelf_file</code> で変えられます。例: <code>defaults write HelpViewer bookshelf_file ~/MyHelp.help</code></li>
+<li>特定のアプリケーションのページを開いて起動するには <code>-HVSection</code> を使います。例: <code>openapp HelpViewer -HVSection Terminal</code></li>
+<li>ウィンドウの位置と大きさは自動で保存されます。</li>
+</ul>
+</section>
+<section name="ヘルプを書く: 基本">
+HelpViewer のヘルプは XLP という、HTML に似たテキスト形式で書きます。いまのところ専用の編集アプリはないので、TextEdit などのテキストエディタで書きます。ファイルは UTF-8 で保存します（古い Latin-1 のファイルもそのまま読めます）。<br><br>
+ヘルプ一式は <code>名前.help</code> というフォルダ（バンドル）にまとめます。中に目次となる <code>main.xlp</code> を置き、章ごとのファイルや画像を同じフォルダに入れます。<code>.help</code> フォルダや <code>.xlp</code> ファイルは、ワークスペースでダブルクリックするか、<b>ファイルを開く</b> で HelpViewer に読み込めます。<br><br>
+タグは必ず閉じます。たとえば太字にするには、文字を <code>&lt;b&gt;</code> と <code>&lt;/b&gt;</code> で囲みます。
+<listing><code>&lt;b&gt;</code><b>太字にする文字</b><code>&lt;/b&gt;</code></listing>
+<caution>改行と連続した空白は無視されます。行を分けるには <code>&lt;br&gt;</code>、段落を分けるには <code>&lt;br&gt;&lt;br&gt;</code> を使います。<code>&lt;pre&gt;</code> でも改行は保たれません。</caution>
+</section>
+<section name="ヘルプを書く: 構造のタグ">
+文書全体を <code>&lt;document&gt;</code> で囲み、その中を次のタグで区切ります。どれも <code>name</code> 属性で見出しを指定し、見出しは目次のブラウザに表示されます。
+<ul>
+<li><code><b>&lt;plain&gt;</b></code>: 見出しを表示しない 1 ページ（表紙や「はじめに」向け）。</li>
+<li><code><b>&lt;part&gt;</b></code>: 分類。中に chapter を並べます。分類の中の地の文は、分類を選んだときに表示されます。</li>
+<li><code><b>&lt;chapter&gt;</b></code>: 1 ページ分の章。<code>src</code> 属性で別のファイルを指定すると、選ばれたときに初めて読み込みます。</li>
+<li><code><b>&lt;section&gt;</b></code>: 節。章のページの中に見出し付きで表示され、目次の右の列に並びます。</li>
+</ul>
+<listing><code>&lt;document&gt;<br>&lt;plain name="はじめに"&gt;…&lt;/plain&gt;<br>&lt;part name="基本"&gt;<br>&lt;chapter src="Terminal.xlp" name="Terminal"&gt;&lt;/chapter&gt;<br>&lt;/part&gt;<br>&lt;/document&gt;</code></listing>
+章のファイル（例 <code>Terminal.xlp</code>）も <code>&lt;document&gt;</code> で囲み、中に <code>&lt;section&gt;</code> を並べます。
+</section>
+<section name="ヘルプを書く: 文字と段落のタグ">
+<ul>
+<li><code><b>&lt;b&gt;</b></code>: 太字</li>
+<li><code><b>&lt;i&gt;</b></code>: 斜体</li>
+<li><code><b>&lt;sc&gt;</b></code>: スモールキャピタル</li>
+<li><code><b>&lt;code&gt;</b></code>: 等幅の文字（コマンドやファイル名に）</li>
+<li><code><b>&lt;br&gt;</b></code>: 改行</li>
+<li><code><b>&lt;ul&gt;</b></code>、<code><b>&lt;ol&gt;</b></code>、<code><b>&lt;li&gt;</b></code>: 箇条書きと番号付きの手順</li>
+<li><code><b>&lt;note&gt;</b></code>、<code><b>&lt;caution&gt;</b></code>、<code><b>&lt;information&gt;</b></code>、<code><b>&lt;listing&gt;</b></code>: 注記、注意、情報、例の囲み（それぞれアイコン付きの枠で表示）</li>
+<li><code><b>&lt;img src="画像"&gt;</b></code>: 画像（.help フォルダの中のファイル名で指定）</li>
+</ul>
+文字の <code>&amp;</code>、<code>&lt;</code>、<code>&gt;</code> はそれぞれ <code>&amp;amp;</code>、<code>&amp;lt;</code>、<code>&amp;gt;</code> と書きます。
+</section>
+<section name="ヘルプを書く: リンクと説明付きの図">
+<b>リンク</b><br>
+<code>&lt;url&gt;https://…&lt;/url&gt;</code> と書くと、その URL がリンクになります。別の文字をリンクにするには <code>&lt;a href="https://…"&gt;文字&lt;/a&gt;</code> と書きます。クリックすると既定のウェブブラウザで開きます。<br><br>
+<b>説明付きの図</b><br>
+画像に説明（凡例）を付けると、説明の文字と指示線が自動で描かれます。翻訳するときは説明の文字だけを訳せばよく、画像を描き直す必要がありません。
+<listing><code>&lt;legendfig src="window.tiff"&gt;<br>&lt;legend x="113" y="31"&gt;ここをクリックすると目次&lt;/legend&gt;<br>…<br>&lt;/legendfig&gt;</code></listing>
+<code>src</code> は画像のファイル、<code>x</code> と <code>y</code> は説明が指す点の位置（画像の左上からのピクセル数）です。位置は画像編集アプリでマウスの座標を見て調べます。
+</section>
+</document>

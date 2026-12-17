@@ -1,0 +1,59 @@
+<document>
+<section name="概要">
+辞書 (Dictionary) は、英単語の意味を調べるアプリです。インターネット上の辞書サーバー (DICT プロトコル、既定は dict.org) や、手元に置いた dictd 形式の辞書ファイルを引き、見つかった説明をまとめて表示します。説明の中の青い語をクリックすると、その語をさらに調べられます。<br><br>
+出自: DictionaryReader 0.2 (Günther Noack 作、2006 年。Yen-Ju Chen、Chris B. Vetter が協力)。GNU General Public License。
+</section>
+<section name="画面の見かた">
+<b>メインウィンドウ</b><br>
+<ul>
+<li><b>← / →</b>: 調べた語の履歴を戻る・進むボタンです。</li>
+<li><b>検索欄</b>: 調べる語を入力します。</li>
+<li><b>辞書のポップアップ</b>: 既定は「有効なすべての辞書」で、有効にした辞書をすべて引きます。</li>
+<li><b>虫めがねのボタン</b>: 検索を実行します。</li>
+<li><b>結果欄</b>: 辞書ごとに「(辞書名) より:」の見出しを付けて説明を表示します。青い語は相互参照で、クリックするとその語を調べます。</li>
+</ul>
+<b>環境設定</b> パネル (<b>情報 &gt; 環境設定...</b>)<br>
+「利用可能な辞書」の一覧で、各辞書の「有効」「名前」「場所」を確認できます。
+<ul>
+<li><b>有効</b> のチェック: 外すとその辞書を引かなくなります。</li>
+<li><b>追加</b>: 辞書サーバー (dict.org) の項目を「New Dictionary」として追加します。</li>
+<li><b>削除</b>: 選んだ辞書を一覧から外します。</li>
+<li><b>ファイル</b>: 自分用の辞書ファイル置き場 <code>~/Library/DictionaryReader/Dictionaries</code> を作り、Workspace で開きます。</li>
+<li><b>再検出</b>: 辞書ファイル置き場を探し直し、dict.org も一覧に加えます。</li>
+</ul>
+</section>
+<section name="基本的な使い方">
+<ol>
+<li>検索欄に英単語 (例: hacker) を入力し、Return キーを押すか虫めがねのボタンを押します。</li>
+<li>状態欄に「検索中...」と出ている間は辞書を検索中です。結果が下の欄に表示されます。</li>
+<li>説明の中の青い語をクリックすると、その語の説明に移ります。← で前の語に戻れます。</li>
+</ol>
+他のアプリで語を選び、<b>サービス &gt; 辞書で調べる</b> (キー D) を選んでも調べられます。
+</section>
+<section name="メニュー">
+<ul>
+<li><b>情報 &gt; 情報パネル...</b>: バージョンと作者を表示します。</li>
+<li><b>情報 &gt; 環境設定...</b>: 辞書の一覧を管理するパネルを開きます。</li>
+<li><b>情報 &gt; ヘルプ...</b> (?): このヘルプを開きます。</li>
+<li><b>編集</b>: カット、コピー、ペースト、検索、すべてを選択。</li>
+<li><b>ウインドウ</b>、<b>サービス</b>、<b>隠す</b> (h)、<b>終了</b> (q)</li>
+</ul>
+</section>
+<section name="辞書を増やすには">
+Debian の dictd 形式の辞書パッケージ (例: dict-gcide、dict-wn、dict-jargon) を入れると <code>/usr/share/dictd</code> に辞書ファイル (<code>.dict.dz</code> と <code>.index</code>) が置かれます。環境設定の <b>再検出</b> を押すと一覧に加わり、ネットワークなしで引けるようになります (この手順は NEXTSPACE-J ではまだ確かめていません)。自分で入手した辞書ファイルは <code>~/Library/DictionaryReader/Dictionaries</code> に置いてください。
+</section>
+<section name="設定とファイル">
+<ul>
+<li>辞書の一覧: <code>~/Library/DictionaryReader/dictionaries.plist</code>。終了時に保存されます。一覧が空のときは、起動時に自動的に辞書を探し直します。</li>
+<li>defaults ドメイン <code>Dictionary</code> (<code>~/Library/Preferences/Dictionary.plist</code>)。<code>Dict Server</code> キーで既定の辞書サーバー名を変えられます (既定は dict.org、ポート 2628)。</li>
+<li>辞書ファイルを探す場所: <code>/usr/share/dict</code>、<code>/usr/share/dictd</code>、各 <code>Library/DictionaryReader/Dictionaries</code>、アプリ内の <code>Resources</code> (同梱の Jargon File 辞書)。</li>
+<li><code>dict:</code> で始まる URL を開くと、その語を調べます。</li>
+</ul>
+</section>
+<section name="既知の問題と注意">
+<ul>
+<li>英語の辞書を引くためのアプリで、日本語の語は調べられません (対応する辞書がありません)。</li>
+<li>初期設定ではインターネット上の dict.org を使います。ネットワークにつながっていないと何も表示されません。</li>
+</ul>
+</section>
+</document>

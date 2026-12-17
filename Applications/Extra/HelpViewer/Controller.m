@@ -22,7 +22,6 @@
 #include <AppKit/AppKit.h>
 #include "Controller.h"
 
-@class GSTextFinder;
 
 @implementation Controller
 
@@ -37,31 +36,104 @@
 			    andBrowserView: tocview];
    
     [infoMenu setAction: @selector (orderFrontStandardInfoPanel:)];
-    [helpMenu setAction: @selector (orderFrontHelpPanel:)];
+    [helpMenu setTarget: self];
+    [helpMenu setAction: @selector (showOwnHelp:)];
 
     [self initButtons];
 
+    /* The window in the nib is small for the book; start larger
+       until the user sets a size of their own. */
+    if ([[NSUserDefaults standardUserDefaults]
+          objectForKey: @"NSWindow Frame help_window"] == nil)
+      {
+        NSRect frame = [window frame];
+        NSScreen *scr = [window screen] ? [window screen] : [NSScreen mainScreen];
+        NSRect screen = [scr visibleFrame];
+
+        frame.size.width = MIN (MAX (frame.size.width, 860), screen.size.width);
+        frame.size.height = MIN (MAX (frame.size.height, 900), screen.size.height);
+        [window setFrame: frame display: NO];
+        [window center];
+      }
     [window setFrameAutosaveName:@"help_window"];
-    [window setTitle: @"Help Viewer"];
+    [window setTitle: NSLocalizedString(@"Help Viewer", @"")];
     [windowController setWindow: window];
 
+    /* Return in the search field searches the whole book. */
+    [searchField setTarget: self];
+    [searchField setAction: @selector (search:)];
+
     [NSApp setDelegate: self];
+
+    /* Other applications' Help menus (DesktopKit) ask a running
+       HelpViewer to show their page with this notification. */
+    [[NSDistributedNotificationCenter defaultCenter]
+      addObserver: self
+         selector: @selector (_showSectionNotification:)
+             name: @"HelpViewerShowSection"
+           object: nil];
+}
+
+- (void) _showSectionNotification: (NSNotification *) not
+{
+    NSString *name = [not object];
+
+    if ([name isKindOfClass: [NSString class]] == NO)
+      return;
+    [self bookshelf: nil];
+    [windowController showSectionNamed: name];
+    [NSApp activateIgnoringOtherApps: YES];
+}
+
+/* The book shown at startup and by the bookshelf button: the
+   "bookshelf_file" default, or the NEXTSPACE-J help in the app. */
+- (NSString*) _bookshelfPath
+{
+    NSString* bfile = [[NSUserDefaults standardUserDefaults] stringForKey: @"bookshelf_file"];
+
+    if (bfile != nil && [[NSFileManager defaultManager] fileExistsAtPath: bfile])
+      return bfile;
+    return [[NSBundle mainBundle] pathForResource: @"NEXTSPACE-J" ofType: @"help"];
 }
 
 - (void) applicationDidFinishLaunching: (NSNotification *) not {
     NSArray *args = [[NSProcessInfo processInfo] arguments];
+    NSString *section;
+    BOOL loaded = NO;
+    NSUInteger i;
 
-    if ([args count] > 1)
-    {
-        NSString* path = [args objectAtIndex: 1];
-	if ([[NSFileManager defaultManager] fileExistsAtPath: path])
-	{
-            [self _updateStatus: path];
-	    [windowController loadFile: path];
-	}
-    }
+    if (_openedFile)
+      return;
+
+    /* The first argument that is an existing file, skipping -Key value
+       pairs (user defaults given on the command line). */
+    for (i = 1; i < [args count]; i++)
+      {
+        NSString* arg = [args objectAtIndex: i];
+        if ([arg hasPrefix: @"-"])
+          {
+            i++;
+            continue;
+          }
+        if ([[NSFileManager defaultManager] fileExistsAtPath: arg])
+          {
+            [self _updateStatus: arg];
+            loaded = [windowController loadFile: arg];
+            break;
+          }
+      }
+
+    if (loaded == NO)
+      [self bookshelf: nil];
+
+    /* -HVSection <title>: open that chapter, e.g. from an app's Help menu. */
+    section = [[NSUserDefaults standardUserDefaults] stringForKey: @"HVSection"];
+    if (section != nil)
+      [windowController showSectionNamed: section];
 }
+
 - (BOOL)application:(NSApplication *)theApplication openFile:(NSString *)filename {
+    _openedFile = YES;
     [self _updateStatus: filename];
     return [windowController loadFile: filename];
 }
@@ -91,16 +163,19 @@
     }
 }
 
+/* Search the whole book for the text in the search field; with an
+   empty field, open the Find panel for the page that is displayed. */
 - (void) search: (id) sender
 {
     NSString* text = [searchField stringValue];
-    NSPasteboard *pboard = [NSPasteboard pasteboardWithName:NSFindPboard];
-    [pboard setString:text forType:NSStringPboardType];
 
-    id tf = [GSTextFinder sharedTextFinder];
-    [tf _getFindStringFromPasteboard];
-
-    [windowController search: sender];
+    if ([[text stringByTrimmingCharactersInSet:
+                 [NSCharacterSet whitespaceAndNewlineCharacterSet]] length] == 0)
+      {
+        [windowController search: sender];
+        return;
+      }
+    [windowController searchBookFor: text];
 }
 
 - (void) index: (id) sender 
@@ -120,7 +195,7 @@
 
 - (void) bookshelf: (id) sender
 {
-    NSString* bfile = [[NSUserDefaults standardUserDefaults] valueForKey:@"bookshelf_file"];
+    NSString* bfile = [self _bookshelfPath];
     if (bfile) {
       [self _updateStatus: bfile];
       [windowController loadFile: bfile];
@@ -128,6 +203,13 @@
     else {
       NSLog (@"no bookshelf_file defined");
     }
+}
+
+/* Help menu: the HelpViewer chapter of the book. */
+- (void) showOwnHelp: (id) sender
+{
+    [self bookshelf: sender];
+    [windowController showSectionNamed: @"HelpViewer"];
 }
 
 - (void) print: (id) sender

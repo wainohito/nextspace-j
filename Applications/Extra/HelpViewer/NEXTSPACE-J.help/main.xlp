@@ -1,0 +1,173 @@
+<document>
+<header><title>NEXTSPACE-J ヘルプ</title></header>
+
+
+<plain name="はじめに">
+<information>NEXTSPACE-J に入っているアプリケーションの説明と使い方をまとめたヘルプです。</information>
+<b>読みかた</b><br>
+上のブラウザで項目を選ぶと、その内容が下に表示されます。左の列から順に「分類 → アプリケーション → 節」と選んでいきます。<br><br>
+<b>検索</b><br>
+ツールバーの検索欄に言葉を入れて Return キーを押すか、虫めがねのボタンを押すと、ヘルプ全体からその言葉を含むページを探して一覧にします。一覧の見出しをクリックすると、そのページの該当する箇所が選択された状態で開きます。検索欄が空のときに虫めがねのボタンを押すと、表示中のページの中を探す検索パネルが開きます。<br><br>
+<b>戻る・進む</b><br>
+左上の矢印ボタンで、前に見たページや検索結果に戻れます。<br><br>
+<b>本棚</b><br>
+本棚のボタンを押すと、いつでもこのヘルプの最初に戻ります。
+</plain>
+
+<part name="基本">
+NEXTSPACE-J の中心となるアプリケーションです。
+<ul>
+<li><b>Workspace</b>: ファイルの管理、アプリケーションの起動、Dock、ウインドウの管理</li>
+<li><b>Preferences</b>: 画面、キーボード、マウス、音、ネットワーク、電源などの設定</li>
+<li><b>Terminal</b>: コマンドを入力して使う端末</li>
+<li><b>TextEdit</b>: テキストとリッチテキストの編集</li>
+<li><b>Review</b>: 画像の表示</li>
+<li><b>OpenUp</b>: 圧縮ファイル（アーカイブ）の展開と作成</li>
+<li><b>HelpViewer</b>: このヘルプを読むアプリケーション</li>
+</ul>
+<chapter src="Workspace.xlp" name="Workspace（ワークスペース）"></chapter>
+<chapter src="Preferences.xlp" name="Preferences（環境設定）"></chapter>
+<chapter src="Terminal.xlp" name="Terminal（ターミナル）"></chapter>
+<chapter src="TextEdit.xlp" name="TextEdit（テキストエディット）"></chapter>
+<chapter src="Review.xlp" name="Review（レビュー）"></chapter>
+<chapter src="OpenUp.xlp" name="OpenUp（オープンアップ）"></chapter>
+<chapter src="HelpViewer.xlp" name="HelpViewer（ヘルプビューア）"></chapter>
+</part>
+
+<part name="ワークスペースの使い方">
+NeXTSTEP のワークスペースのヘルプを元に、今の NEXTSPACE-J に合わせて書き直した操作ガイドです。ワークスペースの「ヘルプ」メニューからも同じ内容を読めます。
+<ul>
+<li>はじめに</li>
+<li>基本操作</li>
+<li>アプリケーションを使う</li>
+<li>ファイルとフォルダを扱う</li>
+<li>ファイルとフォルダを調べる</li>
+<li>テキストを扱う</li>
+<li>ディスクを扱う</li>
+<li>ワークスペースをカスタマイズする</li>
+<li>キーボードで操作する</li>
+<li>ワークスペースのヒント</li>
+<li>知っておくと便利なこと</li>
+<li>リファレンス</li>
+<li>メニュー</li>
+<li>ウインドウとパネル</li>
+</ul>
+<chapter src="WS-GettingStarted.xlp" name="はじめに"></chapter>
+<chapter src="WS-Basics.xlp" name="基本操作"></chapter>
+<chapter src="WS-WorkingWithApps.xlp" name="アプリケーションを使う"></chapter>
+<chapter src="WS-WorkingWithFiles.xlp" name="ファイルとフォルダを扱う"></chapter>
+<chapter src="WS-InspectingFiles.xlp" name="ファイルとフォルダを調べる"></chapter>
+<chapter src="WS-WorkingText.xlp" name="テキストを扱う"></chapter>
+<chapter src="WS-WorkingWithDisks.xlp" name="ディスクを扱う"></chapter>
+<chapter src="WS-CustomizingWorkspace.xlp" name="ワークスペースをカスタマイズする"></chapter>
+<chapter src="WS-Keyboard.xlp" name="キーボードで操作する"></chapter>
+<chapter src="WS-TipsWorkspace.xlp" name="ワークスペースのヒント"></chapter>
+<chapter src="WS-AndDidYouKnow.xlp" name="知っておくと便利なこと"></chapter>
+<chapter src="WS-Reference.xlp" name="リファレンス"></chapter>
+<chapter src="WS-Menus.xlp" name="メニュー"></chapter>
+<chapter src="WS-Panels.xlp" name="ウインドウとパネル"></chapter>
+</part>
+
+<part name="アクセサリ">
+日常の作業に使う小さなアプリケーションです。
+<ul>
+<li><b>Addresses</b>: 住所録</li>
+<li><b>Affiche</b>: デスクトップに貼るメモ</li>
+<li><b>Dictionary</b>: DICT サーバーを使う辞書</li>
+<li><b>EdenMath</b>: 関数電卓</li>
+<li><b>FontManager</b>: フォントの一覧と見本の表示</li>
+<li><b>ImageViewer</b>: 画像の表示</li>
+<li><b>DocViewer</b>: PDF の表示</li>
+<li><b>Sketch</b>: 簡単な図形の作成</li>
+<li><b>ScreenShot</b>: 画面の撮影</li>
+<li><b>Player</b>: 音楽と動画の再生</li>
+<li><b>InnerSpace</b>: 画面の保護</li>
+<li><b>Librarian</b>: 文書の全文検索</li>
+</ul>
+<chapter src="Addresses.xlp" name="Addresses（アドレス帳）"></chapter>
+<chapter src="Affiche.xlp" name="Affiche（付箋）"></chapter>
+<chapter src="Dictionary.xlp" name="Dictionary（辞書）"></chapter>
+<chapter src="EdenMath.xlp" name="EdenMath（電卓）"></chapter>
+<chapter src="FontManager.xlp" name="FontManager（フォント）"></chapter>
+<chapter src="ImageViewer.xlp" name="ImageViewer（画像ビューア）"></chapter>
+<chapter src="DocViewer.xlp" name="DocViewer（文書ビューア）"></chapter>
+<chapter src="Sketch.xlp" name="Sketch（スケッチ）"></chapter>
+<chapter src="ScreenShot.xlp" name="ScreenShot（スクリーンショット）"></chapter>
+<chapter src="Player.xlp" name="Player（プレーヤー）"></chapter>
+<chapter src="InnerSpace.xlp" name="InnerSpace（スクリーンセーバー）"></chapter>
+<chapter src="Librarian.xlp" name="Librarian（ライブラリアン）"></chapter>
+</part>
+
+<part name="インターネットとネットワーク">
+ウェブ、ファイル転送、リモート接続などのアプリケーションです。
+<ul>
+<li><b>WebBrowser</b>: Chromium を使う NeXT 風のウェブブラウザ</li>
+<li><b>Firefox</b>: Debian の Firefox を起動するラッパー</li>
+<li><b>Chromium</b>: Debian の Chromium を起動するラッパー</li>
+<li><b>FTP</b>: FTP クライアント</li>
+<li><b>NetHood</b>: ローカルネットワークの機器とサービスの一覧</li>
+<li><b>RemoteView</b>: VNC／RDP によるリモートデスクトップ</li>
+<li><b>CloudManager</b>: クラウドストレージの接続</li>
+</ul>
+<chapter src="WebBrowser.xlp" name="WebBrowser（ウェブブラウザ）"></chapter>
+<chapter src="Firefox.xlp" name="Firefox"></chapter>
+<chapter src="Chromium.xlp" name="Chromium"></chapter>
+<chapter src="FTP.xlp" name="FTP"></chapter>
+<chapter src="NetHood.xlp" name="NetHood（ネットワーク）"></chapter>
+<chapter src="RemoteView.xlp" name="RemoteView（リモート画面）"></chapter>
+<chapter src="CloudManager.xlp" name="CloudManager（クラウド）"></chapter>
+</part>
+
+<part name="システムと管理">
+システムの状態の確認や管理に使うアプリケーションです。
+<ul>
+<li><b>SystemManager</b>: サービスやシステムの情報</li>
+<li><b>SystemUpdate</b>: ソフトウェアの更新</li>
+<li><b>DefaultsManager</b>: アプリケーションの設定値（defaults）の閲覧と編集</li>
+<li><b>Inspectan</b>: インストールされたファイルの検査</li>
+<li><b>WhiteGate</b>: パーソナルファイアウォール</li>
+<li><b>WrapperFactory</b>: 他のアプリケーションを Dock から起動するためのラッパー作り</li>
+<li><b>ScanImage</b>: スキャナからの画像の取り込み</li>
+</ul>
+<chapter src="SystemManager.xlp" name="SystemManager（システム管理）"></chapter>
+<chapter src="SystemUpdate.xlp" name="SystemUpdate（システムアップデート）"></chapter>
+<chapter src="DefaultsManager.xlp" name="DefaultsManager（デフォルト）"></chapter>
+<chapter src="Inspectan.xlp" name="Inspectan（改竄検知）"></chapter>
+<chapter src="WhiteGate.xlp" name="WhiteGate（ファイアウォール）"></chapter>
+<chapter src="WrapperFactory.xlp" name="WrapperFactory（ラッパー作成）"></chapter>
+<chapter src="ScanImage.xlp" name="ScanImage（スキャナ）"></chapter>
+</part>
+
+<part name="モニター">
+Dock に置いて状態を表示する小さなアプリケーションです。
+<ul>
+<li><b>TimeMon</b>: CPU の使われかたをグラフで表示</li>
+<li><b>BatMon</b>: 電池の残量と状態</li>
+<li><b>VolMon</b>: 音量の表示と調整</li>
+<li><b>NotMon</b>: スクリプトなどから頼まれた通知の表示</li>
+</ul>
+<chapter src="TimeMon.xlp" name="TimeMon（CPU 使用率）"></chapter>
+<chapter src="BatMon.xlp" name="BatMon（バッテリー）"></chapter>
+<chapter src="VolMon.xlp" name="VolMon（音量）"></chapter>
+<chapter src="NotMon.xlp" name="NotMon（通知）"></chapter>
+</part>
+
+<part name="Dockapps（ドックアップ）">
+Window Maker 用に作られた 64×64 の小さな表示アプリ (ドックアップ) 45 個です。/Applications/Dockapps にあり、Dock に置いて使います。
+<ul>
+<li><b>総論</b>: 起動と Dock への置き方、止め方、設定ファイル、共通の注意</li>
+<li><b>時計・カレンダー</b>: wmclock、wmtime、wmclockmon、wmcalclock、wmitime、wmmoonclock、wmsun</li>
+<li><b>CPU・メモリ・ディスク</b>: asmon、wmmon、wmcpuload、cputnik、wmbluecpu、wmcore、wmcube、wmbubble、bubblefishymon、wmmemload、wmsysmon、wmmisc、wmtop、wmdiskmon、wmfsm、wmgtemp、wmtemp</li>
+<li><b>ネットワーク</b>: wmifs、wmnd、wmnetload、wmifinfo、wmwave、wmwifi、wmget</li>
+<li><b>サウンド・電源・画面</b>: wmix、wmamixer、wmusic、wmressel、wmxres、wmbattery、wmshutdown</li>
+<li><b>ツール・その他</b>: wmbutton、wmcalc、wmcliphist、wmpinboard、wmstickynotes、wmpuzzle、wmwork</li>
+</ul>
+<chapter src="Dockapps.xlp" name="Dockapps 総論"></chapter>
+<chapter src="Dockapps-Clock.xlp" name="時計・カレンダー"></chapter>
+<chapter src="Dockapps-System.xlp" name="CPU・メモリ・ディスク"></chapter>
+<chapter src="Dockapps-Network.xlp" name="ネットワーク"></chapter>
+<chapter src="Dockapps-Media.xlp" name="サウンド・電源・画面"></chapter>
+<chapter src="Dockapps-Tools.xlp" name="ツール・その他"></chapter>
+</part>
+
+</document>

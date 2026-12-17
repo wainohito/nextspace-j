@@ -27,6 +27,33 @@
 
 #import "mainWindowController.h"
 
+/* History locations: an NSString is a file to load; a dictionary holds
+   either "section" (index path of a section in "file") or "query" (a
+   search of the book in "file"). */
+static NSString *HVLocFile = @"file";
+static NSString *HVLocSection = @"section";
+static NSString *HVLocQuery = @"query";
+
+/* Links in the search results page: "hvresult:<n>". */
+static NSString *HVResultLinkPrefix = @"hvresult:";
+
+@interface MainWindowController (Private)
+- (Section*) rootSection;
+- (Section*) sectionAtIndexPath: (NSArray*) indexPath;
+- (void) selectSectionInBrowser: (Section*) section;
+- (void) displaySection: (Section*) section;
+- (void) displaySection: (Section*) section highlight: (NSString*) query;
+- (void) recordLocation: (id) location;
+- (void) recordSection: (Section*) section;
+- (void) collectPagesIn: (Section*) section into: (NSMutableArray*) pages;
+@end
+
+static NSAttributedString *HVString (NSString *string, NSDictionary *attributes)
+{
+  return [[[NSAttributedString alloc] initWithString: string
+                                          attributes: attributes] autorelease];
+}
+
 @implementation MainWindowController
 
 - (id) initWithTextView: (NSTextView*) _text andBrowserView:(NSBrowser*) browser {
@@ -43,10 +70,7 @@
 	[resultOutlineView setCellClass: [BrowserCell class]];
 	[resultOutlineView setAction: @selector(browserClick:)];
 	[resultOutlineView setTarget: self];
-	//[resultOutlineView setDataSource: self];
 
-
-	//handler = RETAIN ([XMLHandler new]);
 	handler = [HandlerStructureXLP new];
 	
 	[handler setTextView: resultTextView];
@@ -57,6 +81,7 @@
 	[TextFormatter release];
 
 	prevRow = 0;
+	searchResults = [[NSMutableArray alloc] init];
 
         historyManager = [[HistoryManager alloc] init];
         [historyManager setDelegate: self];
@@ -81,6 +106,7 @@
     [historyManager browseForward];
 }
 
+/* Find in the page that is displayed (Find panel). */
 - (void) search: (id) sender
 {
   NSButton* tmp = [[NSButton alloc] init];
@@ -92,26 +118,61 @@
 -(BOOL) historyManager: (HistoryManager*) aHistoryManager
 	 needsBrowseTo: (id) aLocation
 {
-  [self loadFile: aLocation];
-  return YES;
+  if ([aLocation isKindOfClass: [NSString class]])
+    return [self loadFile: aLocation];
+
+  if ([aLocation isKindOfClass: [NSDictionary class]])
+    {
+      NSString *file = [aLocation objectForKey: HVLocFile];
+
+      if (file != nil && [file isEqualToString: currentFile] == NO)
+        {
+          if ([self loadFile: file] == NO)
+            return NO;
+        }
+      if ([aLocation objectForKey: HVLocQuery] != nil)
+        {
+          [self searchBookFor: [aLocation objectForKey: HVLocQuery]];
+        }
+      else
+        {
+          Section *s = [self sectionAtIndexPath:
+                               [aLocation objectForKey: HVLocSection]];
+          if (s == nil)
+            return NO;
+          [self selectSectionInBrowser: s];
+          [self displaySection: s];
+          [self recordSection: s];
+        }
+      return YES;
+    }
+  return NO;
 }
 
 - (BOOL) loadFile: (NSString*) fileName 
 {
-    ASSIGN (handler, [HandlerStructureXLP new]);
+    NSString *loaded = nil;
+
+    ASSIGN (handler, AUTORELEASE ([HandlerStructureXLP new]));
 
     if ([[fileName pathExtension] isEqualToString:@"help"]) {
       NSBundle* Bundle = [NSBundle bundleWithPath: fileName];
       NSString* path = [Bundle pathForResource: @"main" ofType: @"xlp"];
+      if (path == nil) {
+        NSLog(@"%@: no main.xlp", fileName);
+        return NO;
+      }
       [Section setBundle: Bundle];
       [handler setPath: path];
       [handler parse];
-      [historyManager browser:self didBrowseTo:path];
+      loaded = fileName;
     }
     else if ([[fileName pathExtension] isEqualToString:@"xlp"]) {
+      [Section setBundle: [NSBundle bundleWithPath:
+                                     [fileName stringByDeletingLastPathComponent]]];
       [handler setPath: fileName];
       [handler parse];
-      [historyManager browser:self didBrowseTo:fileName];
+      loaded = fileName;
     }
     else {
       NSLog(@"try to convert %@", fileName);
@@ -121,11 +182,10 @@
       if (data) {
         NSString* tfile = [NSString stringWithFormat:@"%@/temp.%lx.xlp", NSTemporaryDirectory(), [data hash]];
         [data writeToFile:tfile atomically:NO];
-        NSLog(@"tmp file %@", tfile);
 
         [handler setPath: tfile];
         [handler parse];
-        [historyManager browser:self didBrowseTo:tfile];
+        loaded = tfile;
       }
       else {
         NSLog(@"don't know how to handle %@", fileName);
@@ -133,212 +193,23 @@
       }
     }
 
-/*
-    string = [handler getPart: 0];
-    Part* currentPage = [handler getPage: 0];
-
-    if ([handler title] != nil)
-    {
-    	[window setTitle: [handler title]];
-    }
-    
-    //NSLog (@"string : %@", string);
-    //NSLog (@"currentPage : %@", currentPage);
-    if ((string != nil) && (currentPage != nil))
-    {
-	[currentPage addSubviewsToView: resultTextView];
-	[[resultTextView textStorage] setAttributedString: string];
-	[resultOutlineView reloadData];
-	ret = YES;
-    }
-    else 
-    {
-	NSLog (@"no parts !!!");
-    }
- */
-    NSLog (@"loadFile : %@", fileName);
+    ASSIGN (currentFile, loaded);
+    [searchResults removeAllObjects];
+    [historyManager browser: self didBrowseTo: loaded];
 
     [window makeKeyAndOrderFront:nil];
 
-    [resultTextView scrollRangeToVisible:NSMakeRange (0, 1)];
-    [resultOutlineView reloadColumn: 0];
-    [resultOutlineView selectRow:0 inColumn:0];
-    [self browserClick: resultOutlineView];
-
+    [resultOutlineView loadColumnZero];
+    if ([[[self rootSection] subs] count] > 0)
+      {
+        Section *first = [[[self rootSection] subs] objectAtIndex: 0];
+        [self selectSectionInBrowser: first];
+        [self displaySection: first];
+      }
     return YES;
 }
 
 - (void) setWindow: (id) win { window = win; }
-
-/*
-- (BOOL)tableView:(NSTableView *)aTableView shouldSelectRow:(int)rowIndex
-{
-    BOOL ret = NO;
-    //NSLog (@"shouldSelectRow : %d", rowIndex);
-    if (handler != nil)
-    {
-	int nb = [[handler structuredText] count]; // nb of pages
-	int i;
-	int cur = 0;
-	for (i=0; i<nb; i++)
-	{
-	    Part* page = [handler getPage: i];
-	    int count = [[page sections] count];
-	    if (cur == rowIndex) // Page 
-	    {
-		//ret = [[page title] string];
-		NSAttributedString* string;
-		string = [handler getPart: i];
-		Part* currentPage = [handler getPage: prevRow];
-		[currentPage removeSubviews];
-		currentPage = [handler getPage: i];
-		prevRow = i;
-		[currentPage addSubviewsToView: resultTextView];
-
-		[[resultTextView textStorage] setAttributedString: string];
-		if ([[resultTextView textStorage] length] > 0)
-		{
-		    [resultTextView scrollRangeToVisible: 
-			NSMakeRange (0, 1)];
-		}
-		//[aTableView reloadData];
-		ret = YES;
-		break;
-	    }
-	    if (cur + count >= rowIndex) // if rowIndex a section of the current page ...
-	    {
-		cur = rowIndex - cur - 1; // get the section's index
-
-		//ret = [NSString stringWithFormat: @"    %@", [[[page sections] objectAtIndex: cur] header]];
-
-		if (prevRow != i) // wrong page ... we must update
-		{
-		    NSAttributedString* string;
-		    string = [handler getPart: i];
-		    Part* currentPage = [handler getPage: prevRow];
-		    [currentPage removeSubviews];
-		    currentPage = [handler getPage: i];
-		    prevRow = i;
-		    [currentPage addSubviewsToView: resultTextView];
-
-		    [[resultTextView textStorage] setAttributedString: string];
-		}
-
-		int length = [[resultTextView textStorage] length];
-		if (length > 1)
-		{
-		    [resultTextView scrollRangeToVisible: 
-			NSMakeRange (length - 1, 1)];
-		}
-			    
-		[resultTextView scrollRangeToVisible: 
-		    [[[page sections] objectAtIndex: cur] range]];
-
-		ret = YES;
-		break;
-	    }
-	    cur += count + 1;
-	}
-
-    }
-    return ret;
-}
-*/
-
-/*
-- (void)tableView:(NSTableView*)tableView didClickTableColumn:(NSTableColumn *)tableColumn
-{
-    NSAttributedString* string;
-    NSLog (@"didClickTableColumn (%@)", [tableColumn identifier]);
-    if (handler != nil)
-    {
-	string = [handler getPart: [[tableColumn identifier] intValue]];
-	[[[theWindow resultTextView] textStorage] setAttributedString: string];
-	[tableView reloadData];
-    }
-}
-*/
-
-/*
--(void) tableView: (NSTableView *)tv willDisplayCell: (NSCell *)c forTableColumn: (NSTableColumn *)tc row: (int)rowIndex
-{
-    if (handler != nil)
-    {
-	int nb = [[handler structuredText] count]; // nb of pages
-	int i;
-	int cur = 0;
-	for (i=0; i<nb; i++)
-	{
-	    Part* page = [handler getPage: i];
-	    int count = [[page sections] count];
-	    if (cur == rowIndex) // Page 
-	    {
-//		[c setFont: [NSFont boldSystemFontOfSize: 0]];
-		break;
-	    }
-	    else
-	    {
-//		[c setFont: [NSFont systemFontOfSize: 0]];
-	    }
-	    cur += count + 1;
-	}
-    }
-}
-
-
-- (int) numberOfRowsInTableView: (NSTableView*) aTableView
-{
-    int ret = 0;
-    if (handler != nil)
-    {
-	int nb = [[handler structuredText] count]; // nb of pages
-	int i;
-	for (i=0; i<nb; i++)
-	{
-	    Part* page = [handler getPage: i];
-	    ret += [[page sections] count] + 1;
-	}
-    }
-    return ret;
-}
-
-- (id)tableView:(NSTableView *)aTableView objectValueForTableColumn:(NSTableColumn *)aTableColumn row:(int)rowIndex
-{
-    //NSLog (@"tableView:objectValueForTableColumn:row:%d", rowIndex);
-    id ret = nil; 
-    
-    if (handler != nil)
-    {
-	int nb = [[handler structuredText] count]; // nb of pages
-	int i;
-	int cur = 0;
-	for (i=0; i<nb; i++)
-	{
-	    Part* page = [handler getPage: i];
-	    int count = [[page sections] count];
-	    if (cur == rowIndex) 
-	    {
-		//ret = [[page title] string];
-		ret = [page title];
-		break;
-	    }
-	    if (cur + count >= rowIndex) // if rowIndex a section of the current page ...
-	    {
-		cur = rowIndex - cur - 1; // get the section's index
-
-		ret = [NSString stringWithFormat: @"    %@", [[[page sections] objectAtIndex: cur] header]];
-		break;
-	    }
-	    cur += count + 1;
-	}
-	
-	//NSLog (@"*** retour (%d) : %@", rowIndex, ret);
-	[aTableColumn setIdentifier: [NSNumber numberWithInt: rowIndex]];
-	//NSLog (@"identifieur mis");
-    }
-    return ret;
-}
-*/
 
 - (void) openExternalLink:(NSURL*) url
 {
@@ -353,7 +224,6 @@
     BOOL ret = NO;
     if (handler != nil)
     {
-	NSLog (@"clickedonlink !!!");
 	if ([link isKindOfClass: [NSURL class]])
 	{
 	    NSLog(@"Opening URL : <%@>", [link description]);
@@ -362,25 +232,21 @@
                        afterDelay:0.1];
             ret = YES;
 	}
-	else if ([link isKindOfClass: [NSString class]])
+	else if ([link isKindOfClass: [NSString class]]
+	         && [link hasPrefix: HVResultLinkPrefix])
 	{
-	    NSLog (@"opening reference : %@", link);
-	    Label* label = [handler getLabelForReference: link];
-	    if ((label != nil) && ([label isKindOfClass: [Label class]]))
+	    NSUInteger n = [[link substringFromIndex: [HVResultLinkPrefix length]]
+	                     intValue];
+	    if (n < [searchResults count])
 	    {
-		NSLog (@"scrolling ...");
-		NSLog (@"range to scroll : %d -> %d", [label range].location, [label range].length);
-		Part* currentPage = [handler getPage: prevRow];
-		[currentPage removeSubviews];
-		currentPage = [label page];
-		[currentPage addSubviewsToView: resultTextView];
-		[[resultTextView textStorage] setAttributedString: [currentPage getPage]];		
-		
-		[resultTextView scrollRangeToVisible: 
-		    [label range]];
+		NSDictionary *r = [searchResults objectAtIndex: n];
+		Section *s = [[r objectForKey: @"section"] nonretainedObjectValue];
+		[self selectSectionInBrowser: s];
+		[self displaySection: s highlight: [r objectForKey: HVLocQuery]];
+		[self recordSection: s];
 	    }
+	    ret = YES;
 	}
-	NSLog (@"link : %@", link);
     }
 
     return ret;
@@ -388,11 +254,7 @@
 
 - (NSInteger)browser:(NSBrowser *)sender numberOfRowsInColumn:(NSInteger)column
 {
-	//NSLog (@"delegate browser ");
 	NSInteger ret = 0;
-
-	//NSLog (@"browser:numberOfRowsInColumn:%d", column);
-
 
 	if (column == 0) // First column
 	{
@@ -401,10 +263,9 @@
 	}	
 	else
 	{
-		id cell = [sender selectedCellInColumn: column -1];
+		BrowserCell* cell = [sender selectedCellInColumn: column -1];
 		ret = [[[cell section] subs] count];
 	}
-	//NSLog (@"fin de browser:numberOfRowsInColumn:%d", column);
 	return ret;
 }
 
@@ -413,8 +274,6 @@
 	Section* sub = nil;
 	[cell setLeaf: YES];
 
-	//NSLog (@"browser:willDisplayCell:atRow:%dcolumn:%d",row,column);
-
 	if (column == 0) // First column
 	{
 		Section* section = (Section*)[handler sections];
@@ -422,8 +281,8 @@
 	}
 	else
 	{
-		id cell = [sender selectedCellInColumn: column -1];
-		sub = [[[cell section] subs] objectAtIndex: row];
+		BrowserCell* pcell = [sender selectedCellInColumn: column -1];
+		sub = [[[pcell section] subs] objectAtIndex: row];
 	}
 
 	if (sub != nil)
@@ -438,79 +297,415 @@
 
 		if ([sub loaded] == NO)
 		{
-			//NSLog (@"not loaded : %@", [sub header]);
 			[cell setImage: [NSImage imageNamed: @"notloaded.tiff"]];
-			//[cell setLeaf: NO];
-			//[sub load];
 		}
 		else
 		{
 			if (([sub type] == SECTION_TYPE_PLAIN)
 			 || ([sub type] == SECTION_TYPE_CHAPTER))
 			{
-				//NSLog (@"chapter : %@", [sub header]);
 				[cell setImage: [NSImage imageNamed: @"chapter.tiff"]];
 			}
 			else if ([sub type] == SECTION_TYPE_PART)
 			{
-				//NSLog (@"chapter : %@", [sub header]);
 				[cell setImage: [NSImage imageNamed: @"part.tiff"]];
 			}
 		}
-		
-		//NSLog (@"sub : %@", [sub header]);
 	}
 	else
 	{
-		//NSLog (@"sub == nil");
 		[cell setStringValue: @"ERROR"];
 	}
-	//NSLog (@"fin de browser:willDisplayCell:atRow:%dcolumn:%d",row,column);
 }
 
 - (void) browserClick: (id) sender
 {
-	Section* sub = (Section*)[[sender selectedCell] section];
+	Section* sub = (Section*)[(BrowserCell*)[sender selectedCell] section];
 	if (sub != nil)
 	{
-		//NSLog (@"browserClick");
 		if ([sub loaded] == NO)
 		{
+			NSInteger col = [resultOutlineView selectedColumn];
+			NSInteger row = [resultOutlineView selectedRowInColumn: col];
 			[sub load];
-    			[resultOutlineView reloadColumn: [resultOutlineView lastColumn]];
-			[resultOutlineView selectRow: [resultOutlineView selectedRowInColumn: [resultOutlineView lastColumn]]
-				inColumn: [resultOutlineView lastColumn]];
+			/* Now it has children: redisplay it as a branch. */
+			[resultOutlineView reloadColumn: col];
+			[resultOutlineView selectRow: row inColumn: col];
 		}
-			
-		if (([sub type] == SECTION_TYPE_PLAIN)
-		 || ([sub type] == SECTION_TYPE_CHAPTER))
-		{
-			// We have a "new" page, so we replace the entire text 
-			// NSLog (@"on a une nouvelle page ...");
-			id str = [sub contentWithLevel: 0];
-			// NSLog (@"on a recu : %@ et on va le mettre dans le textview", str);
-			[str retain];
-			[[resultTextView textStorage] setAttributedString: str];
-			[str release];
-		}
-		else if ([sub type] == SECTION_TYPE_NORMAL)
-		{
-			// We should select the right position in the textview
-			// (ie, point the user to the right section)
-		}
-    		[resultOutlineView reloadColumn: [resultOutlineView lastColumn]];
+		[self displaySection: sub];
+		[self recordSection: sub];
 	}
-	//NSLog (@"FIN browserClick");
+}
+
+/* Search every page of the book and list the pages that contain the
+   text.  Each hit links to the section where the text first appears. */
+- (void) searchBookFor: (NSString*) query
+{
+	NSMutableArray *pages = [NSMutableArray array];
+	NSMutableAttributedString *out;
+	NSDictionary *plain, *title, *dim;
+	NSEnumerator *e;
+	Section *page;
+	NSString *q = [query stringByTrimmingCharactersInSet:
+	                       [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+	NSUInteger hits = 0;
+	CGFloat size = 12;
+
+	if ([q length] == 0)
+		return;
+
+	[searchResults removeAllObjects];
+	[self collectPagesIn: [self rootSection] into: pages];
+
+	plain = [NSDictionary dictionaryWithObject: [NSFont userFontOfSize: size]
+	                                    forKey: NSFontAttributeName];
+	title = [NSDictionary dictionaryWithObject: [NSFont boldSystemFontOfSize: 20]
+	                                    forKey: NSFontAttributeName];
+	dim = [NSDictionary dictionaryWithObjectsAndKeys:
+	                      [NSFont userFontOfSize: size - 1], NSFontAttributeName,
+	                      [NSColor darkGrayColor], NSForegroundColorAttributeName,
+	                      nil];
+
+	out = AUTORELEASE ([[NSMutableAttributedString alloc] init]);
+
+	e = [pages objectEnumerator];
+	while ((page = [e nextObject]) != nil)
+	{
+		NSAttributedString *content = [page contentWithLevel: 0];
+		NSString *text = [content string];
+		NSRange found = [text rangeOfString: q options: NSCaseInsensitiveSearch];
+		NSUInteger count = 0;
+		NSRange r;
+		Section *target = page;
+		NSMutableString *where;
+		NSMutableAttributedString *line;
+		NSString *link, *snippet;
+		NSUInteger from, to;
+		NSRange m;
+
+		if (found.location == NSNotFound)
+			continue;
+
+		/* Number of matches on the page. */
+		r = NSMakeRange (0, [text length]);
+		while ((m = [text rangeOfString: q options: NSCaseInsensitiveSearch
+		                          range: r]).location != NSNotFound)
+		{
+			count++;
+			r.location = NSMaxRange (m);
+			r.length = [text length] - r.location;
+		}
+
+		/* The last heading before the first match. */
+		{
+			NSUInteger i = 0;
+			while (i <= found.location && i < [text length])
+			{
+				NSRange er;
+				id v = [content attribute: HVSectionAttributeName
+				                  atIndex: i
+				           effectiveRange: &er];
+				if (v != nil)
+					target = [v nonretainedObjectValue];
+				i = NSMaxRange (er);
+			}
+		}
+
+		where = [NSMutableString stringWithString: [page header]];
+		if (target != page)
+			[where appendFormat: @" › %@", [target header]];
+
+		link = [NSString stringWithFormat: @"%@%lu", HVResultLinkPrefix,
+		                 (unsigned long)[searchResults count]];
+		[searchResults addObject:
+		  [NSDictionary dictionaryWithObjectsAndKeys:
+		     [NSValue valueWithNonretainedObject: target], @"section",
+		     q, HVLocQuery, nil]];
+
+		line = [[NSMutableAttributedString alloc] initWithString: @"\n"
+		                                              attributes: plain];
+		[line appendAttributedString:
+		  HVString (where,
+		            [NSDictionary dictionaryWithObjectsAndKeys:
+		              [NSFont boldSystemFontOfSize: size + 1], NSFontAttributeName,
+		              link, NSLinkAttributeName,
+		              [NSColor blueColor], NSForegroundColorAttributeName,
+		              [NSNumber numberWithInt: 1], NSUnderlineStyleAttributeName,
+		              nil])];
+		[line appendAttributedString:
+		  HVString ([NSString stringWithFormat: @"  (%lu)\n", (unsigned long)count],
+		            dim)];
+
+		/* Some text around the first match, on one line. */
+		from = (found.location > 40) ? found.location - 40 : 0;
+		to = MIN ([text length], NSMaxRange (found) + 60);
+		snippet = [[text substringWithRange: NSMakeRange (from, to - from)]
+		            stringByReplacingOccurrencesOfString: @"\n" withString: @" "];
+		snippet = [snippet stringByReplacingOccurrencesOfString:
+		                     [NSString stringWithFormat: @"%C", (unichar)NSAttachmentCharacter]
+		                                             withString: @""];
+		{
+			NSMutableAttributedString *sn = [[NSMutableAttributedString alloc]
+			  initWithString: [NSString stringWithFormat: @"%@%@%@",
+			                    from > 0 ? @"…" : @"", snippet,
+			                    to < [text length] ? @"…" : @""]
+			      attributes: dim];
+			NSRange hr = NSMakeRange (0, [sn length]);
+			while ((m = [[sn string] rangeOfString: q options: NSCaseInsensitiveSearch
+			                                 range: hr]).location != NSNotFound)
+			{
+				[sn addAttribute: NSFontAttributeName
+				           value: [NSFont boldSystemFontOfSize: size - 1]
+				           range: m];
+				[sn addAttribute: NSForegroundColorAttributeName
+				           value: [NSColor blackColor]
+				           range: m];
+				hr.location = NSMaxRange (m);
+				hr.length = [sn length] - hr.location;
+			}
+			[line appendAttributedString: sn];
+			[sn release];
+		}
+		[line appendAttributedString: HVString (@"\n", plain)];
+		[out appendAttributedString: line];
+		[line release];
+		hits++;
+	}
+
+	{
+		NSString *head;
+		NSMutableAttributedString *top;
+
+		head = [NSString stringWithFormat:
+		  NSLocalizedString(@"Search results for \"%@\"", @""), q];
+		top = [[NSMutableAttributedString alloc] initWithString: head
+		                                             attributes: title];
+		[top appendAttributedString:
+		  HVString ([NSString stringWithFormat: @"\n%@\n",
+		              (hits == 0)
+		                ? NSLocalizedString(@"No pages contain the text.", @"")
+		                : [NSString stringWithFormat:
+		                    NSLocalizedString(@"%lu pages found. Click a title to open the page.", @""),
+		                    (unsigned long)hits]],
+		            plain)];
+		[out insertAttributedString: top atIndex: 0];
+		[top release];
+	}
+
+	[[resultTextView textStorage] setAttributedString: out];
+	[resultTextView setSelectedRange: NSMakeRange (0, 0)];
+	[resultTextView scrollRangeToVisible: NSMakeRange (0, 0)];
+
+	if (currentFile != nil)
+		[self recordLocation:
+		  [NSDictionary dictionaryWithObjectsAndKeys:
+		     currentFile, HVLocFile, q, HVLocQuery, nil]];
+}
+
+/* Open the page (or part) whose title is name or starts with it. */
+- (BOOL) showSectionNamed: (NSString*) name
+{
+	NSMutableArray *queue = [NSMutableArray arrayWithObject: [self rootSection]];
+	Section *best = nil;
+
+	while ([queue count] > 0 && best == nil)
+	{
+		Section *s = [queue objectAtIndex: 0];
+		NSEnumerator *e = [[s subs] objectEnumerator];
+		Section *sub;
+
+		[queue removeObjectAtIndex: 0];
+		while ((sub = [e nextObject]) != nil)
+		{
+			NSString *h = [sub header];
+			NSRange r = [h rangeOfString: name
+			                     options: NSCaseInsensitiveSearch | NSAnchoredSearch];
+			/* "Terminal" matches "Terminal" and "Terminal（ターミナル）",
+			   not "TerminalKit". */
+			if (r.location != NSNotFound
+			    && (NSMaxRange (r) == [h length]
+			        || ![[NSCharacterSet alphanumericCharacterSet]
+			              characterIsMember: [h characterAtIndex: NSMaxRange (r)]]))
+			{
+				best = sub;
+				break;
+			}
+			if ([sub type] == SECTION_TYPE_PART)
+				[queue addObject: sub];
+		}
+	}
+	if (best == nil)
+		return NO;
+	[self selectSectionInBrowser: best];
+	[self displaySection: best];
+	[self recordSection: best];
+	return YES;
 }
 		   
 - (void) dealloc
 {
-    NSLog (@"=== dealloc mainWindowController ===");
     RELEASE ((NSObject*)handler);
     RELEASE (resultTextView);
     RELEASE (resultOutlineView);
     RELEASE (historyManager);
+    RELEASE (currentFile);
+    RELEASE (searchResults);
     [super dealloc];
+}
+
+@end
+
+@implementation MainWindowController (Private)
+
+- (Section*) rootSection
+{
+	return (Section*)[handler sections];
+}
+
+- (Section*) sectionAtIndexPath: (NSArray*) indexPath
+{
+	Section *s = [self rootSection];
+	NSEnumerator *e = [indexPath objectEnumerator];
+	NSNumber *n;
+
+	while ((n = [e nextObject]) != nil)
+	{
+		NSUInteger i = [n unsignedIntegerValue];
+		if ([s loaded] == NO)
+			[s load];
+		if (i >= [[s subs] count])
+			return nil;
+		s = [[s subs] objectAtIndex: i];
+	}
+	if ([s loaded] == NO)
+		[s load];
+	return s;
+}
+
+/* Select the section in the browser, opening the columns above it. */
+- (void) selectSectionInBrowser: (Section*) section
+{
+	NSArray *indexPath = [section indexPath];
+	Section *s = [self rootSection];
+	NSUInteger col;
+
+	/* Load every section on the way so the browser knows which
+	   ones have children. */
+	for (col = 0; col < [indexPath count]; col++)
+	{
+		if ([s loaded] == NO)
+			[s load];
+		s = [[s subs] objectAtIndex: [[indexPath objectAtIndex: col] unsignedIntegerValue]];
+	}
+	if ([s loaded] == NO)
+		[s load];
+
+	[resultOutlineView loadColumnZero];
+	for (col = 0; col < [indexPath count]; col++)
+	{
+		[resultOutlineView selectRow: [[indexPath objectAtIndex: col] integerValue]
+		                    inColumn: col];
+	}
+}
+
+- (void) displaySection: (Section*) section
+{
+	[self displaySection: section highlight: nil];
+}
+
+/* Show the page that holds the section and scroll to the section's
+   heading; select the first occurrence of query after it, if given. */
+- (void) displaySection: (Section*) section highlight: (NSString*) query
+{
+	Section *page = [section page];
+	NSAttributedString *content;
+	NSTextStorage *ts = [resultTextView textStorage];
+	NSRange target = NSMakeRange (0, 0);
+
+	if (page == nil)
+		return;
+
+	if ([page type] == SECTION_TYPE_PART)
+		content = [page overviewContent];
+	else
+		content = [page contentWithLevel: 0];
+	if (content == nil)
+		return;
+
+	[ts setAttributedString: content];
+
+	if (section != page)
+	{
+		NSUInteger i = 0;
+		NSValue *want = [NSValue valueWithNonretainedObject: section];
+		while (i < [ts length])
+		{
+			NSRange er;
+			id v = [ts attribute: HVSectionAttributeName
+			             atIndex: i
+			      effectiveRange: &er];
+			if (v != nil && [v isEqual: want])
+			{
+				target = er;
+				break;
+			}
+			i = NSMaxRange (er);
+		}
+	}
+
+	if (query != nil && [query length] > 0)
+	{
+		NSRange r = [[ts string] rangeOfString: query
+		                               options: NSCaseInsensitiveSearch
+		                                 range: NSMakeRange (target.location,
+		                                          [ts length] - target.location)];
+		if (r.location != NSNotFound)
+		{
+			[resultTextView setSelectedRange: r];
+			[resultTextView scrollRangeToVisible: r];
+			return;
+		}
+	}
+
+	[resultTextView setSelectedRange: NSMakeRange (target.location, 0)];
+	/* Bring the heading to the top: scroll to the end first. */
+	if (target.location > 0 && [ts length] > 0)
+		[resultTextView scrollRangeToVisible: NSMakeRange ([ts length] - 1, 1)];
+	[resultTextView scrollRangeToVisible: target];
+}
+
+- (void) recordLocation: (id) location
+{
+	[historyManager browser: self didBrowseTo: location];
+}
+
+- (void) recordSection: (Section*) section
+{
+	if (currentFile == nil || section == nil)
+		return;
+	[self recordLocation:
+	  [NSDictionary dictionaryWithObjectsAndKeys:
+	     currentFile, HVLocFile, [section indexPath], HVLocSection, nil]];
+}
+
+/* Every page (chapter or plain page) of the book, loading chapters
+   that have not been read yet. */
+- (void) collectPagesIn: (Section*) section into: (NSMutableArray*) pages
+{
+	NSEnumerator *e;
+	Section *sub;
+
+	if ([section loaded] == NO)
+		[section load];
+	if ([section type] == SECTION_TYPE_CHAPTER
+	    || [section type] == SECTION_TYPE_PLAIN)
+	{
+		[pages addObject: section];
+		return;
+	}
+	e = [[section subs] objectEnumerator];
+	while ((sub = [e nextObject]) != nil)
+		[self collectPagesIn: sub into: pages];
 }
 
 @end

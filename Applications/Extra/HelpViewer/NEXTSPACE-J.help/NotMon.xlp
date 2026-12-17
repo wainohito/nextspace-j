@@ -1,0 +1,36 @@
+<document>
+<section name="概要">
+NotMon は、他のアプリやスクリプトから頼まれて「お知らせ」を画面に表示する、裏方のアプリです。メニューやメインウインドウはなく、次の 3 種類の表示を受け持ちます。
+<ul>
+<li><b>メッセージ</b>: 画面の右上に積み重なる通知です。<b>閉じる</b> ボタンで消します。</li>
+<li><b>進行中パネル</b>: 画面中央に「処理中」を示す小さなパネルを、指定した秒数だけ表示します。</li>
+<li><b>コンソール</b>: コマンドを実行し、その出力を小さな端末パネルに表示します。コマンドが終わるとパネルは閉じます。</li>
+</ul>
+出自: gs-desktop の NotMon (Ondrej Florian 作、onflapp、2023 年)。GPL 2 以降。
+</section>
+<section name="画面の見かた">
+NotMon を起動しても、アプリアイコンが出るだけでウインドウは開きません。表示はすべて、notmon: で始まる URL による依頼を受けたときに現れます。<br><br>
+<b>メッセージ</b>: 太字の見出しと本文、右上に <b>閉じる</b> ボタンがあります。新しいメッセージは前のメッセージの下に並びます。<br><br>
+<b>進行中パネル</b>: 見出し、本文、進行状況のバーがあります。指定した秒数 (既定は 5 秒) で自動的に消えます。
+</section>
+<section name="基本的な使い方">
+NotMon は普段は意識して使うものではありません。スクリプトなどから使うときは、NotMon に次のような URL を「ファイルとして開く」よう依頼します。いずれも notmon:// のあとに処理の名前を書き、? 以降に「名前=値」を &amp; でつないで引数を書きます。処理の名前の後ろの / はあってもなくてもかまいません。値の中の空白や日本語は %20 や %E3%81%82 のように UTF-8 の % エスケープで書きます (受け取ったときに元の文字に戻します)。
+<ul>
+<li><code>notmon://show-message?title=見出し&amp;info=本文</code>: メッセージを表示します。</li>
+<li><code>notmon://show-panel?title=見出し&amp;info=本文&amp;delay=秒数</code>: 進行中パネルを表示します。</li>
+<li><code>notmon://show-modal-panel?title=見出し&amp;info=本文&amp;delay=秒数</code>: 進行中パネルを表示し、その間マウス操作を受け付けないようにします。</li>
+<li><code>notmon://hide-panel</code>: 進行中パネルを消します。</li>
+<li><code>notmon://show-console?cmd=コマンドのパス&amp;arg=引数</code>: コマンドを実行して出力を表示します。</li>
+</ul>
+</section>
+<section name="設定とファイル">
+設定項目はありません。コンソールの表示には TerminalKit (端末表示の部品) を使います。<br><br>
+NotMon はログイン時には起動されません。notmon: の URL を開くと、ワークスペースが NotMon を起動して依頼を渡します。すでに動いている NotMon があれば、依頼はその NotMon が受け取ります。現在の NEXTSPACE-J には NotMon に表示を依頼する部品はなく、スクリプトなどから使うためのものです。
+</section>
+<section name="既知の問題と注意">
+<ul>
+<li>メニューがないため、NotMon を画面から終了することはできません。</li>
+<li>現在の NEXTSPACE-J の中に、NotMon に表示を依頼する部品は見当たりません。</li>
+</ul>
+</section>
+</document>

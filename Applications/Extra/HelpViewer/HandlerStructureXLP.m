@@ -53,6 +53,8 @@
 - (void) dealloc
 {
   RELEASE (_firstSection);
+  RELEASE (content);
+  RELEASE (path);
   [super dealloc];
 }
 
@@ -214,7 +216,8 @@
 	{
 		ASSIGN (path, p);
 		//NSLog (@"Handler setPath: %@", p);
-		content = [[NSData alloc] initWithContentsOfFile: path];
+		RELEASE (content);
+		content = RETAIN (HVParserDataFromData ([NSData dataWithContentsOfFile: path]));
 	}
 }
 - (void) parse {

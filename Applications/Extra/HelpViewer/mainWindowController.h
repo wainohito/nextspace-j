@@ -38,6 +38,8 @@
 	//XMLHandler* handler;
 	id <HandlerStructure> handler;
 	int prevRow;
+	NSString* currentFile;
+	NSMutableArray* searchResults;
 	id window;
   HistoryManager* historyManager;
 }
@@ -51,6 +53,8 @@
 - (void) back: (id) sender;
 - (void) forward: (id) sender;
 - (void) search: (id) sender;
+- (void) searchBookFor: (NSString*) query;
+- (BOOL) showSectionNamed: (NSString*) name;
 
 @end;
 

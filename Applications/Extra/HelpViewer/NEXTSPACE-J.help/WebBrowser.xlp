@@ -1,0 +1,60 @@
+<document>
+<section name="概要">
+ブラウザ (WebBrowser) は、GNUstep のウインドウとメニューで操作するウェブブラウザです。ページの表示そのものには Debian の Chromium を使い、そのページを WebBrowser のウインドウの中にはめ込んで表示します。GNUstep のメニュー、ペーストボード、サービスと一緒に使えます。<br><br>
+出自: gs-webbrowser (Ondrej Florian 作、MIT ライセンス)。元の版は Chrome の拡張機能 (Chrome App) で Chrome とつないでいましたが、いまの Chromium ではその仕組みが使えないため、NEXTSPACE-J では Chrome DevTools Protocol を使う橋渡しのプログラム (cdpbridge.py) に置き換えています。
+</section>
+<section name="画面の見かた">
+ブラウザのウインドウの上部に次のものがあります。
+<ul>
+<li>戻る (左矢印)、進む (右矢印)、ホーム (家) のボタン。</li>
+<li>アドレスの欄: いま表示しているページの URL。ここに URL や検索の言葉を打って Return を押します。</li>
+<li>その下の小さな文字: 読み込みの状態 (「読み込み中: ...」「... - 読み込み完了」)。</li>
+<li>右端のボタン: いまのページへのリンクのアイコンです。</li>
+</ul>
+その下がページの表示です (中身は Chromium が描いています)。
+</section>
+<section name="基本的な使い方">
+<ol>
+<li><b>ページ &gt; 新規ウインドウ</b> (コマンド-n) で新しいウインドウを開きます。初めはホームページ (環境設定の「ホームページの URL」) を表示します。ホームページの初期値は空のページ (about:blank) です。</li>
+<li>アドレスの欄に URL を打って Return を押すと、そのページを開きます。<code>example.com</code> のように https:// を省いてもかまいません。URL の形でない言葉を打つと、検索 URL (初めは Google) で検索します。</li>
+<li>戻る・進むのボタンで、前に見たページに移ります。</li>
+<li>ページの文字を大きくするには <b>表示 &gt; 拡大</b>、元に戻すには <b>表示 &gt; 実寸表示</b> を選びます。</li>
+<li>いまのページを .url ファイルとして残すには <b>ページ &gt; ブックマークを保存...</b> を選びます。保存した .url ファイルを開くと、WebBrowser でそのページが開きます。</li>
+</ol>
+</section>
+<section name="メニュー">
+<ul>
+<li><b>情報 &gt; 情報パネル...</b>: 版などを表示します。</li>
+<li><b>情報 &gt; 環境設定...</b>: ホームページの URL、起動時に表示するか、検索 URL、カスタムユーザエージェントを設定します。変えたら <b>保存</b> を押します。</li>
+<li><b>ページ &gt; 開く...</b>: ファイル (HTML や .url) を選んで開きます。</li>
+<li><b>ページ &gt; 新規ウインドウ</b>: 新しいウインドウを開きます。</li>
+<li><b>ページ &gt; ブックマークを保存...</b>: いまのページの URL を .url ファイルに保存します。</li>
+<li><b>編集</b>: カット、コピー、ペースト、すべてを選択、<b>検索</b> (ページの中の文字を探す。次を検索・前を検索)。</li>
+<li><b>表示</b>: 拡大、縮小、実寸表示。</li>
+<li><b>ウインドウ</b>、<b>サービス</b>、<b>スクリプト</b>、<b>隠す</b>、<b>終了</b>。</li>
+</ul>
+</section>
+<section name="サービス">
+ほかのアプリの <b>サービス</b> メニューに次の項目が加わります。
+<ul>
+<li><b>WebBrowser で URL を開く</b>: 選んだ文字 (URL) を WebBrowser で開きます。</li>
+<li><b>WebBrowser &gt; 選択部分を検索</b>: 選んだ文字を検索 URL で検索します。</li>
+</ul>
+</section>
+<section name="設定とファイル">
+<ul>
+<li>設定は defaults の <code>WebBrowser</code> ドメインに保存されます (HOME_ADDRESS、SEARCH_ADDRESS、SHOW_ON_LAUNCH、WEBVIEW)。</li>
+<li><code>defaults write WebBrowser AppHomeURL &lt;URL&gt;</code> を設定すると、起動時にそのページのウインドウを開きます。設定していないと、起動してもウインドウは開きません。</li>
+<li>Chromium のプロファイル (履歴、Cookie、ログイン情報) は <code>~/Library/WebBrowser</code> にあり、ふだんの Chromium (Chromium.app) とは別です。</li>
+<li>Debian の chromium パッケージが必要です (chromium、google-chrome、chromium-browser、chrome の順に探します)。python3 も使います。</li>
+<li>開ける書類: .html と .url ファイル。</li>
+</ul>
+</section>
+<section name="既知の問題と注意">
+<ul>
+<li>元の版にあった <b>デバッグを表示...</b> (Chrome の開発者ツール) は、新しい橋渡しのプログラムでは使えないため、メニューにありません。</li>
+<li>Chromium の翻訳の案内は出ないようにしてあります (WebBrowser 用のプロファイルで翻訳を切っています)。</li>
+<li>ドラッグ&amp;ドロップでのリンクやファイルの受け渡しは、まだ十分に動きません (元の作者の説明による)。</li>
+</ul>
+</section>
+</document>

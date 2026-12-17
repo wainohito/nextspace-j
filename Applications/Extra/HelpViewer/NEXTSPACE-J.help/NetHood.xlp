@@ -1,0 +1,50 @@
+<document>
+<section name="概要">
+NetHood は、ローカルネットワーク上で公開されているサービス (Windows のファイル共有、SSH、SFTP、WebDAV、プリンタ、スキャナなど) を探して一覧表示するアプリです。サービスを選んで <b>開く</b> を押すと、そのサービスの場所 (URL) をワークスペース経由で対応するアプリに渡します。サービスの検出には Avahi (mDNS / DNS-SD、いわゆる Bonjour) を使います。<br><br>
+出自: gs-desktop の NetHood (Ondrej Florian 作、onflapp)。GPL 2 以降。
+</section>
+<section name="画面の見かた">
+<b>ローカルネットワークを参照</b> パネル (メニューの <b>ブラウザ</b>)<br>
+<ul>
+<li>左の列: 見つかったサービスの種類です (例: Microsoft Windows Network、SSH Remote Terminal、_sane-port._tcp)。</li>
+<li>右の列: 左で選んだ種類に属するサービスの名前です。</li>
+<li><b>サービス</b>: 選んだサービスの名前。</li>
+<li><b>場所</b>: 選んだサービスの場所 (URL またはアドレス:ポート)。書き換えることもできます。</li>
+<li><b>更新</b>: ネットワークを探し直します。</li>
+<li><b>キャンセル</b>: パネルを閉じます。</li>
+<li><b>開く</b>: 場所に書かれたサービスを開きます。</li>
+</ul>
+</section>
+<section name="基本的な使い方">
+<ol>
+<li>NetHood を起動し、メニューの <b>ブラウザ</b> を選びます。パネルが開き、ネットワークの検索が始まります (数秒かかります)。</li>
+<li>左の列でサービスの種類を、右の列でサービスを選びます。</li>
+<li><b>開く</b> を押す (または Return キー) と、場所の URL をワークスペースに渡して開きます。どのアプリで開くかは URL の種類によります (たとえば ssh:// や vnc:// はリモート接続 RemoteView が受け持ちます)。開くアプリがないとき (場所が「アドレス:ポート」の形のときなど) は、その旨のパネルが出ます。</li>
+</ol>
+</section>
+<section name="メニュー">
+<ul>
+<li><b>情報 &gt; 情報パネル...</b>: バージョンなどを表示します。</li>
+<li><b>情報 &gt; ヘルプ...</b> (?): このヘルプを開きます。</li>
+<li><b>編集</b>: カット、コピー、ペースト、すべてを選択。</li>
+<li><b>ウインドウ</b>: ウインドウの切り替えなど。</li>
+<li><b>ブラウザ</b>: ローカルネットワークを参照パネルを開き、検索します。</li>
+<li><b>サービス</b> / <b>隠す</b> (h) / <b>終了</b> (q)</li>
+</ul>
+</section>
+<section name="設定とファイル">
+サービスの検出は、アプリ内のスクリプト Resources/services/discover が行います。必要なもの:
+<ul>
+<li>avahi-browse (avahi-utils パッケージ) と、動作中の avahi-daemon</li>
+<li>Windows 共有の中身を調べるための gio (libglib2.0-bin)</li>
+<li>perl と URI::Escape モジュール (liburi-perl)</li>
+</ul>
+見つかる種類と開くときの URL: Microsoft Windows Network は smb://、SSH Remote Terminal は ssh://、SFTP File Transfer は sftp://、Web Site と WebDAV File Share は http://、Secure Web Site と Secure WebDAV File Share は https://、FTP File Transfer は ftp://、VNC Remote Access は vnc:// です。それ以外 (プリンタやスキャナなど) は「アドレス:ポート」の形で表示するだけで、開くことはできません。
+</section>
+<section name="既知の問題と注意">
+<ul>
+<li>相手のサービスが mDNS (Avahi / Bonjour) で自分を公開していないと、一覧に出てきません。また IPv4 のサービスだけを表示します。</li>
+<li><b>開く</b> の動作はワークスペースに URL を開くアプリが登録されているかどうかに左右されます。</li>
+</ul>
+</section>
+</document>

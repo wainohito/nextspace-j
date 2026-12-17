@@ -28,4 +28,11 @@
 + (NSString*) trimString: (NSString*) str ;
 @end
 
+/* Returns the bytes to feed to GSHTMLParser.  libxml2's HTML parser reads
+   bytes as ISO-8859-1 unless the document declares a charset, so UTF-8
+   content gets a <meta> charset declaration in front of it.  Data that is
+   not valid UTF-8 (old Latin-1 help files) is returned unchanged. */
+NSData *HVParserDataFromData (NSData *data);
+NSData *HVParserDataFromString (NSString *string);
+
 #endif

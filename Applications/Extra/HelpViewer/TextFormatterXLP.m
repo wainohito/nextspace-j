@@ -20,6 +20,7 @@
 */
 
 #include "TextFormatterXLP.h"
+#include "ModNSString.h"
 
 #define HAVING(str) ([[elementName lowercaseString] isEqualToString: str])
 
@@ -483,8 +484,7 @@
 	_currentContent = [[NSMutableAttributedString alloc] init];
 	//[Parser parserWithHandler: self withData:
 	[[GSHTMLParser parserWithSAXHandler: self withData: 
-		[[text string] dataUsingEncoding:  NSISOLatin1StringEncoding
-		allowLossyConversion: YES]]
+		HVParserDataFromString ([text string])]
 		parse];
 	return _currentContent;
 }

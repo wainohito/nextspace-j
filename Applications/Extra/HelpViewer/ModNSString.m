@@ -70,3 +70,31 @@
     return AUTORELEASE(ret);
 }
 @end
+
+static NSString *HVCharsetMeta =
+  @"<meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\">";
+
+NSData *HVParserDataFromString (NSString *string)
+{
+  if (string == nil)
+    return nil;
+  if ([string hasPrefix: @"\uFEFF"])
+    string = [string substringFromIndex: 1];
+  return [[HVCharsetMeta stringByAppendingString: string]
+           dataUsingEncoding: NSUTF8StringEncoding];
+}
+
+NSData *HVParserDataFromData (NSData *data)
+{
+  NSString *string;
+  NSData   *ret;
+
+  if (data == nil)
+    return nil;
+  string = [[NSString alloc] initWithData: data encoding: NSUTF8StringEncoding];
+  if (string == nil)
+    return data;
+  ret = HVParserDataFromString (string);
+  [string release];
+  return ret;
+}

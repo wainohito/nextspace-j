@@ -90,8 +90,16 @@
     return;
   }
   
-  //[history -- BROKEN WILL CAUSE EXCEPTION !!!
-  //  removeObjectsInRange: NSMakeRange(currentLocationIndex+1,[history count])];
+  // Same place again (e.g. a click on the selected item): nothing to add.
+  if (currentLocationIndex < [history count]
+      && [[history objectAtIndex: currentLocationIndex] isEqual: aBrowsingLocation])
+    return;
+
+  // Going somewhere new after going back drops the forward entries.
+  if (currentLocationIndex + 1 < [history count])
+    [history removeObjectsInRange:
+      NSMakeRange(currentLocationIndex + 1,
+                  [history count] - (currentLocationIndex + 1))];
   [history addObject: aBrowsingLocation];
   
   currentLocationIndex++;

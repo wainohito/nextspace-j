@@ -17,7 +17,7 @@ Resources/helpviewer-200.tiff Resources/Logo.tiff \
 Resources/part.tiff Resources/chapter.tiff Resources/notloaded.tiff Resources/errorloading.tiff \
 Resources/note.png Resources/caution.png Resources/listing.png Resources/information.png \
 Resources/Point.tiff Resources/Point2.tiff Resources/Icon-hlpd.tiff \
-HelpViewer.help
+HelpViewer.help NEXTSPACE-J.help
 
 HelpViewer_LANGUAGES = English Japanese
 HelpViewer_LOCALIZED_RESOURCE_FILES += Localizable.strings GSFindPanel.gorm MainMenu.gorm

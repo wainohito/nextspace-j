@@ -24,6 +24,7 @@
 
 static id <TextFormatter> TextFormatter = nil;
 static NSBundle* Bundle = nil;
+NSString *HVSectionAttributeName = @"HVSection";
 
 @implementation Section
 
@@ -110,6 +111,10 @@ static NSBundle* Bundle = nil;
 			if (type != SECTION_TYPE_PLAIN)
 			{
 				id head  = [TextFormatter renderHeader: header withLevel: level];
+				/* Mark the heading so the viewer can scroll to it. */
+				[head addAttribute: HVSectionAttributeName
+				             value: [NSValue valueWithNonretainedObject: self]
+				             range: NSMakeRange (0, [head length])];
 				[ret appendAttributedString: head];
 			}
 			id ttext = [TextFormatter renderText: text];
@@ -132,6 +137,48 @@ static NSBundle* Bundle = nil;
 	
     return AUTORELEASE (ret);
 }
+
+- (NSMutableAttributedString*) overviewContent {
+	/* Heading and the section's own text, without its subsections:
+	   used for parts, whose chapters are shown one at a time. */
+	NSMutableAttributedString *ret = [[NSMutableAttributedString alloc] init];
+
+	if (loaded == NO)
+		[self load];
+	if (TextFormatter != nil)
+	{
+		[ret appendAttributedString: [TextFormatter renderHeader: header withLevel: 0]];
+		if (rendered == NO)
+			[ret appendAttributedString: [TextFormatter renderText: text]];
+	}
+	return AUTORELEASE (ret);
+}
+
+- (Section*) page {
+	/* The section that is displayed as a whole page (a chapter or a
+	   plain page) and contains this one. */
+	Section *s = self;
+
+	while (s != nil && [s type] != SECTION_TYPE_CHAPTER
+	       && [s type] != SECTION_TYPE_PLAIN && [s type] != SECTION_TYPE_PART)
+		s = [s parent];
+	return s;
+}
+
+- (NSArray*) indexPath {
+	NSMutableArray *ret = [NSMutableArray array];
+	Section *s = self;
+
+	while ([s parent] != nil)
+	{
+		NSUInteger i = [[[s parent] subs] indexOfObjectIdenticalTo: s];
+		[ret insertObject: [NSNumber numberWithUnsignedInteger: i] atIndex: 0];
+		s = [s parent];
+	}
+	return ret;
+}
+
+- (NSString*) path { return path; }
 
 - (void) setType: (int) t { type = t; }
 - (int) type { return type; }

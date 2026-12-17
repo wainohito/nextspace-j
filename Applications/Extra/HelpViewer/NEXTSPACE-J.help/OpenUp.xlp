@@ -1,0 +1,58 @@
+<document>
+<section name="概要">
+OpenUp は、圧縮ファイルやアーカイブ (tar.gz、tgz、tar、gz、zip など) を展開するアプリケーションです。展開した中身は一時フォルダに置かれ、Workspace のファイルビューアでそのフォルダが開きます。元のファイルのあるフォルダには何も書き出しません。<br><br>
+展開は、形式ごとに決められた外部コマンド (tar、gunzip、unzip など) を呼び出して行います。<br><br>
+出自: Scott Anguish 作の OpenUp 1.01 (1997、NEXTSTEP/OPENSTEP 用) を GNUstep・NEXTSPACE 向けに移植したもの。
+</section>
+<section name="画面の見かた">
+OpenUp は通常ウインドウを開きません。展開が終わると、展開先の一時フォルダが Workspace のファイルビューアで表示されます。<br><br>
+<b>情報 &gt; 環境設定...</b> のパネルには「終了時に一時ファイルを自動で削除」のチェックボックスがあります。
+</section>
+<section name="基本的な使い方">
+<ol>
+<li>Workspace で、.tar.gz、.tgz、.tar、.gz、.zip のファイルをダブルクリックします。</li>
+<li>OpenUp が起動して展開し、展開先のフォルダ (例: <code>/tmp/OpenUp_0/O_ファイル名_0</code>) がファイルビューアで開きます。</li>
+<li>必要なファイルを、ファイルビューアでホームフォルダなどへドラッグしてコピーまたは移動します。</li>
+<li>OpenUp を終了すると、一時フォルダにファイルが残っていれば「…の一時ファイルを削除しますか?」と聞かれます。「はい」で一時フォルダを削除します。</li>
+</ol>
+<b>アーカイブ &gt; 開く...</b> (Alt+O) を選ぶと、開くパネルから複数のアーカイブを選んで展開することもできます。このパネルからは、ダブルクリックで開けない形式 (下記) も選べます。
+</section>
+<section name="対応している形式">
+<ul>
+<li>.tar.gz、.tgz、.taz、.tar.Z、.tar-gz、.tar-z、.gnutar.gz、.compressed: tar と gzip (<code>tar -xozf</code>)</li>
+<li>.tar、.gnutar: tar (<code>tar -xof</code>)</li>
+<li>.gz、.z、.Z: gzip で圧縮した単独のファイル (<code>gunzip -c</code>)</li>
+<li>.zip: <code>unzip</code></li>
+<li>.lha、.lzh: <code>lha</code></li>
+<li>.arj: <code>unarj</code></li>
+<li>.hqx (BinHex): <code>hexbin</code></li>
+<li>.bin、.macbin、.cpt、.sit、.pit (古い Macintosh 形式): <code>macunpack</code></li>
+</ul>
+Workspace でダブルクリックして開けるのは .zip、.gz、.tar、.tgz (と .tar.gz) です。ほかの形式はアーカイブ &gt; 開く... から選んでください。<br><br>
+OpenUp は <b>サービス</b> メニューに次の項目を登録します。Workspace でファイルを選んでから使います。<ul><li>「OpenUp/アーカイブを開く」: 選んだアーカイブを展開します (パスを書いた文字列を選んでいても使えます)。</li><li>「OpenUp/.tgz に圧縮」「OpenUp/.zip に圧縮」: 選んだファイルやフォルダを 1 つのアーカイブにまとめます。保存パネルでアーカイブの名前を決めます。</li></ul>
+</section>
+<section name="メニュー">
+<ul>
+<li><b>情報 &gt; 情報パネル...</b>: バージョンと対応形式を表示します。</li>
+<li><b>情報 &gt; 環境設定...</b>: 「終了時に一時ファイルを自動で削除」を設定します。</li>
+<li><b>アーカイブ &gt; 開く...</b> (Alt+O): アーカイブを選んで展開します。</li>
+<li><b>アーカイブ &gt; 作成...</b>: アーカイブを作ります。最初のパネルでまとめるファイルやフォルダを (複数) 選び、次のパネルでアーカイブの名前を入れます。名前が .zip で終われば zip 形式、それ以外は .tgz (tar と gzip) で作ります (拡張子がなければ .tgz を付けます)。できたアーカイブは Workspace のファイルビューアで選ばれた状態で表示されます。</li>
+<li><b>編集</b>、<b>ウインドウ</b>、<b>サービス</b>、<b>隠す</b>、<b>終了</b></li>
+</ul>
+</section>
+<section name="設定とファイル">
+<ul>
+<li>defaults のドメイン: <code>OpenUp</code>。TempFilesDirectory (一時フォルダの場所、既定 /tmp)、DeleteTempFilesOnQuit (終了時に聞かずに削除するか、既定 NO)、DefaultShell (/bin/sh) など。</li>
+<li>一時フォルダ: <code>/tmp/OpenUp_番号</code>。アーカイブごとに <code>O_名前_番号</code> のフォルダを作って、その中に展開します。</li>
+<li>形式とコマンドの対応は <code>/Applications/OpenUp.app/Resources/filesConfig.plist</code> に書かれています。</li>
+<li>使う外部コマンド: tar、gunzip (標準で入っています)、unzip と zip (.zip の展開と作成)、lha (Debian では lhasa パッケージ)、unarj、hexbin・macunpack (macutils)。入っていないコマンドが要る形式は展開できず、エラーのパネルが表示されます。</li>
+</ul>
+</section>
+<section name="既知の問題と注意">
+<ul>
+<li>展開に必要なコマンド (unzip、lha など) が入っていないと展開できません。このときはエラーのパネルに理由 (「unzip: not found」など) が表示されます。端末で <code>sudo apt install unzip zip lhasa</code> などを実行して入れてください。</li>
+<li>アーカイブを作るとき、選んだファイルは最後のファイルのあるフォルダからの相対パスで格納されます。別々のフォルダのファイルを一度にまとめることはできません。</li>
+</ul>
+<caution>一時フォルダの中身は、OpenUp を終了するときに削除できます。必要なファイルは、終了する前にほかのフォルダへ移してください。</caution>
+</section>
+</document>

@@ -1,0 +1,99 @@
+<document>
+<section name="時計・カレンダーのドックアップについて">
+この章では、時刻・日付・月・太陽を表示する 7 つのドックアップを説明します。wmclock、wmtime、wmclockmon、wmcalclock、wmitime、wmmoonclock、wmsun です。どれも CPU をほとんど使いません (仮想マシンでの測定で 0.1% 以下)。<br><br>
+<b>時刻とタイムゾーン</b>: ドックアップの時計は、システムのタイムゾーン (/etc/localtime、または環境変数 TZ) に従います。Workspace のメニューの時計とずれているときは、システムのタイムゾーンを確かめてください。たとえばシステムが UTC のままだと、ドックアップは日本時間より 9 時間遅れた時刻を表示します。<br><br>
+起動のしかた、Dock への置き方、止め方は「Dock アプリ」の総論を見てください。
+</section>
+<section name="wmclock（NeXTSTEP 風の時計）">
+<b>表示</b>: 上の緑の LED に時刻 (24 時間制、コロンが点滅)、下に NeXTSTEP の時計と同じ形のカレンダー (曜日・日・月) を表示します。<br><br>
+<b>操作</b>: そのままではクリックしても何も起きません。-exe で指定したときだけ、クリックでそのコマンドを実行します。<br><br>
+<b>設定</b> (引数。NEXTSPACE-J のラッパーは引数を付けずに起動します)
+<ul>
+<li><code>-12</code> / <code>-24</code>: 12 時間制 / 24 時間制。</li>
+<li><code>-year</code>: LED に時刻ではなく西暦の年を表示します。</li>
+<li><code>-noblink</code>: コロンを点滅させません。</li>
+<li><code>-exe コマンド</code>: クリックしたときに実行するコマンド。</li>
+<li><code>-led 色</code>: LED の色。</li>
+<li><code>-monthxpm ファイル</code>、<code>-weekdayxpm ファイル</code>: 月・曜日の絵を別の XPM に替えます。</li>
+</ul>
+<b>出自</b>: Jim Knoble ほか作 (Debian パッケージ wmclock、GPL-2+)。
+</section>
+<section name="wmtime（時計）">
+<b>表示</b>: 上半分に時計、下半分に曜日と日付を表示します。時計はアナログとデジタルを切り替えられます。<br><br>
+<b>操作</b>
+<ul>
+<li>下半分 (曜日と日付の部分) をクリックすると、アナログ時計とデジタル時計が切り替わります。</li>
+<li>上半分を左・中・右クリックすると、~/.wmtimerc に書いたコマンドを実行します。このファイルは最初はないので、何も起きません。</li>
+</ul>
+<b>設定</b>
+<ul>
+<li>~/.wmtimerc: クリックしたときのコマンド (書き方は <code>man wmtime</code>)。</li>
+<li>引数: <code>-d</code> デジタルで起動、<code>-n</code> 秒を表示しない、<code>-l ロケール</code> 曜日・月の言語、<code>-c 色</code> 色。ラッパーは引数を付けません。</li>
+</ul>
+<b>出自</b>: Martijn Pieterse、Antoine Nulle 作 (Debian パッケージ wmtime、GPL-2+)。
+</section>
+<section name="wmclockmon（アラーム付きの時計）">
+<b>表示</b>: 時・分・秒の大きな数字と、曜日・日付を表示します。表示の型 (スタイル) を切り替えられます。<br><br>
+<b>操作</b>
+<ul>
+<li>左クリック: バックライト (明るい背景色) を点ける・消す。</li>
+<li>中クリック: スタイルを順に切り替えます (LCD、LED など)。</li>
+<li>Ctrl+中クリック: 設定ウインドウ wmclockmon-config (GTK、英語) を開きます。</li>
+<li>Ctrl+右クリック: カレンダー wmclockmon-cal を開きます。</li>
+</ul>
+<b>設定</b>
+<ul>
+<li>~/.wmclockmonrc: アラームと表示の設定 (設定ウインドウで書き換えられます)。</li>
+<li>引数: <code>-12</code> 12 時間制、<code>-a HH:MM</code> アラームの時刻、<code>-c コマンド</code> アラームのときに実行するコマンド、<code>-s スタイル名</code>、<code>-bl</code> バックライトを点けて起動、<code>-it</code> インターネットタイム、<code>-nb</code> 点滅しない。ラッパーは引数を付けません。</li>
+</ul>
+<b>注意</b>: アラームが実際に鳴る (コマンドが実行される) ことは確かめていません。<br><br>
+<b>出自</b>: Thomas Nemeth 作、現在は Window Maker Developers Team が保守 (Debian パッケージ wmclockmon、GPL-2+)。
+</section>
+<section name="wmcalclock（時計とカレンダー）">
+<b>表示</b>: 上に時刻 (既定は 12 時間制で、午後は P が付きます)、下に曜日・日・月をカレンダーの形で表示します。<br><br>
+<b>操作</b>: 左ボタンのダブルクリックで、-e で指定したコマンドを実行します。指定していなければ何も起きません。<br><br>
+<b>設定</b> (引数。ラッパーは引数を付けません)
+<ul>
+<li><code>-24</code>: 24 時間制。<code>-30</code>: 30 時間制 (午前 0〜6 時を前の日の 24〜29 時として表示)。</li>
+<li><code>-S</code>: 秒を表示しない。<code>-g</code>: グリニッジ標準時。<code>-s</code>、<code>-L 経度</code>: 恒星時。</li>
+<li><code>-e コマンド</code>: ダブルクリックで実行するコマンド。<code>-b 音量</code>: 毎正時にビープ。</li>
+<li><code>-tc 色</code>、<code>-bc 色</code>: 時刻の文字と背景の色。<code>-tekton</code> などで文字の書体。</li>
+</ul>
+<b>出自</b>: Michael G. Henderson 作 (Debian パッケージ wmcalclock、GPL-2+)。
+</section>
+<section name="wmitime（時計とインターネットタイム）">
+<b>表示</b>: 地方時のデジタル時刻、インターネットタイム (Swatch の .beat。1 日を 1000 に分けた時刻)、小さなアナログ時計、日付を表示します。<br><br>
+<b>操作</b>: クリックしても何も起きません。<br><br>
+<b>設定</b>: 引数 <code>-12</code> で 12 時間制、<code>-l ロケール</code> で日付の言語。ラッパーは引数を付けません。<br><br>
+<b>出自</b>: Dave Clark 作 (Debian パッケージ wmitime、GPL-2+)。
+</section>
+<section name="wmmoonclock（月の満ち欠け）">
+<b>表示</b>: 月の満ち欠けの絵と、月に関する数値を表示します。<br><br>
+<b>操作</b>: クリックするたびに、次の 5 つのページが順に切り替わります。
+<ol>
+<li>月の絵 (満ち欠け)。</li>
+<li>地方時 (LT)・世界時 (UT)、月齢、満ち欠けの割合、輝面比、見えているか。</li>
+<li>月の出と月の入りの時刻。</li>
+<li>月の高度と方位。</li>
+<li>赤経と赤緯。</li>
+</ol>
+<b>設定</b>
+<ul>
+<li>引数: <code>-lat 緯度</code>、<code>-lon 経度</code> で観測地を指定します。<b>経度は西経が正、東経が負</b>です (wmsun と同じ)。<code>-bc</code>、<code>-lc</code>、<code>-dc</code> で背景・ラベル・数値の色。</li>
+<li>NEXTSPACE-J のラッパーは東京の <code>-lat 35.68 -lon -139.77</code> を付けて起動します。ほかの場所にするには、端末から <code>wmmoonclock -lat 緯度 -lon 経度</code> で起動してください。</li>
+</ul>
+<b>注意</b>: 時刻はシステムのタイムゾーンで表示されます。<br><br>
+<b>出自</b>: Michael G. Henderson 作 (Debian パッケージ wmmoonclock、GPL-2+)。
+</section>
+<section name="wmsun（日の出と日の入り）">
+<b>表示</b>: 太陽の絵の上に、日の出 (Rise) と日の入り (Set) の時刻を表示します。<br><br>
+<b>操作</b>: クリックしても何も起きません。<br><br>
+<b>設定</b>
+<ul>
+<li>引数: <code>-lat 緯度</code>、<code>-lon 経度</code> で場所を指定します。<b>経度は西経が正、東経が負</b>です。<code>-td 時差</code> で世界時と地方時の差 (UT − LT、日本なら -9) を指定できます。<code>-12</code> で 12 時間制、<code>-date yyyymmdd</code> でほかの日。</li>
+<li>NEXTSPACE-J のラッパーは東京の <code>-lat 35.68 -lon -139.77</code> を付けて起動します。引数を付けないと wmsun 自身の既定の場所 (日本ではない) になります。ほかの場所にするには、端末から <code>wmsun -lat 緯度 -lon 経度</code> で起動してください。</li>
+</ul>
+<b>注意</b>: 時刻はシステムのタイムゾーンで表示されます。システムが UTC のとき、東京の日の出は前の日の 21 時台として表示されます (12 月の確認では 21:44 と 07:29。<code>-td -9</code> を付けると日本時間の 06:43 と 16:28 になりました)。<br><br>
+<b>出自</b>: Mike Henderson 作 (Debian パッケージ wmsun、GPL-2+)。
+</section>
+</document>

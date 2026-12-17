@@ -1,0 +1,54 @@
+<document>
+<section name="概要">
+リモート (RemoteView) は、ほかのコンピュータに接続するためのアプリです。VNC と RDP (Windows のリモートデスクトップ) は RemoteView のウインドウの中に相手の画面を表示します。ssh、telnet、シリアル (uart) はターミナルを開いて接続します。<br><br>
+出自: gs-desktop の RemoteView (Ondrej Florian 作、onflapp、2023 年)。GPL 2 以降。VNC の表示には LibVNCClient の SDL 版ビューアをもとにした sdlvncviewer を使います。
+</section>
+<section name="画面の見かた">
+<b>リモート接続</b> パネル (ディスプレイ &gt; 接続)<br>
+<ul>
+<li><b>プロトコル</b>: VNC、RDP、ssh、telnet、uart から選びます。</li>
+<li><b>ホスト名</b>: 接続先のホスト名または IP アドレスです。VNC では「ホスト名:ポート番号」(例: 192.168.1.10:5901) の形でポートも指定できます。uart のときは見出しが /dev/ になり、デバイス名 (例: ttyUSB0) を入力します。</li>
+<li><b>ユーザ</b> (ssh / telnet / RDP): ログインするユーザ名です。uart のときは <b>速度</b> (通信速度) になります。</li>
+<li><b>パスワード</b> (VNC / RDP): 接続先のパスワードです。VNC でパスワードが要らないサーバでは空のままでかまいません。</li>
+<li><b>接続</b> / <b>キャンセル</b></li>
+</ul>
+<b>VNC / RDP のウインドウ</b><br>
+タイトルが「VNC - ホスト名」または「RDP - ホスト名」のウインドウに、相手の画面が表示されます。ウインドウを閉じると接続を切ります。
+</section>
+<section name="基本的な使い方">
+<ol>
+<li><b>ディスプレイ &gt; 接続</b> でリモート接続パネルを開きます。</li>
+<li><b>プロトコル</b> を選び、<b>ホスト名</b> に接続先を入力します。VNC・RDP では必要に応じて <b>ユーザ</b>・<b>パスワード</b> も入力します。</li>
+<li><b>接続</b> を押します (Return キーでも同じです)。</li>
+<li>VNC・RDP では新しいウインドウに相手の画面が出ます。接続できなかったときは理由を示すパネルが出て、ウインドウは閉じます。ssh・telnet・uart ではターミナルが開き、そこで接続します。</li>
+</ol>
+vnc://、rdp://、ssh://、telnet://、uart:// で始まる URL を開いたときも RemoteView が使われます (NetHood で見つけたサービスを開く場合など)。vnc://:パスワード@ホスト:ポート のように URL にパスワードやポートを含めることもできます。最後に接続したホスト名は次回の起動時に入力済みになります。
+</section>
+<section name="メニュー">
+<ul>
+<li><b>情報 &gt; 情報パネル...</b> / <b>ヘルプ...</b> (?)</li>
+<li><b>ディスプレイ &gt; 接続</b>: リモート接続パネルを開きます。</li>
+<li><b>編集</b>: カット、コピー、ペースト、すべてを選択。</li>
+<li><b>ウインドウ</b>: ウインドウの切り替えなど。</li>
+<li><b>サービス</b> / <b>隠す</b> (h) / <b>終了</b> (q)</li>
+</ul>
+</section>
+<section name="設定とファイル">
+必要なコマンド:
+<ul>
+<li>VNC: アプリ内の sdlvncviewer (libvncclient と SDL2 を使用)</li>
+<li>RDP: xfreerdp3 (freerdp3-x11 パッケージ)。なければ xfreerdp を使います。初めて接続するサーバの証明書は確認なしで記憶し、次回からはそれと照合します。</li>
+<li>ssh / telnet: ssh、telnet</li>
+<li>uart: minicom。入っていないときは、プロトコルの一覧で uart が選べなくなります。</li>
+</ul>
+ssh・telnet・uart で開くターミナルの設定は、初回に ~/Library/RemoteView/ssh.term などにコピーされます。このファイルを編集すると、フォントや色を変えられます。<br><br>
+最後に接続したホスト名は defaults ドメイン RemoteView の last_hostname に保存されます。
+</section>
+<section name="既知の問題と注意">
+<ul>
+<li>RDP のパスワードは xfreerdp3 の引数として渡すため、同じコンピュータのほかのユーザからプロセス一覧で見える可能性があります。</li>
+<li>実際の Windows の RDP サーバでの動作は未確認です。</li>
+<li>接続できなかったときの理由の一部は英語 (VNC や xfreerdp3 が出す文) のまま表示されます。</li>
+</ul>
+</section>
+</document>

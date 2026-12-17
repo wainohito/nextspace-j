@@ -1,0 +1,51 @@
+<document>
+<section name="概要">
+DefaultsManager は、各アプリの設定 (defaults、ユーザーデフォルト) を一覧して、値を確認・変更・削除するためのアプリです。ターミナルの <code>defaults</code> コマンドに相当する作業をウィンドウで行えます。また、GNUstep 全体に効く主な設定項目の説明を読み、値を設定することもできます。<br><br>
+出自: NEXTSPACE に含まれるアプリです。ドメイン一覧の部分は Backbone の Preferences の Defaults モジュール (Fabien Vallon、Dusk to Dawn Computing, Inc.)、設定項目の説明パネルは GNUstep SystemPreferences の Defaults (Enrico Sersale、Free Software Foundation) を元にしています。GPL。
+</section>
+<section name="画面の見かた">
+<b>「ドメイン - デフォルト」ウィンドウ</b> (起動時に開くメインウィンドウ)<br>
+<ul>
+<li><b>ドメイン</b> (左の列): 設定が保存されているドメイン (多くはアプリ名) の一覧です。NSGlobalDomain はすべてのアプリに共通の設定です。</li>
+<li><b>右の列</b>: 左で選んだドメインに含まれるキー (設定項目) の一覧です。</li>
+<li><b>下のテキスト欄</b>: 右の列で選んだキーの値です。ここで値を書き換えられます。</li>
+<li><b>元に戻す</b>: テキスト欄を保存されている値に戻します。</li>
+<li><b>保存</b>: テキスト欄の内容をそのキーの値として保存します。値の種類 (文字列・数値・YES/NO・配列・辞書) は元の値に合わせて保たれます。数値に文字を入れるなど、元の種類として読めない内容のときは警告が出て、保存されません。配列と辞書は <code>( a, b )</code> や <code>{ key = value; }</code> の形で書きます。</li>
+<li><b>詳細...</b>: NSGlobalDomain を選んだときだけ表示され、「NSGlobalDomain - 詳細」パネルを開きます。</li>
+<li>上の <b>ドメイン</b> / <b>デフォルト</b> のプルダウン: それぞれ <b>追加...</b> と <b>削除...</b> の操作があります。</li>
+</ul>
+<b>「NSGlobalDomain - 詳細」パネル</b><br>
+GNUstep の主な設定項目 (GSFontAntiAlias、GSScaleFactor、NSFont など約 40 項目) の一覧です。項目を選ぶと右側に説明と、値を選ぶポップアップや入力欄が出ます。<b>デフォルト値</b> で既定の値に戻し、<b>設定</b> で値を保存します。
+</section>
+<section name="基本的な使い方">
+<ol>
+<li>左の <b>ドメイン</b> の列でアプリ名などのドメインを選びます。</li>
+<li>右の列でキーを選ぶと、下のテキスト欄に値が表示されます。</li>
+<li>値を書き換えて <b>保存</b> を押します。やめるときは <b>元に戻す</b> を押します。</li>
+<li>不要になったキーは、選んでから <b>デフォルト &gt; 削除...</b>、ドメインごと消すときは <b>ドメイン &gt; 削除...</b> を選び、確認の画面で <b>削除</b> を押します。</li>
+<li>新しいキーを作るときは、ドメインを選んで <b>デフォルト &gt; 追加...</b> を選び、名前を入力します。空の文字列の値で追加されるので、テキスト欄に値を入れて <b>保存</b> します。新しいドメインは <b>ドメイン &gt; 追加...</b> で、ドメイン名と最初のキーの名前を入力して作ります。</li>
+</ol>
+<caution>設定はアプリが動いている間に変えても反映されないことがあります。変更する前に対象のアプリを終了してください。削除は元に戻せません。</caution>
+</section>
+<section name="メニュー">
+<ul>
+<li><b>情報 &gt; 情報パネル...</b>: バージョン情報を表示します。</li>
+<li><b>編集</b>: テキスト欄でのカット、コピー、ペーストなど。</li>
+<li><b>ウインドウ</b>: 開いているウィンドウの一覧と、前面に整列、ウインドウを閉じる (w)。</li>
+<li><b>サービス</b>、<b>隠す</b> (h)、<b>終了</b> (q)</li>
+</ul>
+</section>
+<section name="設定とファイル">
+<ul>
+<li>表示・変更の対象は、各ユーザーの <code>~/Library/Preferences/ドメイン名.plist</code> (NSGlobalDomain は <code>NSGlobalDomain.plist</code>) です。</li>
+<li>DefaultsManager 自身の設定 (ウィンドウ位置など) はドメイン <code>DefaultsManager</code> に保存されます。</li>
+<li>詳細パネルの項目と説明は、アプリ内の <code>Resources/Defaults.plist</code> と <code>Localizable.strings</code> にあります。</li>
+</ul>
+</section>
+<section name="既知の問題と注意">
+<ul>
+<li>新しく追加したキーの値は文字列になります。数値や YES/NO として使う設定は、ターミナルの <code>defaults write</code> で書いてください。</li>
+<li>詳細パネルの項目の説明文は英語のままです。</li>
+</ul>
+</section>
+</document>

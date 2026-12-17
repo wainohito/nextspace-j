@@ -1,0 +1,42 @@
+<document>
+<section name="概要">
+システム更新 (SystemUpdate) は、NEXTSPACE-J と Debian のパッケージに新しい版があるかを調べ、更新するアプリです。<br><br>
+出自: NEXTSPACE-J 独自のアプリです。Workspace の <b>情報 &gt; システム更新...</b> からも開けます。
+</section>
+<section name="画面の見かた">
+<ul>
+<li>いちばん上: 結果のまとめ (「システムは最新です」「更新があります: NEXTSPACE-J n 個、Debian m 個」など)。</li>
+<li>中央の欄: 使用中の NEXTSPACE-J の版と、更新できるパッケージの一覧 (パッケージ名、今の版 -&gt; 新しい版)。</li>
+<li>2 つの選択肢: <b>NEXTSPACE-J だけ更新する</b> と <b>Debian も含めてすべて更新する</b>。括弧の中は対象の数です。</li>
+<li>進み具合のバーと、<b>閉じる</b>、<b>更新</b> ボタン。</li>
+</ul>
+</section>
+<section name="基本的な使い方">
+<ol>
+<li>アプリを開くと、すぐにパッケージの一覧を取り直して (apt-get update)、更新があるかを調べます。少し時間がかかります。</li>
+<li>更新があれば一覧に表示されます。NEXTSPACE-J だけ更新するか、Debian も含めて更新するかを選びます。</li>
+<li><b>更新</b> を押します。進み具合のバーが動き、終わると結果が表示されます。</li>
+<li>NEXTSPACE-J が更新されたときは、再起動をうながすメッセージが出ます。書類を保存し、ログアウトしてからログイン画面で再起動してください。</li>
+<li><b>閉じる</b> を押すと (ウインドウを閉じても) アプリは終了します。更新中は閉じられません。</li>
+</ol>
+</section>
+<section name="メニュー">
+<ul>
+<li><b>隠す</b>、<b>終了</b> だけです。更新中は終了できません。</li>
+</ul>
+</section>
+<section name="設定とファイル">
+<ul>
+<li>root の権限が要る処理は <code>/usr/NextSpace/bin/nextspace-update-helper</code> が行います。sudo グループのユーザーはパスワードなしで実行できます (<code>/etc/sudoers.d/nextspace-update</code>)。sudo グループでないユーザーには「管理者 (sudo グループ) だけがシステムを更新できます」と表示されます。</li>
+<li>更新できるものの一覧は <code>/usr/NextSpace/bin/nextspace-update-check</code> が作ります。「NEXTSPACE-J だけ」の対象は nextspace-j で始まるパッケージと whitegate、inspectan です。</li>
+<li>更新はパッケージを削除せず、自分で書き換えた設定ファイルはそのまま残します。</li>
+<li>調べ終わると Workspace に知らせ、Dock のアイコンの更新ありの表示が変わります。</li>
+</ul>
+</section>
+<section name="既知の問題と注意">
+<ul>
+<li>ネットワークにつながっていないと「更新を確認できませんでした」と表示されます。</li>
+<li>更新の途中で電源を切らないでください。</li>
+</ul>
+</section>
+</document>

@@ -44,6 +44,7 @@
 
   id searchField;
   id statusField;
+  BOOL _openedFile;
   
   MainWindowController* windowController;
 }
@@ -53,6 +54,7 @@
 - (void) back: (id) sender;
 - (void) forward: (id) sender;
 - (void) bookshelf: (id) sender;
+- (void) showOwnHelp: (id) sender;
 - (void) print: (id) sender;
 - (void) initButtons;
 @end

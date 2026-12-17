@@ -1,0 +1,196 @@
+<document>
+<section name="CPU・メモリ・ディスクのドックアップについて">
+この章では、CPU、メモリ、プロセス、ディスク、温度を表示する 17 のドックアップを説明します。asmon、wmmon、wmcpuload、cputnik、wmbluecpu、wmcore、wmcube、wmbubble、bubblefishymon、wmmemload、wmsysmon、wmmisc、wmtop、wmdiskmon、wmfsm、wmgtemp、wmtemp です。<br><br>
+<b>CPU の使用について</b>: 画面の拡大率が 100% より大きいとき、ドックアップの絵は Workspace が拡大して描き直します。絵がいつも動いているドックアップ (wmcube、wmbubble、bubblefishymon) は、そのぶん X サーバーと Workspace の CPU を使います。仮想マシンでの測定では、wmcube で X サーバー約 12%・Workspace 約 7%、wmbubble と bubblefishymon でそれぞれ約 5〜6% 増えました。数字だけが時々変わるドックアップは、ほとんど負担になりません。<br><br>
+<b>メモリの使用率</b>: Linux はあいているメモリをディスクのキャッシュに使います。キャッシュを使用中に数えるドックアップ (wmmemload の既定など) では、使用率が実際より高く見えます。
+</section>
+<section name="asmon（CPU・メモリ・スワップ）">
+<b>表示</b>: 4 段に分かれています。
+<ul>
+<li>1 段目: 左に CPU 使用率のバー、右に負荷平均 (ロードアベレージ)。</li>
+<li>2 段目: メモリの使用量のバー (共有・バッファ・キャッシュの区切りの目盛り付き) と使用 MB。</li>
+<li>3 段目: スワップの使用量のバーと MB。</li>
+<li>4 段目: 左の 4 つのランプがページイン・ページアウト・スワップイン・スワップアウト、右が X サーバーの使っているメモリ (MB)。</li>
+</ul>
+<b>操作</b>: そのままではクリックしても何も起きません。<br><br>
+<b>設定</b>: 引数 <code>-e コマンド</code> でクリックしたときのコマンド、<code>-u</code> で 4 段目を X サーバーのメモリの代わりに稼働時間にします。ラッパーは引数を付けません。<br><br>
+<b>出自</b>: Brad Hall 作 (Debian パッケージ asmon、GPL)。
+</section>
+<section name="wmmon（CPU・ディスク・メモリ）">
+<b>表示</b>: 3 つのモードがあり、左上のラベルで今のモードがわかります。
+<ul>
+<li>CPU: CPU 使用率の数字とグラフ。</li>
+<li>I/O: ディスクの入出力の量とグラフ。</li>
+<li>MEM/SWP: メモリとスワップの使用量、稼働時間。</li>
+</ul>
+<b>操作</b>: 左上のラベルをクリックすると、CPU → I/O → MEM/SWP の順にモードが切り替わります。<br><br>
+<b>設定</b>
+<ul>
+<li>~/.wmmonrc: グラフの部分を左・中・右クリックしたときのコマンド (書き方は <code>man wmmon</code>。/etc/wmmonrc に既定を置くこともできます)。最初はありません。</li>
+<li>引数: <code>-i</code> I/O モードで起動、<code>-s</code> MEM/SWP モードで起動、<code>-l</code> モードを固定 (クリックで切り替えない)、<code>-b</code> バッファとキャッシュもメモリ使用量に数える。ラッパーは引数を付けません。</li>
+</ul>
+<b>出自</b>: Martijn Pieterse、Antoine Nulle 作 (Debian パッケージ wmmon、GPL-2+)。
+</section>
+<section name="wmcpuload（CPU 使用率）">
+<b>表示</b>: CPU 使用率を液晶風の大きな数字 (%) と、その下の棒グラフの履歴で表示します。<br><br>
+<b>操作</b>: クリックするとバックライト (明るい背景色) が点く・消えます。<br><br>
+<b>設定</b> (引数。ラッパーは引数を付けません)
+<ul>
+<li><code>-bl</code>: バックライトを点けて起動。<code>-lc 色</code>: バックライトの色。</li>
+<li><code>-a 割合</code>: 使用率がこの値を超えるとバックライトが点きます (警告)。</li>
+<li><code>-c 番号</code>: 特定の CPU だけを見る。<code>-n</code>: nice したプロセスを数えない。<code>-i 秒</code>: 更新の間隔。</li>
+</ul>
+<b>出自</b>: Seiichi Sato 作 (Debian パッケージ wmcpuload、GPL-2+)。
+</section>
+<section name="cputnik（CPU とメモリ）">
+<b>表示</b>: 上に CPU と MEM の小さなバー、下に CPU 使用率のグラフ (履歴) を表示します。<br><br>
+<b>操作</b>: 左クリック・右クリックで、設定ファイルに書いたコマンドを実行します。NEXTSPACE-J 版では、どちらも最初は何もしません。<br><br>
+<b>設定</b>: ~/.clay/cputnik.rc (テキストエディタで書き換えます。初めて起動したときに作られます)。
+<ul>
+<li><code>update_period=2</code>: 更新の間隔。</li>
+<li><code>show_memory=1</code>: メモリのバーを表示する (0 で表示しない)。</li>
+<li><code>command_lmb=</code>、<code>command_rmb=</code>: 左クリック・右クリックで実行するコマンド。</li>
+</ul>
+<b>NEXTSPACE-J での変更</b>: 元のプログラムは、設定ファイルがないと左クリックに gnome-system-monitor (入っていないので何も起きずエラーだけが記録される)、右クリックに xkill (次にクリックしたウインドウのプログラムを強制終了する) を割り当てていました。誤って右クリックすると危ないので、既定ではどちらも空にしています。以前の版で作られた ~/.clay/cputnik.rc に xkill が書かれているときは、その行を空にしてください。<br><br>
+<b>出自</b>: pasp、sill 作 (ソースから NEXTSPACE-J がビルド、/usr/local/bin/cputnik、GPL-2)。
+</section>
+<section name="wmbluecpu（CPU 使用率と履歴）">
+<b>表示</b>: 青い画面に CPU 使用率 (%) と、その履歴の棒グラフを表示します。<br><br>
+<b>操作</b>: クリックしても何も起きません。<br><br>
+<b>設定</b>: 引数 <code>-m ミリ秒</code> で更新の間隔。ラッパーは引数を付けません。<br><br>
+<b>NEXTSPACE-J での変更</b>: 元のプログラムは、終了の合図 (SIGTERM) を受けたときに止まったまま (固まって) 終了しないことがありました。ログアウトのときに強制終了されるまで残っていたので、表示の更新のしかたを直して、すぐに終了するようにしています。<br><br>
+<b>出自</b>: Draghicioiu Mihai 作 (ソースから NEXTSPACE-J がビルド、/usr/local/bin/wmbluecpu、GPL-2)。
+</section>
+<section name="wmcore（CPU コアごとの使用率）">
+<b>表示</b>: 上に全体の CPU 使用率、その下に CPU コアごとの使用率のバーを並べます (コアの数だけ並びます)。<br><br>
+<b>操作</b>: クリックしても何も起きません。<br><br>
+<b>設定</b>: 引数 <code>-d マイクロ秒</code> で更新の間隔 (既定 1 秒)。ラッパーは引数を付けません。<br><br>
+<b>注意</b>: コアの数が多いと、1 本のバーがとても細くなります。<br><br>
+<b>出自</b>: bitman 作、Doug Torrance ほかが改修 (Debian パッケージ wmcore、GPL-2+)。
+</section>
+<section name="wmcube（回る 3D オブジェクト）">
+<b>表示</b>: CPU の負荷が高いほど速く回る立体と、CPU 使用率 (%) を表示します。<br><br>
+<b>操作</b>
+<ul>
+<li>中央をクリック: 次の立体に替わります (/usr/share/wmcube にある立体を順に)。</li>
+<li>− と + をクリック: 縮小・拡大。</li>
+<li>使用率の数字 (XX%) をクリック: 数字を隠す・出す。</li>
+</ul>
+<b>設定</b>: 引数 <code>-o ファイル</code> で立体のファイル、<code>-c 番号</code> で見る CPU、<code>-n</code> で nice を数えない、<code>-p</code> で使用率を表示しない、<code>-R</code>・<code>-G</code>・<code>-B</code> で色。ラッパーは引数を付けません。<br><br>
+<b>注意</b>: 絵がいつも動くので、HiDPI では X サーバーと Workspace の CPU を合わせて 20% 近く使うことがあります (仮想マシンでの測定)。<br><br>
+<b>出自</b>: Robert Kling 作、Cezary M. Kruk ほかが改修 (Debian パッケージ wmcube、GPL-2+)。
+</section>
+<section name="wmbubble（泡とアヒル）">
+<b>表示</b>: 水の量がメモリの使用量、泡の多さが CPU の負荷を表します。水面にアヒルが泳ぎ、下に CPU 使用率 (%) が出ます。<br><br>
+<b>操作</b>
+<ul>
+<li>ポインタを載せると、負荷平均 (1・5・15 分) のグラフに切り替わります。</li>
+<li>Shift を押しながらポインタを載せると、メモリとスワップの情報になります。</li>
+<li>右クリックで、その表示を固定 (ロック) します。</li>
+</ul>
+<b>設定</b>: X リソース (書き方は <code>man wmbubble</code> の RESOURCES) または引数。<code>-d</code> アヒルを出さない、<code>-c</code> CPU の数字を出さない、<code>-delay マイクロ秒</code> 描き直しの間隔 など (<code>man wmbubble</code>)。ラッパーは引数を付けません。<br><br>
+<b>注意</b>: 絵がいつも動くので、HiDPI では X サーバーと Workspace の CPU をそれぞれ 5% ほど使います。<code>-delay 100000</code> を付けると、それぞれ 1.5% ほどに下がりました (動きは少しぎこちなくなります)。<br><br>
+<b>出自</b>: Tim Copperfield (timecop) 作、Robert Jacobs が改修 (Debian パッケージ wmbubble、GPL-2+)。
+</section>
+<section name="bubblefishymon（泡とアヒルと魚）">
+<b>表示</b>: wmbubble と同じく、水の量がメモリ、泡が CPU の負荷を表し、アヒルが泳ぎます。さらに魚が泳ぎます。<br><br>
+<b>操作</b>
+<ul>
+<li>ポインタを載せる: 負荷平均 (1 分・5 分・15 分) とその履歴のグラフの画面に変わります。ポインタを外すと元に戻ります。右の Shift を押しながら載せると、メモリの使用量の画面になります (説明書による)。</li>
+<li>右クリック: いまの画面のまま止めます。ポインタを一度外してまた載せると解けます (説明書による)。</li>
+<li>左クリック・中クリック: 引数で与えた 1 つ目・2 つ目のコマンドを実行します (例: <code>bubblefishymon Terminal TextEdit</code>)。ラッパーは引数を付けないので、Dock から起動したときは何もしません。</li>
+</ul>
+<b>設定</b>: 引数 <code>-d</code> アヒルを出さない、<code>-f</code> 魚を出さない、<code>-c</code> CPU の数字を出さない、<code>-k</code> メモリを MB で表示、<code>-n インタフェース</code> 魚の数をネットワークの通信量に合わせる、<code>-t</code> 時計も描く。ラッパーは引数を付けません (このとき魚は飾りです)。<br><br>
+<b>注意</b>
+<ul>
+<li>絵がいつも動くので、HiDPI では X サーバーと Workspace の CPU をそれぞれ 5〜6% ほど使います。</li>
+</ul>
+<b>NEXTSPACE-J での変更</b>: 元のプログラムは古い GTK 2 (GDK) で作られていて、HiDPI の画面で Workspace がタイルから渡すクリックやポインタの出入りを受け取りませんでした (GDK 2 が、表に出ていない親のウインドウの中にポインタがないとして捨てていました)。NEXTSPACE-J 版では、ドックアップのウインドウに来る X のイベントを直接受け取って、クリックとポインタの出入りに反応するようにしています。<br><br>
+<b>出自</b>: Merlin Hughes、Johan Walles の bubblemon を元に Pigeon が作成 (Debian のソースパッケージ bfm 0.6.4、GPL-2+。NEXTSPACE-J がソースからビルドしています)。
+</section>
+<section name="wmmemload（メモリとスワップ）">
+<b>表示</b>: メモリ (MEM) とスワップ (SWP) の使用率を、液晶風の大きな数字 (%) で表示します。<br><br>
+<b>操作</b>: クリックするとバックライトが点く・消えます。<br><br>
+<b>設定</b> (引数。ラッパーは引数を付けません)
+<ul>
+<li><code>-b</code>、<code>-c</code>: バッファ・キャッシュを使用量に数えない。既定では数えるので、使用率が高めに出ます。</li>
+<li><code>-am 割合</code>、<code>-as 割合</code>: メモリ・スワップの使用率がこれを超えるとバックライトで警告。</li>
+<li><code>-bl</code>、<code>-lc 色</code>、<code>-i 秒</code>: バックライト、その色、更新の間隔。</li>
+</ul>
+<b>出自</b>: Seiichi Sato ほか作、Mark Staggs が改修 (Debian パッケージ wmmemload、GPL-2+)。
+</section>
+<section name="wmsysmon（システムモニタ）">
+<b>表示</b>: 上から CPU・メモリ・スワップのバー、稼働時間 (日:時:分)、下に割り込みのランプを表示します。<br><br>
+<b>操作</b>: クリックしても何も起きません。<br><br>
+<b>設定</b>: 引数 <code>-l</code> でランプの点滅を多くする、<code>-r 間隔</code> で更新の間隔。ラッパーは引数を付けません。<br><br>
+<b>出自</b>: Dave Clark 作、Vito Caputo が改修 (Debian パッケージ wmsysmon、GPL-2+)。
+</section>
+<section name="wmmisc（ユーザー数・プロセス数など）">
+<b>表示</b>: 次の数値を並べて表示します。
+<ul>
+<li>USERS: ログインしているユーザー数。</li>
+<li>PROCS: プロセスの総数。ACTIVE: 実行中のプロセス数。</li>
+<li>UP、DAYS、WEEKS: 稼働時間。</li>
+<li>LOAD: 負荷平均。</li>
+</ul>
+<b>操作</b>: クリックしても何も起きません。引数は表示に関するものだけです。<br><br>
+<b>NEXTSPACE-J での変更</b>: 元のプログラムはログインの記録 (/var/run/utmp) でユーザー数を数えていましたが、Debian 13 にはこのファイルがないため、USERS がいつも 000 でした。NEXTSPACE-J 版では、systemd-logind のユーザーのセッション (画面でのログイン、ssh など。終了中のものは除く) を数えます。<code>loginctl list-sessions</code> で、CLASS が user で終了中 (closing) でないものの数です。<br><br>
+<b>出自</b>: Jesse S. 作 (Debian のソースパッケージ wmmisc 1.2、GPL-2+。NEXTSPACE-J がソースからビルドしています)。
+</section>
+<section name="wmtop（よく働いているプロセス）">
+<b>表示</b>: CPU (またはメモリ) を多く使っているプロセスの上位 3 つを、名前とバーで表示します。<br><br>
+<b>操作</b>
+<ul>
+<li>左クリック: CPU の順とメモリの順を切り替えます。</li>
+<li>中クリック: 全員のプロセスと自分のプロセスだけを切り替えます。</li>
+<li>右クリック: <code>-c</code> で指定したコマンドを実行します。</li>
+</ul>
+<b>設定</b>: 引数 <code>-U</code> 自分のプロセスだけ、<code>-m</code> メモリの順で起動、<code>-x 正規表現</code> 表示しないプロセス、<code>-c コマンド</code> 右クリックのコマンド。ラッパーは引数を付けません。<br><br>
+<b>出自</b>: Dan Piponi 作 (Debian パッケージ wmtop、GPL-2+)。
+</section>
+<section name="wmdiskmon（ディスクの使用量）">
+<b>表示</b>: ファイルシステムの使用量をバーで表示します。上にマウント位置 (/ など) が出ます。ファイルシステムが多いときは、下の矢印でページを送ります。<br><br>
+<b>操作</b>
+<ul>
+<li>左クリック (背景): バックライトが点く・消えます。</li>
+<li>中クリック: マウント位置の表示とデバイス名 (/dev/vda1 など) の表示を切り替えます。</li>
+<li>下の左右の矢印: 表示するファイルシステムを送ります。</li>
+</ul>
+<b>設定</b>: 引数 <code>-p デバイス</code> で表示するファイルシステムを指定します (いくつでも)。<code>-n</code> デバイス名で表示、<code>-s</code> 1 つずつ表示、<code>-bl</code>、<code>-i 秒</code>。<br><br>
+<b>NEXTSPACE-J での変更</b>: 元のプログラムは <code>-p</code> で指定したものしか表示せず、何も指定しないと「ERROR」と出るだけでした。NEXTSPACE-J では /usr/local/bin/wmdiskmon の起動スクリプトが、<code>-p</code> がないときに、このコンピュータのディスクのファイルシステム (df で見える、デバイスファイルからマウントしたもの) をすべて <code>-p</code> で渡します。自分で <code>-p</code> を付けたときはそのまま起動します。<br><br>
+<b>出自</b>: Seiichi Sato、Mark Staggs 作 (Debian パッケージ wmdiskmon、GPL-2+)。
+</section>
+<section name="wmfsm（ファイルシステムごとの使用率）">
+<b>表示</b>: ファイルシステムごとに、マウント位置と使用率の色付きのバーを最大 9 つ並べ、下にホスト名を表示します。<br><br>
+<b>操作</b>: クリックすると、バーの色 (通常と「炎」の配色) が切り替わります。<br><br>
+<b>設定</b>
+<ul>
+<li>~/.wmfsmrc: 表示しないファイルシステムを、<code>[exclude]</code> の行の下に 1 行に 1 つずつマウント位置で書きます。書式はとても厳密で、行の前後に空白を入れてはいけません。</li>
+<li>引数: <code>-n</code> 通常の色、<code>-f</code> 炎の色、<code>-b</code> 点滅 (<code>--noblink</code> で点滅しない)、<code>-d 秒</code> 更新の間隔。</li>
+</ul>
+<b>NEXTSPACE-J での変更</b>: 今の Linux には /dev、/sys、/run、cgroup などの見かけのファイルシステムがたくさんあり、元のプログラムはそれらで 9 つの枠を使い切って、ディスクのファイルシステムが表示されませんでした。NEXTSPACE-J では /usr/local/bin/wmfsm の起動スクリプトが、~/.wmfsmrc がないときに限り、デバイスファイルからマウントしていないものをすべて除くように ~/.wmfsmrc を作ります。すでにある ~/.wmfsmrc は書き換えません。後で USB メモリなどのファイルシステムが増えても、デバイスファイルからマウントしたものならそのまま表示されます。<br><br>
+<b>出自</b>: Chris Gray、Stefan Eilemann 作 (Debian パッケージ wmfsm、GPL-2+)。
+</section>
+<section name="wmgtemp（CPU とシステムの温度）">
+<b>表示</b>: lm-sensors で読んだ CPU とシステム (SYS) の温度、その履歴のグラフ、高温の警告ランプを表示します (説明書による)。<br><br>
+<b>設定</b> (引数。ラッパーは引数を付けません)
+<ul>
+<li><code>-s celcius|fahrenheit|kelvin</code>: 温度の単位。</li>
+<li><code>-1 項目</code>、<code>-2 項目</code>: CPU と SYS に使うセンサーの項目 (既定 temp1、temp2)。<code>-c チップ</code>: センサーのチップ。</li>
+<li><code>-w 温度</code>、<code>-H 温度</code>: 琥珀色・赤の警告ランプの温度。<code>-m</code>、<code>-M</code>: グラフの下限・上限。<code>-g line|block</code>: グラフの形。</li>
+</ul>
+<b>注意</b>: 温度センサーが見つからないと「Unable to find temperature sensing feature」と記録してすぐ終了します。仮想マシンにはセンサーがないので、動作は確かめていません。実機で使うときは、先に端末で <code>sensors</code> を実行して温度が読めることを確かめてください。<br><br>
+<b>出自</b>: Roger Dunce 作 (Debian パッケージ wmgtemp、Artistic License)。
+</section>
+<section name="wmtemp（CPU とケースの温度）">
+<b>表示</b>: lm-sensors で読んだ CPU とケース (SYS) の温度を表示します (説明書による)。<br><br>
+<b>設定</b> (引数。一覧は端末で <code>wmtemp -h</code>。ラッパーは引数を付けません)
+<ul>
+<li><code>-cf 項目</code>、<code>-sf 項目</code>: CPU とケースに使うセンサーの項目 (既定 temp1_input と temp2_input)。</li>
+<li><code>-ac 温度</code>、<code>-as 温度</code>: 警告の温度 (既定 60)。<code>-bl</code>: バックライト。<code>-i 秒</code>: 更新の間隔。</li>
+<li><code>-c パス</code>: sensors.conf の場所 (チップ名ではありません)。</li>
+</ul><br><br>
+<b>注意</b>: 合うセンサーのチップがないと「could not find a suitable chip」と記録してすぐ終了します。仮想マシンにはセンサーがないので、動作は確かめていません。<br><br>
+<b>出自</b>: Peter Gnodde 作 (Debian パッケージ wmtemp、GPL-2+)。
+</section>
+</document>
