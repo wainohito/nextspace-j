@@ -268,9 +268,12 @@ def main():
     for jf in sys.argv[1].split(","):      # later files override earlier ones
         part = json.load(open(jf, encoding="utf-8"))
         for k, v in part.items():
-            if k in ("_exclude", "_override") and k in d:
+            if k == "_exclude" and k in d:
                 for g, lst in v.items():
                     d[k].setdefault(g, []).extend(lst)
+            elif k == "_override" and k in d:
+                for g, tr in v.items():
+                    d[k].setdefault(g, {}).update(tr)
             elif k == "_code_keys" and k in d:
                 d[k] = d[k] + v
             else:
