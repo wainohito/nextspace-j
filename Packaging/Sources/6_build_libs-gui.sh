@@ -38,8 +38,15 @@ if [ ! -d ${BUILD_ROOT}/${GIT_PKG_NAME} ]; then
 	patch -p1 < ${SOURCES_DIR}/libs-gui_NSFontManager_localize.patch
 	patch -p1 < ${SOURCES_DIR}/libs-gui_NSAlert_title.patch
 	patch -p1 < ${SOURCES_DIR}/libs-gui_NSMenu_onscreen.patch
+	patch -p1 < ${SOURCES_DIR}/libs-gui_GSHorizontalTypesetter_kinsoku.patch
+	patch -p1 < ${SOURCES_DIR}/libs-gui_GSToolTips_onscreen.patch
+	patch -p1 < ${SOURCES_DIR}/libs-gui_PrintPanels_localize.patch
 	# Japanese localization (NextSpace fork)
 	cp ${SOURCES_DIR}/libs-gui_Japanese.strings Resources/Japanese.lproj/Localizable.strings
+	# Japanese panels (generated from Panels/English.lproj with
+	# Localization/Japanese/make-lproj.py and libs-gui_Panels_Japanese.json)
+	rm -rf Panels/Japanese.lproj
+	cp -R ${SOURCES_DIR}/libs-gui_Panels_Japanese.lproj Panels/Japanese.lproj
 #	cd Images
 #	tar zxf ${SOURCES_DIR}/gnustep-gui-images.tar.gz
 fi

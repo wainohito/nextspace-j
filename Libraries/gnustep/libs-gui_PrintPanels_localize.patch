@@ -1,0 +1,167 @@
+# NEXTSPACE-J: localize the print and page layout panels: install the
+# Japanese panel models (Panels/Japanese.lproj, copied from
+# libs-gui_Panels_Japanese.lproj by the build script), translate the print
+# panel's texts with Localizable.strings and give the page layout panel a title.
+--- a/Source/NSPrintPanel.m
++++ b/Source/NSPrintPanel.m
+@@ -37,6 +37,7 @@
+ #import <Foundation/NSValue.h>
+ #import "AppKit/NSApplication.h"
+ #import "AppKit/NSBox.h"
++#import "AppKit/NSButton.h"
+ #import "AppKit/NSForm.h"
+ #import "AppKit/NSNib.h"
+ #import "AppKit/NSNibLoading.h"
+@@ -46,6 +47,7 @@
+ #import "AppKit/NSPrintOperation.h"
+ #import "AppKit/NSPopUpButton.h"
+ #import "AppKit/NSSavePanel.h"
++#import "AppKit/NSTextField.h"
+ #import "AppKit/NSView.h"
+ #import "GSGuiPrivate.h"
+ #import "GNUstepGUI/GSPrinting.h"
+@@ -79,6 +81,71 @@
+   </p>
+   </unit>
+ */ 
++/* NEXTSPACE-J: translate the texts of the panel loaded from the model.
++   The panel's model is not localized: a model saved again by gormtool
++   gets a bigger window (the panel is an NSPrintPanel, whose initializer
++   changes the content size), which moves the views that have flexible
++   margins and makes them overlap the others.  So the English model is
++   used and its texts are translated here with Localizable.strings. */
++static void
++GSPrintPanelLocalizeView(NSView *view)
++{
++  NSEnumerator *e;
++  NSView *sub;
++
++  if ([view isKindOfClass: [NSBox class]])
++    {
++      NSString *t = [(NSBox *)view title];
++
++      if (t != nil && ![t isEqualToString: @"Box"])
++        [(NSBox *)view setTitle: _(t)];
++    }
++  else if ([view isKindOfClass: [NSPopUpButton class]])
++    {
++      /* items are set up from code or from the printer */
++    }
++  else if ([view isKindOfClass: [NSButton class]])
++    {
++      NSString *t = [(NSButton *)view title];
++
++      if ([t length] > 0 && ![t isEqualToString: @"Button"])
++        [(NSButton *)view setTitle: _(t)];
++    }
++  else if ([view isKindOfClass: [NSMatrix class]])
++    {
++      NSEnumerator *ce = [[(NSMatrix *)view cells] objectEnumerator];
++      id cell;
++
++      while ((cell = [ce nextObject]) != nil)
++        {
++          if ([cell respondsToSelector: @selector(title)]
++              && [cell respondsToSelector: @selector(setTitle:)]
++              && [[cell title] length] > 0)
++            {
++              [cell setTitle: _([cell title])];
++            }
++        }
++      if ([view isKindOfClass: [NSForm class]])
++        {
++          [(NSMatrix *)view sizeToCells];
++        }
++    }
++  else if ([view isKindOfClass: [NSTextField class]])
++    {
++      NSTextField *f = (NSTextField *)view;
++      NSString *t = [f stringValue];
++
++      if (![f isEditable] && [t length] > 0)
++        [f setStringValue: _(t)];
++    }
++
++  e = [[view subviews] objectEnumerator];
++  while ((sub = [e nextObject]) != nil)
++    {
++      GSPrintPanelLocalizeView(sub);
++    }
++}
++
+ @implementation NSPrintPanel
+ 
+ //
+@@ -151,8 +218,8 @@
+   panel = [GSGuiBundle() pathForNibResource: GSPANELNAME];
+   if (panel == nil)
+     {
+-      NSRunAlertPanel(@"Error", @"Could not find print panel resource", 
+-		      @"OK", NULL, NULL);
++      NSRunAlertPanel(_(@"Error"), _(@"Could not find print panel resource"), 
++		      _(@"OK"), NULL, NULL);
+       return nil;
+     }
+   table = [NSDictionary dictionaryWithObject: self forKey: NSNibOwner];
+@@ -160,11 +227,19 @@
+ 	  externalNameTable: table
+ 		withZone: [self zone]] == NO)
+     {
+-      NSRunAlertPanel(@"Error", @"Could not load print panel resource", 
+-		      @"OK", NULL, NULL);
++      NSRunAlertPanel(_(@"Error"), _(@"Could not load print panel resource"), 
++		      _(@"OK"), NULL, NULL);
+       return nil;
+     }
+ 
++  /* NEXTSPACE-J: localize the texts of the model */
++  GSPrintPanelLocalizeView([_panel contentView]);
++  if (_optionPanel != nil)
++    {
++      [_optionPanel setTitle: _([_optionPanel title])];
++      GSPrintPanelLocalizeView([_optionPanel contentView]);
++    }
++
+   /* Transfer the objects to us. FIXME: There must be a way to 
+      instantiate the panel directly */
+   subviews = [[_panel contentView] subviews];
+@@ -555,7 +630,7 @@
+   }
+ 
+   [CONTROL(self, NSPPNoteField) setStringValue: [printer note] ];
+-  [CONTROL(self, NSPPStatusField) setStringValue: @"Idle" ];
++  [CONTROL(self, NSPPStatusField) setStringValue: _(@"Idle") ];
+ 
+   /* Setup copies, page range, scale */
+   [CONTROL(self, NSPPCopiesField)  setIntValue: 1];
+--- a/Source/NSPageLayout.m
++++ b/Source/NSPageLayout.m
+@@ -417,10 +417,15 @@
+   
+   if ([NSBundle loadNibNamed: @"GSPageLayout" owner: self] == NO)
+     {
+-      NSRunAlertPanel(@"Error", @"Could not load page layout panel resource", 
+-                      @"OK", NULL, NULL);
++      NSRunAlertPanel(_(@"Error"), _(@"Could not load page layout panel resource"), 
++                      _(@"OK"), NULL, NULL);
+       return nil;
+     }
++  /* NEXTSPACE-J: the panel in the model has no title. */
++  if ([[panel title] length] == 0)
++    {
++      [panel setTitle: _(@"Page Layout")];
++    }
+ 
+   //
+   //find out what the user's preffered measurements are
+--- a/Panels/GNUmakefile
++++ b/Panels/GNUmakefile
+@@ -28,7 +28,7 @@
+ GNUSTEP_LOCAL_ADDITIONAL_MAKEFILES=../gui.make
+ include $(GNUSTEP_MAKEFILES)/common.make
+ 
+-LANGUAGES = English Spanish
++LANGUAGES = English Spanish Japanese
+ LOCALIZED_RESOURCE_COMPONENTS = \
+   GSDataLinkPanel.gorm \
+   GSPageLayout.gorm \

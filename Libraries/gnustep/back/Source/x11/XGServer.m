@@ -53,14 +53,109 @@
 #import "XGScreenContext.h"
 
 #include <signal.h>
-/* Terminate cleanly if we get a signal to do so */
+#include <errno.h>
+#include <fcntl.h>
+#include <string.h>
+#include <unistd.h>
+
+/* Terminate cleanly if we get a signal to do so.
+
+   A signal handler may only call async-signal-safe functions, so it must
+   not send Objective-C messages (they may allocate memory, take locks and
+   run arbitrary application code).  The handler only writes one byte to a
+   "self-pipe"; the read end of the pipe is watched by the run loop and
+   -[NSApplication terminate:] is called from there, in the normal flow
+   of the main thread. */
+static int termPipe[2] = {-1, -1};
+static volatile sig_atomic_t termWatching = 0;
+static volatile sig_atomic_t termPending = 0;
+
 static void terminate(int sig)
 {
+  int savedErrno = errno;
+  char c = (char)sig;
+
+  if (termWatching == 0 || termPending != 0) {
+    /* Nobody reads the pipe yet, or the previous request has not been
+       handled (the main thread is busy): fall back to the default action. */
+    signal(sig, SIG_DFL);
+    raise(sig);
+    errno = savedErrno;
+    return;
+  }
+  termPending = 1;
+  if (write(termPipe[1], &c, 1) < 0) {
+    signal(sig, SIG_DFL);
+    raise(sig);
+  }
+  errno = savedErrno;
+}
+
+@interface GSTerminateSignalWatcher : NSObject <RunLoopEvents>
++ (void)watchInMode:(NSString *)mode;
+@end
+
+@implementation GSTerminateSignalWatcher
+
+static GSTerminateSignalWatcher *termWatcher = nil;
+
++ (void)watchInMode:(NSString *)mode
+{
+  if (termPipe[0] < 0) {
+    return;
+  }
+  if (termWatcher == nil) {
+    termWatcher = [GSTerminateSignalWatcher new];
+  }
+  [[NSRunLoop currentRunLoop] addEvent:(void *)(gsaddr)termPipe[0]
+                                  type:ET_RDESC
+                               watcher:termWatcher
+                               forMode:mode];
+  termWatching = 1;
+}
+
+- (void)receivedEvent:(void *)data
+                 type:(RunLoopEventType)type
+                extra:(void *)extra
+              forMode:(NSString *)mode
+{
+  char buf[16];
+
+  while (read(termPipe[0], buf, sizeof(buf)) > 0)
+    ;
+  termPending = 0;
+
   if (nil != NSApp) {
     [NSApp terminate:NSApp];
   } else {
     exit(1);
   }
+}
+
+@end
+
+static void setupTerminateSignals(void)
+{
+  struct sigaction sa;
+  int i;
+
+  if (termPipe[0] < 0) {
+    if (pipe(termPipe) != 0) {
+      termPipe[0] = termPipe[1] = -1;
+    } else {
+      for (i = 0; i < 2; i++) {
+        fcntl(termPipe[i], F_SETFL, fcntl(termPipe[i], F_GETFL) | O_NONBLOCK);
+        fcntl(termPipe[i], F_SETFD, FD_CLOEXEC);
+      }
+    }
+  }
+
+  memset(&sa, 0, sizeof(sa));
+  sa.sa_handler = terminate;
+  sigemptyset(&sa.sa_mask);
+  sa.sa_flags = SA_RESTART;
+  sigaction(SIGTERM, &sa, NULL);
+  sigaction(SIGINT, &sa, NULL);
 }
 
 #ifdef HAVE_GLX
@@ -144,8 +239,7 @@ static NSString *_parse_display_name(NSString *name, int *dn, int *sn)
 {
   NSDebugLog(@"Initializing GNUstep x11 backend.\n");
   [GSDisplayServer setDefaultServerClass:[XGServer class]];
-  signal(SIGTERM, terminate);
-  signal(SIGINT, terminate);
+  setupTerminateSignals();
 }
 
 /**
@@ -257,6 +351,10 @@ static NSString *_parse_display_name(NSString *name, int *dn, int *sn)
   [self setupRunLoopInputSourcesForMode:NSConnectionReplyMode];
   [self setupRunLoopInputSourcesForMode:NSModalPanelRunLoopMode];
   [self setupRunLoopInputSourcesForMode:NSEventTrackingRunLoopMode];
+
+  [GSTerminateSignalWatcher watchInMode:NSDefaultRunLoopMode];
+  [GSTerminateSignalWatcher watchInMode:NSModalPanelRunLoopMode];
+  [GSTerminateSignalWatcher watchInMode:NSEventTrackingRunLoopMode];
   return self;
 }
 

@@ -1,0 +1,185 @@
+# NEXTSPACE-J: keep tooltips inside the screen under the mouse (also while
+# the tooltip follows the mouse), and size the tooltip window with the scale
+# factor (HiDPI).
+--- a/Source/GSToolTips.m
++++ b/Source/GSToolTips.m
+@@ -223,9 +223,77 @@
+ static GSTTPanel	*window = nil;
+ // Prevent Windows callback API from attempting to dismiss tooltip as its in the process of appearing
+ static BOOL   isOpening = NO;
+-static NSSize		offset;
+ static BOOL		restoreMouseMoved;
+ 
++/* NEXTSPACE-J: the screen under the mouse (the tooltip is shown on it). */
++static NSScreen *
++GSToolTipScreen(NSPoint mouseLocation)
++{
++  NSEnumerator	*e = [[NSScreen screens] objectEnumerator];
++  NSScreen	*screen;
++
++  while ((screen = [e nextObject]) != nil)
++    {
++      if (NSMouseInRect(mouseLocation, [screen frame], NO))
++	{
++	  return screen;
++	}
++    }
++  return [NSScreen mainScreen];
++}
++
++/* NEXTSPACE-J: where a tooltip window of the given (screen) size goes.
++   It is placed below and to the right of the mouse pointer; when it does
++   not fit there, it goes above the pointer and/or is moved left, so that
++   it is always inside the visible frame of the screen under the mouse.
++   Window frames and the mouse location are in screen (device) units, so
++   the distances from the pointer are scaled by the screen's factor. */
++static NSPoint
++GSToolTipOrigin(NSPoint mouseLocation, NSSize size)
++{
++  NSScreen	*screen = GSToolTipScreen(mouseLocation);
++  NSRect	visible = [screen visibleFrame];
++  CGFloat	scale = [screen userSpaceScaleFactor];
++  NSPoint	origin;
++
++  if (scale <= 0.0)
++    {
++      scale = 1.0;
++    }
++  if (NSIsEmptyRect(visible))
++    {
++      visible = [screen frame];
++    }
++
++  origin.x = mouseLocation.x + 8 * scale;
++  origin.y = mouseLocation.y - 16 * scale - size.height;
++
++  if (origin.y < NSMinY(visible))
++    {
++      /* No room below the pointer: show it above. */
++      origin.y = mouseLocation.y + 8 * scale;
++    }
++  if (origin.y + size.height > NSMaxY(visible))
++    {
++      origin.y = NSMaxY(visible) - size.height;
++    }
++  if (origin.y < NSMinY(visible))
++    {
++      origin.y = NSMinY(visible);
++    }
++
++  if (origin.x + size.width > NSMaxX(visible))
++    {
++      origin.x = NSMaxX(visible) - size.width;
++    }
++  if (origin.x < NSMinX(visible))
++    {
++      origin.x = NSMinX(visible);
++    }
++
++  return origin;
++}
++
+ + (void) initialize
+ {
+   viewsMap = NSCreateMapTable(NSNonOwnedPointerMapKeyCallBacks,
+@@ -406,8 +474,9 @@
+ 
+   mouseLocation = [NSEvent mouseLocation];
+ 
+-  origin = NSMakePoint(mouseLocation.x + offset.width,
+-    mouseLocation.y + offset.height);
++  /* NEXTSPACE-J: keep the tooltip inside the screen while it follows
++     the mouse. */
++  origin = GSToolTipOrigin(mouseLocation, [window frame].size);
+ 
+   [window setFrameOrigin: origin];
+ }
+@@ -642,55 +711,41 @@
+   toolTipText =
+     [[NSAttributedString alloc] initWithString: toolTipString
+ 				    attributes: attributes];
+-  textSize = [toolTipText size];
+-  if (textSize.width > 300)
+-    {
+-      NSRect rect;
+-      rect = [toolTipText boundingRectWithSize: NSMakeSize(300, 1e7)
+-                                       options: 0];
+-      textSize = rect.size;
+-    }
++  /* NEXTSPACE-J: limit the width to 300 points and to the screen. */
++  {
++    NSScreen	*screen = GSToolTipScreen(mouseLocation);
++    CGFloat	scale = [screen userSpaceScaleFactor];
++    CGFloat	maxWidth = 300;
++
++    if (scale <= 0.0)
++      {
++        scale = 1.0;
++      }
++    visible = [screen visibleFrame];
++    if (NSWidth(visible) / scale - 8 < maxWidth)
++      {
++        maxWidth = NSWidth(visible) / scale - 8;
++      }
++    textSize = [toolTipText size];
++    if (textSize.width > maxWidth)
++      {
++        rect = [toolTipText boundingRectWithSize: NSMakeSize(maxWidth, 1e7)
++                                         options: NSStringDrawingUsesLineFragmentOrigin];
++        textSize = rect.size;
++      }
++  }
+ 
+   // Need to fudge the result just a bit due to occasionally cutoff characters...
+-  textSize.width += 1;
+-  textSize.height += 1;
+-  
+-  /* Create window just off the current mouse position
+-   * Constrain it to be on screen, shrinking if necessary.
+-   */
+-  rect = NSMakeRect(mouseLocation.x + 8,
+-    mouseLocation.y - 16 - (textSize.height+3),
+-    textSize.width + 4, textSize.height + 4);
+-  visible = [[NSScreen mainScreen] visibleFrame];
+-  if (NSMaxY(rect) > NSMaxY(visible))
+-    {
+-      rect.origin.y -= (NSMaxY(rect) - NSMaxY(visible));
+-    }
+-  if (NSMinY(rect) < NSMinY(visible))
+-    {
+-      rect.origin.y += (NSMinY(visible) - NSMinY(rect));
+-    }
+-  if (NSMaxY(rect) > NSMaxY(visible))
+-    {
+-      rect.origin.y = visible.origin.y;
+-      rect.size.height = visible.size.height;
+-    }
+-    
+-  if (NSMaxX(rect) > NSMaxX(visible))
+-    {
+-      rect.origin.x -= (NSMaxX(rect) - NSMaxX(visible));
+-    }
+-  if (NSMinX(rect) < NSMinX(visible))
+-    {
+-      rect.origin.x += (NSMinX(visible) - NSMinX(rect));
+-    }
+-  if (NSMaxX(rect) > NSMaxX(visible))
+-    {
+-      rect.origin.x = visible.origin.x;
+-      rect.size.width = visible.size.width;
+-    }
+-  offset.height = rect.origin.y - mouseLocation.y;
+-  offset.width = rect.origin.x - mouseLocation.x;
++  textSize.width = ceil(textSize.width) + 1;
++  textSize.height = ceil(textSize.height) + 1;
++
++  /* NEXTSPACE-J: the text is drawn in points, the window frame is in
++     screen units: convert the content size with the window (this applies
++     the scale factor), then keep the window inside the screen under the
++     mouse.  */
++  rect = [window frameRectForContentRect:
++    NSMakeRect(0, 0, textSize.width + 4, textSize.height + 4)];
++  rect.origin = GSToolTipOrigin(mouseLocation, rect.size);
+ 
+   isOpening = YES;
+   [(GSTTView*)([window contentView]) setText: toolTipText];

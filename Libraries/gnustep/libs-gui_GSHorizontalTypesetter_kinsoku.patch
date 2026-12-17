@@ -1,0 +1,140 @@
+# NEXTSPACE-J: Japanese line breaking rules (kinsoku): a line does not start
+# with closing brackets, punctuation or small kana, and does not end with an
+# opening bracket.  Latin text still wraps only at spaces.
+--- a/Source/GSHorizontalTypesetter.m
++++ b/Source/GSHorizontalTypesetter.m
+@@ -271,6 +271,102 @@
+ }
+ 
+ 
++/* NEXTSPACE-J: Japanese line breaking rules (kinsoku shori).
++
++   A line may be broken between two characters when one of them is a CJK
++   character, except that
++   - a line must not start with a closing bracket, a punctuation mark,
++     a small kana, an iteration mark or a prolonged sound mark
++     (gyoutou kinsoku), and
++   - a line must not end with an opening bracket (gyoumatsu kinsoku).
++   When such a break is not allowed, the break is moved back to the
++   previous allowed position (oikomi is not done; no hanging punctuation).
++   Breaks between two non-CJK characters still happen only at spaces, so
++   the wrapping of Latin text does not change. */
++static inline BOOL
++GSIsCJKCharacter(unichar ch)
++{
++  return ((ch >= 0x2e80 && ch <= 0x9fff)   /* CJK radicals, punctuation,
++                                              kana, ideographs */
++          || (ch >= 0xf900 && ch <= 0xfaff) /* compatibility ideographs */
++          || (ch >= 0xfe30 && ch <= 0xfe4f) /* CJK compatibility forms */
++          || (ch >= 0xff00 && ch <= 0xffef)); /* full/halfwidth forms */
++}
++
++/* Characters that must not start a line. */
++static inline BOOL
++GSIsNoLineStartCharacter(unichar ch)
++{
++  switch (ch)
++    {
++      /* ASCII and Latin-1 closing marks */
++      case ')': case ']': case '}': case ',': case '.': case ':': case ';':
++      case '!': case '?': case '%': case 0x00bb: /* » */
++      /* General punctuation */
++      case 0x2010: case 0x2013: case 0x2019: case 0x201d: case 0x2020:
++      case 0x2021: case 0x2025: case 0x2026: case 0x2030: case 0x203a:
++      case 0x203c: case 0x2047: case 0x2048: case 0x2049:
++      case 0x2103: /* ℃ */
++      /* CJK symbols and punctuation */
++      case 0x3001: case 0x3002: case 0x3005: case 0x3009: case 0x300b:
++      case 0x300d: case 0x300f: case 0x3011: case 0x3015: case 0x3017:
++      case 0x3019: case 0x301b: case 0x301c: case 0x301e: case 0x301f:
++      case 0x303b: case 0x30a0: case 0x30fb: case 0x30fc: case 0x30fd:
++      case 0x30fe: case 0x309b: case 0x309c: case 0x309d: case 0x309e:
++      /* small hiragana */
++      case 0x3041: case 0x3043: case 0x3045: case 0x3047: case 0x3049:
++      case 0x3063: case 0x3083: case 0x3085: case 0x3087: case 0x308e:
++      case 0x3095: case 0x3096:
++      /* small katakana */
++      case 0x30a1: case 0x30a3: case 0x30a5: case 0x30a7: case 0x30a9:
++      case 0x30c3: case 0x30e3: case 0x30e5: case 0x30e7: case 0x30ee:
++      case 0x30f5: case 0x30f6:
++      /* fullwidth forms */
++      case 0xff01: case 0xff05: case 0xff09: case 0xff0c: case 0xff0e:
++      case 0xff1a: case 0xff1b: case 0xff1f: case 0xff3d: case 0xff5d:
++      case 0xff60: case 0xff5e:
++      /* halfwidth forms */
++      case 0xff61: case 0xff63: case 0xff64: case 0xff65: case 0xff70:
++      case 0xff9e: case 0xff9f:
++        return YES;
++      default:
++        /* small katakana for Ainu (U+31F0..U+31FF) */
++        return (ch >= 0x31f0 && ch <= 0x31ff);
++    }
++}
++
++/* Characters that must not end a line. */
++static inline BOOL
++GSIsNoLineEndCharacter(unichar ch)
++{
++  switch (ch)
++    {
++      case '(': case '[': case '{': case 0x00ab: /* « */
++      case 0x2018: case 0x201c: case 0x2039:
++      case 0x3008: case 0x300a: case 0x300c: case 0x300e: case 0x3010:
++      case 0x3014: case 0x3016: case 0x3018: case 0x301a: case 0x301d:
++      case 0xff08: case 0xff3b: case 0xff5b: case 0xff5f: case 0xff62:
++        return YES;
++      default:
++        return NO;
++    }
++}
++
++/* May a line be broken between the characters before and after? */
++static inline BOOL
++GSCanBreakBetween(unichar before, unichar after)
++{
++  if (!GSIsCJKCharacter(before) && !GSIsCJKCharacter(after))
++    {
++      return NO;
++    }
++  if (GSIsNoLineStartCharacter(after) || GSIsNoLineEndCharacter(before))
++    {
++      return NO;
++    }
++  return YES;
++}
++
+ /*
+ Should return the first glyph on the next line, which must be <=gi and
+ >=cache_base (TODO: not enough. actually, it probably is now. the wrapping
+@@ -305,20 +401,20 @@
+           g->size.width = 0;
+           return gi + 1 + cache_base;
+         }
+-      /* Each CJK glyph should be treated as a word when wrapping word.
+-         The range should work for most cases */
+-      else if ((ch > 0x2ff0) && (ch < 0x9fff))
++      /* NEXTSPACE-J: a CJK character is treated as a word, but the
++         Japanese line breaking rules are kept (see above).  The glyph
++         before gi may belong to the same character (composed glyphs):
++         then there is no break here. */
++      else if (g[-1].g != NSControlGlyph
++               && g[-1].char_index != g->char_index
++               && GSCanBreakBetween([str characterAtIndex: g[-1].char_index],
++                                    ch))
+          {
+            g->dont_show = NO;
+-           if (gi > 0)
+-             {
+-               g->pos = g[-1].pos;
+-               g->pos.x += g[-1].size.width;
+-             }
+-           else
+-             g->pos = NSMakePoint(0,0);
++           g->pos = g[-1].pos;
++           g->pos.x += g[-1].size.width;
+            return gi + cache_base;
+-         }     
++         }
+       gi--;
+       g--;
+     }
