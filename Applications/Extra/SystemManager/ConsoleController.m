@@ -88,7 +88,10 @@
 }
 
 - (void) viewBecameIdle:(NSNotification*) n {
-  [panel performClose:self];
+  // Keep the panel open so that the output (systemctl status, errors) can be
+  // read; it is closed with its close button. Refresh the list right away.
+  NSNotificationCenter* nc = [NSNotificationCenter defaultCenter];
+  [nc postNotificationName:@"statusHasChanged" object:NSApp];
 }
 
 - (void) windowDidResignKey:(NSNotification *)notification {

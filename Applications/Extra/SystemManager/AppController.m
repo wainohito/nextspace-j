@@ -35,10 +35,38 @@
 - (void) awakeFromNib {
 }
 
+// Remove the menu items that do nothing on NEXTSPACE: the user session
+// startup panel (the only window opened directly from the menu) edits
+// ~/.gsderc and ~/Library/Startup, which are read only by gs-desktop,
+// "/etc as root" opens an admin:// URL (GNOME gvfs) and Preferences is empty.
+- (void) removeUnusedMenuItems:(NSMenu*) menu {
+  NSInteger i;
+
+  for (i = [menu numberOfItems] - 1; i >= 0; i--) {
+    NSMenuItem* item = (NSMenuItem*)[menu itemAtIndex:i];
+    SEL action = [item action];
+
+    if ([item hasSubmenu]) {
+      [self removeUnusedMenuItems:[item submenu]];
+      if ([[item submenu] numberOfItems] == 0) {
+        [menu removeItemAtIndex:i];
+      }
+    }
+    else if (sel_isEqual(action, @selector(editStartup:)) ||
+             (sel_isEqual(action, @selector(makeKeyAndOrderFront:)) &&
+              [[item target] isKindOfClass:[NSWindow class]]) ||
+             sel_isEqual(action, @selector(showPrefPanel:)) ||
+             (sel_isEqual(action, @selector(openDirectory:)) && [item tag] == 2)) {
+      [menu removeItemAtIndex:i];
+    }
+  }
+}
+
 - (void) applicationDidFinishLaunching:(NSNotification*)aNotif {
   if([NSApp isScriptingSupported]) {
     [NSApp initializeApplicationScripting];
   }
+  [self removeUnusedMenuItems:[NSApp mainMenu]];
 }
 
 - (BOOL) applicationShouldTerminate:(id)sender {
@@ -98,17 +126,35 @@
     stringByAppendingPathComponent:@"system_control"];
 
   NSString* type = nil;
+  NSString* title = nil;
+  NSString* message = nil;
   if ([sender tag] == 1) {
     type = @"shutdown";
+    title = _(@"Power Off");
+    message = _(@"Do you really want to power off the computer?");
   }
   if ([sender tag] == 2) {
     type = @"sleep";
+    title = _(@"Sleep");
+    message = _(@"Do you really want to put the computer to sleep?");
   }
   if ([sender tag] == 3) {
     type = @"emergency";
+    title = _(@"Emergency Mode");
+    message = _(@"Do you really want to switch the system to emergency (rescue) mode? "
+                @"All applications are stopped and only a text console remains. "
+                @"The administrator password is required.");
   }
   if ([sender tag] == 4) {
     type = @"reboot";
+    title = _(@"Restart");
+    message = _(@"Do you really want to restart the computer?");
+  }
+
+  // Ask before doing anything: the buttons act without any other warning.
+  if (type && NSRunAlertPanel(title, @"%@", title, _(@"Cancel"), nil, message)
+      != NSAlertDefaultReturn) {
+    type = nil;
   }
 
   if (type) {

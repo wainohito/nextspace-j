@@ -1,34 +1,41 @@
 #!/bin/bash
-export PATH="/sbin:$PATH"
+# Create an empty disk image file with a file system on it.
+export PATH="/usr/sbin:/sbin:$PATH"
 
-echo "Enter new image file to create"
-FILE=`NSSavePanel`
-
+read -r -p "Image file to create (full path): " FILE
+FILE="${FILE/#\~/$HOME}"
 if [ -z "$FILE" ];then
-  echo "no file selected"
+  echo "no file given"
+  exit 1
+fi
+if [ -e "$FILE" ];then
+  echo "$FILE already exists"
   exit 1
 fi
 
-SIZE=`NSTextField "Size in MB:" "10"`
-if [ -z "$SIZE" ];then
-  echo "no size set"
-  exit 1
-fi
+read -r -p "Size in MB [10]: " SIZE
+SIZE="${SIZE:-10}"
+case "$SIZE" in
+  ''|*[!0-9]*) echo "the size must be a number of MB"; exit 1 ;;
+esac
 
-TYPE=`NSTextField "File system (msdos,vfat,exfat,ext3):" "vfat"`
-if [ -z "$TYPE" ];then
-  echo "no type set"
+read -r -p "File system (vfat, exfat, ext4) [vfat]: " TYPE
+TYPE="${TYPE:-vfat}"
+if ! command -v "mkfs.$TYPE" >/dev/null 2>&1 ;then
+  echo "mkfs.$TYPE not found"
   exit 1
 fi
 
 echo ""
-echo "creating new file at $FILE"
-dd if=/dev/zero of=$FILE bs=$SIZE count=1 || exit 1
+echo "creating new file at $FILE ($SIZE MB)"
+dd if=/dev/zero of="$FILE" bs=1M count="$SIZE" status=none || exit 1
 
 echo ""
-echo "making file system"
-/sbin/mkfs -t $TYPE $FILE || exit 1
+echo "making $TYPE file system"
+if ! "mkfs.$TYPE" "$FILE" ;then
+  rm -f "$FILE"
+  exit 1
+fi
 
 echo ""
-echo "DONE"
-nxworkspace --select "$FILE"
+echo "DONE: $FILE"

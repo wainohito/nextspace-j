@@ -1,5 +1,9 @@
 #!/bin/bash
 
+# The console view shows neither the hyperlinks nor the pager of systemctl.
+export SYSTEMD_URLIFY=0
+export SYSTEMD_PAGER=
+
 clear
 
 function exec_sudo {
@@ -42,8 +46,7 @@ case "$1" in
     ;;
   emergency)
     echo "your system is going to go to emergency mode"
-    sleep 3
-    systemctl rescue --no-block
+    exec_sudo "systemctl rescue --no-block"
     ;;
   reboot)
     echo "your system is going to reboot"

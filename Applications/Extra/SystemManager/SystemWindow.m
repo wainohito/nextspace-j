@@ -40,6 +40,56 @@
 
   [servicesSwitch setState:1];
 
+  // Translated switch titles can be wider than the switches ("Targets"):
+  // widen that column and take the room from the status pop-up.
+  {
+    CGFloat need = 0;
+    NSButton* col[] = { targetsSwitch, scopesSwitch, timersSwitch };
+    NSUInteger i;
+
+    for (i = 0; i < 3; i++) {
+      need = MAX(need, ceil([[col[i] cell] cellSize].width - NSWidth([col[i] frame])));
+    }
+    // cellSize is a little short of what the title needs when drawn.
+    if (need > 0) need += 8;
+    need = MIN(need, NSWidth([statusPopUp frame]) - 64);
+    if (need > 0) {
+      NSRect r;
+      for (i = 0; i < 3; i++) {
+        r = [col[i] frame];
+        r.size.width += need;
+        [col[i] setFrame:r];
+      }
+      r = [servicesSwitch frame];
+      r.origin.x += need;
+      [servicesSwitch setFrame:r];
+      r = [statusPopUp frame];
+      r.origin.x += need;
+      r.size.width -= need;
+      [statusPopUp setFrame:r];
+      [[[servicesSwitch superview] window] display];
+    }
+  }
+
+  // Translated column titles and widths that fit the unit names.
+  {
+    NSArray* ids = [NSArray arrayWithObjects:@"unit", @"load", @"active", @"sub", @"desc", nil];
+    NSArray* titles = [NSArray arrayWithObjects:_(@"Unit"), _(@"Load State"), _(@"Active State"),
+                                                _(@"Sub State"), _(@"Description"), nil];
+    CGFloat widths[] = { 180, 55, 60, 65, 0 };
+    NSUInteger i;
+
+    for (i = 0; i < [ids count]; i++) {
+      NSTableColumn* col = [processList tableColumnWithIdentifier:[ids objectAtIndex:i]];
+      [[col headerCell] setStringValue:[titles objectAtIndex:i]];
+      if (widths[i] > 0) {
+        [col setMinWidth:40];
+        [col setWidth:widths[i]];
+      }
+    }
+    [processList sizeLastColumnToFit];
+  }
+
   [[processInfo textContainer] setContainerSize: NSMakeSize(FLT_MAX, FLT_MAX)];
   [[processInfo textContainer] setWidthTracksTextView: NO];
 
@@ -115,19 +165,19 @@
 
   if ([sender tag] == 11) {
     args = [NSArray arrayWithObjects:@"start", unit, nil];
-    title = @"SUDO service start";
+    title = _(@"SUDO service start");
   }
   else if ([sender tag] == 10) {
     args = [NSArray arrayWithObjects:@"stop", unit, nil];
-    title = @"SUDO service stop";
+    title = _(@"SUDO service stop");
   }
   else if ([sender tag] == 21) {
     args = [NSArray arrayWithObjects:@"enable", unit, nil];
-    title = @"SUDO service enable";
+    title = _(@"SUDO service enable");
   }
   else if ([sender tag] == 20) {
     args = [NSArray arrayWithObjects:@"disable", unit, nil];
-    title = @"SUDO service disable";
+    title = _(@"SUDO service disable");
   }
 
   if (cmd) {
