@@ -33,11 +33,10 @@ DefaultsManager_APPLICATION_ICON = Icon.tiff
 #
 DefaultsManager_RESOURCE_FILES = \
 Resources/Icon.tiff \
-Resources/Defaults.plist \
-Resources/Localizable.strings
+Resources/Defaults.plist
 
 DefaultsManager_LANGUAGES = English Japanese
-DefaultsManager_LOCALIZED_RESOURCE_FILES += DefaultsManager.gorm Defaults.gorm Domains.gorm
+DefaultsManager_LOCALIZED_RESOURCE_FILES += Localizable.strings DefaultsManager.gorm Defaults.gorm Domains.gorm
 
 
 #

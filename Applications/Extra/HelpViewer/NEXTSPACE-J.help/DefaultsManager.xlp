@@ -39,13 +39,12 @@ GNUstep の主な設定項目 (GSFontAntiAlias、GSScaleFactor、NSFont など�
 <ul>
 <li>表示・変更の対象は、各ユーザーの <code>~/Library/Preferences/ドメイン名.plist</code> (NSGlobalDomain は <code>NSGlobalDomain.plist</code>) です。</li>
 <li>DefaultsManager 自身の設定 (ウィンドウ位置など) はドメイン <code>DefaultsManager</code> に保存されます。</li>
-<li>詳細パネルの項目と説明は、アプリ内の <code>Resources/Defaults.plist</code> と <code>Localizable.strings</code> にあります。</li>
+<li>詳細パネルの項目はアプリ内の <code>Resources/Defaults.plist</code>、説明文は <code>Resources/English.lproj/Localizable.strings</code> (日本語は <code>Japanese.lproj</code>) にあります。</li>
 </ul>
 </section>
 <section name="既知の問題と注意">
 <ul>
 <li>新しく追加したキーの値は文字列になります。数値や YES/NO として使う設定は、ターミナルの <code>defaults write</code> で書いてください。</li>
-<li>詳細パネルの項目の説明文は英語のままです。</li>
 </ul>
 </section>
 </document>

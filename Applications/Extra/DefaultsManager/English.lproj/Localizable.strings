@@ -3,6 +3,10 @@
 "category"="Category";
 "description"="Description";
 
+/* categories (Defaults.plist) */
+"back"="Backend (back)";
+"gui"="GUI (gui)";
+
 
 /* key descriptions */
 "GSUnknownFileTool"="A string value that defines a program that should be launched when no GNUstep application has been defined for a specific file extension or if an URL could not be opened by a service. This program gets the file name or URL as parameter.";

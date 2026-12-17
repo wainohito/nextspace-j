@@ -226,7 +226,10 @@
     value = (usrvalue == nil) ? defvalue : usrvalue;
           
     [descriptionView setString: [currentEntry description]];
-    [categoryField setStringValue: [currentEntry category]];
+    /* "back" or "gui" (Defaults.plist): shown as in Localizable.strings */
+    [categoryField setStringValue: [[NSBundle mainBundle] localizedStringForKey: [currentEntry category]
+                                                           value: [currentEntry category]
+                                                           table: nil]];
     
     switch (edtype) {
       case STRING_EDITOR:
