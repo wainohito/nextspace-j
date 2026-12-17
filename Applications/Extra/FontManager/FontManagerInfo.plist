@@ -12,7 +12,7 @@
 	{
 		NSName = "PQFontDocument";
 		NSHumanReadableName = "Font Document";
-		NSUnixExtensions = ("ttf");
+		NSUnixExtensions = ("ttf", "otf", "ttc", "TTF", "OTF", "TTC");
 		NSRole = "Viewer";
 		NSDocumentClass = PQFontDocument;
 		NSIcon = "Document-Font.tif";

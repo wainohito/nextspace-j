@@ -30,7 +30,7 @@ FontManager_LANGUAGES = \
 
 FontManager_LOCALIZED_RESOURCE_FILES = \
   MainMenu.gorm \
-  FontDocument.gorm \
+  FontDocument.nib \
   Localizable.strings
 
 FontManager_RESOURCE_FILES = \
@@ -41,6 +41,9 @@ FontManager_RESOURCE_FILES = \
 
 
 FontManager_MAIN_MODEL_FILE = MainMenu.gorm
+
+# fontconfig: make an opened font file available (PQFontDocument.m)
+FontManager_GUI_LIBS += -lfontconfig
 
 include $(GNUSTEP_MAKEFILES)/application.make
 

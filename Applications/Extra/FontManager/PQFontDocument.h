@@ -27,6 +27,9 @@
   NSTableView *infoView;
   NSTabView *tabView;
 	NSString *fontName;
+	NSString *fontPath;      /* the opened file, nil for an installed font */
+	NSMutableArray *faceNames;  /* PostScript names of the faces in fontPath */
+	BOOL systemFont;            /* fontPath is one of the fonts fontconfig knows */
 	
 	PQSampleController *sampleController;
 	PQCharactersController *charactersController;
@@ -44,5 +47,7 @@
 - (void) selectFace: (id)sender;
 
 - (void) setFont: (NSString *)newFont;
+- (void) updateInstallButton;
+- (void) updateFontInfo;
 
 @end

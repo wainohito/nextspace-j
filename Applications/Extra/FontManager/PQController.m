@@ -70,10 +70,34 @@ const float sampleBoxMinWidth = 220.0;
 
 	/* Values that should be set in MainMenu.gorm, but aren't */
 	NSTableColumn * fontListColumn = [[fontList tableColumns] objectAtIndex: 0];
-	[[fontListColumn headerCell] setTitle: @"Fonts"];
+	[[fontListColumn headerCell] setTitle: NSLocalizedString(@"Fonts", @"")];
 	[fontListColumn setEditable: NO];
 	[[[[groupList tableColumns] objectAtIndex: 0] headerCell]
-		setTitle: @"Groups"];
+		setTitle: NSLocalizedString(@"Groups", @"")];
+
+	/* NEXTSPACE-J: groups are not implemented: hide the + and - buttons
+	   under the lists (they have no outlets) */
+	{
+		NSArray *boxes = [NSArray arrayWithObjects: groupsBox, fontsBox, nil];
+		NSEnumerator *be = [boxes objectEnumerator];
+		NSView *box;
+
+		while ((box = [be nextObject]))
+		{
+			NSMutableArray *views = [NSMutableArray arrayWithObject: box];
+			while ([views count] > 0)
+			{
+				id v = [views lastObject];
+				[views removeLastObject];
+				[views addObjectsFromArray: [v subviews]];
+				if ([v isKindOfClass: [NSButton class]]
+				    && ([[v title] isEqualToString: @"+"] || [[v title] isEqualToString: @"-"]))
+				{
+					[v setHidden: YES];
+				}
+			}
+		}
+	}
 	[splitView setDelegate: self];
 
 	[fontList sizeLastColumnToFit];
@@ -249,7 +273,7 @@ const float sampleBoxMinWidth = 220.0;
 	objectValueForTableColumn: (NSTableColumn *)aTableColumn
 	           row: (int)rowIndex
 {
-	return @"All"; // TEMP
+	return NSLocalizedString(@"All", @""); // TEMP
 }
 
 /* Fonts [outline] view data source */
