@@ -21,6 +21,7 @@
 // Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111 USA.
 //
 #import <Foundation/Foundation.h>
+#include <string.h>
 #import <AppKit/NSAttributedString.h>
 #import <AppKit/NSNibLoading.h>
 #import <GNUstepGUI/GSHelpAttachment.h>
@@ -116,10 +117,16 @@ static NSUInteger   selectedItemIndex;
 - (void)_updateHistoryWithIndex:(NSUInteger)index
                    documentPath:(NSString *)path
 {
-  if (historyPosition < historyLength) {
-    if (historyPosition >= 0) {
-      history[historyPosition].rect = [articleView visibleRect];
-    }
+  if (historyPosition >= 0) {
+    history[historyPosition].rect = [articleView visibleRect];
+  }
+  // History is full: forget the oldest item (history has historyLength items)
+  if (historyPosition >= historyLength - 1) {
+    [history[0].documentPath release];
+    memmove(&history[0], &history[1], sizeof(NXTHelpHistory) * (historyLength - 1));
+    historyPosition--;
+  }
+  {
     historyPosition++;
     history[historyPosition].index = index;
     history[historyPosition].documentPath = [path copy];
@@ -289,8 +296,8 @@ static NSUInteger   selectedItemIndex;
     isSuccess = YES;
   }
   else {
-    NXTRunAlertPanel(@"Help", @"Help file `%@` doesn't exist",
-                     @"OK", nil, nil, path);
+    NXTRunAlertPanel(_(@"Help"), _(@"Help file `%@` doesn't exist"),
+                     _(@"OK"), nil, nil, path);
     selectedItemIndex = history[historyPosition].index;
     [tocList selectItemAtIndex:selectedItemIndex];
   }
@@ -430,7 +437,7 @@ static NSUInteger   selectedItemIndex;
   [findField drawCell:[findField cell]];
   [self makeFirstResponder:articleView];
   [self _enableButtons:NO];
-  [statusField setStringValue:@"Searching..."];
+  [statusField setStringValue:_(@"Searching...")];
   
   find_q = dispatch_queue_create("ns.desktopkit.helppanel", NULL);
   dispatch_async(find_q, ^{
@@ -467,7 +474,11 @@ static NSUInteger   selectedItemIndex;
       if (!lastFindWasSuccessful) {
         NSUInteger index = [tocList indexOfItem:[tocList selectedItem]] + 1;
         NSString   *artPath, *attachment;
-        for (NSUInteger i = index; i < [tocAttachments count]; i++) {
+        NSUInteger count = [tocAttachments count];
+        // Continue after the selected article and wrap around to the top:
+        // the selected article itself comes last (searched from its start).
+        for (NSUInteger n = 0; n < count; n++) {
+          NSUInteger i = (index + n) % count;
           attachment = [tocAttachments objectAtIndex:i];
           if (attachment &&
               [attachment isEqualToString:@""] == NO &&
@@ -583,7 +594,7 @@ static NSUInteger   selectedItemIndex;
   NSInteger idx;
   BOOL      justCreated = NO;
    
-  [statusField setStringValue:@"Loading Index..."];
+  [statusField setStringValue:_(@"Loading Index...")];
   [statusField display];
   
   // Find item with `Index.rtfd` represented object
@@ -615,8 +626,10 @@ static NSUInteger   selectedItemIndex;
   }
   else {
     // Item was not found
-    NXTRunAlertPanel(@"Help", @"No Index file found for this help.",
-                     @"OK", nil, nil);
+    [statusField setStringValue:@""];
+    [statusField display];
+    NXTRunAlertPanel(_(@"Help"), _(@"No Index file found for this help."),
+                     _(@"OK"), nil, nil);
   }
   
   [statusField setStringValue:@""];
@@ -685,8 +698,8 @@ static NSUInteger   selectedItemIndex;
   tocFilePath = [NSString stringWithFormat:@"%@/TableOfContents.rtf",
                           helpDirectory];
   if ([[NSFileManager defaultManager] fileExistsAtPath:tocFilePath] == NO) {
-    NXTRunAlertPanel(@"Help", @"NEXTSPACE Help isn't available for %@",
-                     @"OK", nil, nil,
+    NXTRunAlertPanel(_(@"Help"), _(@"NEXTSPACE Help isn't available for %@"),
+                     _(@"OK"), nil, nil,
                      [[NSProcessInfo processInfo] processName]);
     return nil;
   }
@@ -752,7 +765,7 @@ static NSUInteger   selectedItemIndex;
   
   [splitView setPosition:145.0 ofDividerAtIndex:0];
 
-  [self setTitle:[NSString stringWithFormat:@"%@ Help Panel",
+  [self setTitle:[NSString stringWithFormat:_(@"%@ Help Panel"),
                            [[NSProcessInfo processInfo] processName]]];
 }
 

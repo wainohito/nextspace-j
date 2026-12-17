@@ -126,6 +126,7 @@
   NXTListCell *originalCell, *selectedCell, *clickedCell;
   id          repObject;
   NSUInteger  eventMask = (NSLeftMouseDownMask | NSLeftMouseUpMask
+                           | NSLeftMouseDraggedMask
                            | NSPeriodicMask | NSOtherMouseUpMask
                            | NSRightMouseUpMask);
   NSRect      listRect = [_scrollView documentVisibleRect];
@@ -133,6 +134,11 @@
   CGFloat     listWidth = listRect.size.width;
   NSInteger   y;
   BOOL        done = NO;
+
+  // Pointer location is taken from mouse events: location returned by
+  // -[NSWindow mouseLocationOutsideOfEventStream] is wrong when GUI is
+  // scaled (GSScaleFactor != 1.0) - wrong item was selected on click.
+  location = [self convertPoint:[event locationInWindow] fromView:nil];
 
   [NSEvent startPeriodicEventsAfterDelay:0.02 withPeriod:0.02];
   originalCell = [self selectedCell];
@@ -149,15 +155,26 @@
       case NSOtherMouseUp:
       case NSLeftMouseUp:
         done = YES;
+        // Quick click: button may be released before the first periodic
+        // event - select the item under the pointer here.
+        location = [self convertPoint:[event locationInWindow] fromView:nil];
+        if ([self getRow:&dRow column:&dColumn forPoint:location]) {
+          clickedCell = [self cellAtRow:dRow column:dColumn];
+          if ([[clickedCell title] length] > 1 && [clickedCell representedObject] != nil) {
+            if (selectedCell != clickedCell) {
+              [selectedCell setSelected:NO];
+            }
+            selectedCell = clickedCell;
+          }
+        }
         [self getRow:&dRow column:&dColumn ofCell:selectedCell];
         [self selectCellAtRow:dRow column:dColumn];
         [_target performSelector:_action withObject:self];
         break;
+      case NSLeftMouseDragged:
+        location = [self convertPoint:[event locationInWindow] fromView:nil];
+        break;
       case NSPeriodic:
-        location = [contentView
-                       convertPoint:[window mouseLocationOutsideOfEventStream]
-                             toView:self];
-        location.y += [self cellSize].height/2;
         [self getRow:&dRow column:&dColumn forPoint:location];
         clickedCell = [self cellAtRow:dRow column:dColumn];
   

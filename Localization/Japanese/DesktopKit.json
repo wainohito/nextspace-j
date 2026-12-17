@@ -13,5 +13,13 @@
 "The path '%@' is not a directory.": "「%@」はフォルダではありません。",
 "Use .%@": ".%@ を使う",
 "You cannot save this document with extension '.%@'.\nThe required extension is '.%@'.": "この書類は拡張子「.%@」では保存できません。\n拡張子は「.%@」にしてください。",
-"You have used the extension '.%@'.\nThe standard extension is '.%@'.'": "拡張子「.%@」が使われています。\n標準の拡張子は「.%@」です。"
+"You have used the extension '.%@'.\nThe standard extension is '.%@'.'": "拡張子「.%@」が使われています。\n標準の拡張子は「.%@」です。",
+"%@ Help Panel": "%@ ヘルプパネル",
+"Help": "ヘルプ",
+"Help file `%@` doesn't exist": "ヘルプファイル「%@」がありません",
+"Searching...": "検索中...",
+"Loading Index...": "索引を読み込み中...",
+"No Index file found for this help.": "このヘルプには索引がありません。",
+"NEXTSPACE Help isn't available for %@": "%@ のヘルプはありません",
+"OK": "OK"
 }
