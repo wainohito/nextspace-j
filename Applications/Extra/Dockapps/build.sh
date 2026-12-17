@@ -262,3 +262,25 @@ $SUDO rm -rf "$DESTDIR$DEST"
 $SUDO mkdir -p "$DESTDIR$DEST"
 $SUDO cp -r "$STAGE"/. "$DESTDIR$DEST"/
 $SUDO chmod -R a+rX "$DESTDIR$DEST"
+
+#---------------------------------------------------------------- 4. check
+# A development install (no DESTDIR) puts the programs into /usr/local/bin,
+# but the session's PATH has /Library/bin first: programs left there by the
+# nextspace-j-dockapps package (older builds) would be started instead.
+if [ -z "$DESTDIR" ]; then
+  shadow=""
+  for f in "$BINDIR"/*; do
+    n=${f##*/}
+    if [ -e "/Library/bin/$n" ] && ! cmp -s "$f" "/Library/bin/$n"; then
+      shadow="$shadow $n"
+    fi
+  done
+  if [ -n "$shadow" ]; then
+    echo >&2
+    echo "WARNING: /Library/bin has other versions of:$shadow" >&2
+    echo "  The login session's PATH puts /Library/bin before $BINDIR, so the" >&2
+    echo "  dockapps would start those (from the nextspace-j-dockapps package)," >&2
+    echo "  not the ones just built.  Move them away, for example:" >&2
+    echo "    sudo mkdir -p /Library/bin.old && sudo mv$(printf ' /Library/bin/%s' $shadow) /Library/bin.old/" >&2
+  fi
+fi
