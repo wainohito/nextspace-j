@@ -552,12 +552,14 @@ NSString *TerminalWindowSizeDidChangeNotification = @"TerminalWindowSizeDidChang
   // Colors:
   if ([prefs objectForKey:CursorColorKey]) {
     [tView setCursorStyle:[prefs cursorStyle]];
+    [tView setCursorBlinking:[prefs isCursorBlinking]];
     [tView updateColors:prefs];  // TODO
     [tView setNeedsDisplayInRect:[tView frame]];
 
     // Update live preferences
     [livePreferences setCursorColor:[prefs cursorColor]];
     [livePreferences setCursorStyle:[prefs cursorStyle]];
+    [livePreferences setCursorBlinking:[prefs isCursorBlinking]];
     [livePreferences setWindowBackgroundColor:[prefs windowBackgroundColor]];
     [livePreferences setWindowSelectionColor:[prefs windowSelectionColor]];
     [livePreferences setTextNormalColor:[prefs textNormalColor]];

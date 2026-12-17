@@ -114,6 +114,10 @@ struct selection_range {
   // ------
   NSColor *cursorColor;
   NSUInteger cursorStyle;
+  // Cursor blinking: the timer runs only while the window is key
+  BOOL isCursorBlinking;
+  BOOL cursorBlinkHidden;
+  NSTimer *cursorBlinkTimer;
   // Window:Background
   CGFloat WIN_BG_H;
   CGFloat WIN_BG_S;
@@ -175,6 +179,7 @@ struct selection_range {
 - (BOOL)setScrollBufferMaxLength:(int)lines;
 - (void)setScrollBottomOnInput:(BOOL)scrollBottom;
 - (void)setCursorStyle:(NSUInteger)style;
+- (void)setCursorBlinking:(BOOL)yn;
 
 - (void)setCharset:(NSString *)charsetName;
 - (void)setUseMulticellGlyphs:(BOOL)multicellGlyphs;

@@ -39,6 +39,12 @@
 #pragma mark - Definitions
 
 #define SCROLLBACK_CHANGE_STEP 1  // number of screens
+#define CURSOR_BLINK_INTERVAL 0.5  // seconds the blinking cursor is shown/hidden
+
+@interface TerminalView ()
+- (void)_updateCursorBlinkTimer;
+- (void)_restartCursorBlinking;
+@end
 
 @interface NSArray (IsEmpty)
 - (BOOL)isEmpty;
@@ -845,6 +851,10 @@ static void set_foreground(NSGraphicsContext *gc, unsigned char color, unsigned 
   }
 
   //------------------- CURSOR ----------------------------------------------------
+  if (shouldDrawCursor && cursorBlinkHidden) {
+    // Blinking cursor in its "off" phase: the cell was drawn without it.
+    shouldDrawCursor = NO;
+  }
   if (shouldDrawCursor) {
     float x, y;
     [cursorColor set];
@@ -1308,6 +1318,7 @@ static BOOL isEastAsianWide(unichar ch)
   NSString *s = [e charactersIgnoringModifiers];
 
   [NSCursor setHiddenUntilMouseMoves:YES];
+  [self _restartCursorBlinking];
   // Where the next composition starts (the cursor may have moved with the
   // program's output, which no longer updates the input method's spot)
   [self updateInputMethodSpot:NO];
@@ -1593,19 +1604,51 @@ static int utf8FromUnichar(unichar uch, char *buf)
 - (void)_windowDidBecomeKey:(NSNotification *)n
 {
   [self updateInputMethodSpot:YES];
+  [self _updateCursorBlinkTimer];
+}
+
+- (void)_cursorBlinkStateMayChange:(NSNotification *)n
+{
+  [self _updateCursorBlinkTimer];
+}
+
+- (void)viewWillMoveToWindow:(NSWindow *)newWindow
+{
+  if (newWindow == nil && cursorBlinkTimer) {
+    // The timer retains the view: stop it when the view leaves its window.
+    [cursorBlinkTimer invalidate];
+    cursorBlinkTimer = nil;
+  }
+  [super viewWillMoveToWindow:newWindow];
 }
 
 - (void)viewDidMoveToWindow
 {
-  [[NSNotificationCenter defaultCenter] removeObserver:self
-                                                  name:NSWindowDidBecomeKeyNotification
-                                                object:nil];
+  NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
+
+  [nc removeObserver:self name:NSWindowDidBecomeKeyNotification object:nil];
+  [nc removeObserver:self name:NSWindowDidResignKeyNotification object:nil];
+  [nc removeObserver:self name:NSApplicationDidBecomeActiveNotification object:nil];
+  [nc removeObserver:self name:NSApplicationDidResignActiveNotification object:nil];
   if ([self window] != nil) {
-    [[NSNotificationCenter defaultCenter] addObserver:self
-                                             selector:@selector(_windowDidBecomeKey:)
-                                                 name:NSWindowDidBecomeKeyNotification
-                                               object:[self window]];
+    [nc addObserver:self
+           selector:@selector(_windowDidBecomeKey:)
+               name:NSWindowDidBecomeKeyNotification
+             object:[self window]];
+    [nc addObserver:self
+           selector:@selector(_cursorBlinkStateMayChange:)
+               name:NSWindowDidResignKeyNotification
+             object:[self window]];
+    [nc addObserver:self
+           selector:@selector(_cursorBlinkStateMayChange:)
+               name:NSApplicationDidBecomeActiveNotification
+             object:NSApp];
+    [nc addObserver:self
+           selector:@selector(_cursorBlinkStateMayChange:)
+               name:NSApplicationDidResignActiveNotification
+             object:NSApp];
   }
+  [self _updateCursorBlinkTimer];
 }
 
 @end
@@ -2188,6 +2231,11 @@ static int utf8FromUnichar(unichar uch, char *buf)
     SCREEN(current_x, current_y).attr |= 0x80;
     ADD_DIRTY(cursor_x, cursor_y, 1, 1);
     shouldDrawCursor = YES;
+    // A moving cursor is shown at once (and the blinking starts over).
+    cursorBlinkHidden = NO;
+    if (cursorBlinkTimer) {
+      [cursorBlinkTimer setFireDate:[NSDate dateWithTimeIntervalSinceNow:CURSOR_BLINK_INTERVAL]];
+    }
     if ([markedText length] > 0) {
       [self setNeedsDisplay:YES];
       // Only while composing: telling the input method server about every
@@ -2707,6 +2755,7 @@ static int handled_mask = (NSDragOperationCopy | NSDragOperationPrivate | NSDrag
 
   [self updateColors:nil];
   [self setCursorStyle:[defaults cursorStyle]];
+  isCursorBlinking = [defaults isCursorBlinking];
 
   isActivityMonitorEnabled = [defaults isActivityMonitorEnabled];
 
@@ -2732,6 +2781,8 @@ static int handled_mask = (NSDragOperationCopy | NSDragOperationPrivate | NSDrag
 - (void)dealloc
 {
   [[NSNotificationCenter defaultCenter] removeObserver:self];
+  [cursorBlinkTimer invalidate];
+  cursorBlinkTimer = nil;
 
   [self closeProgram];
 
@@ -3124,6 +3175,76 @@ static int handled_mask = (NSDragOperationCopy | NSDragOperationPrivate | NSDrag
 - (void)setCursorStyle:(NSUInteger)style
 {
   cursorStyle = style;
+}
+
+#pragma mark - Cursor blinking
+
+// Redraws the cursor cell (and its neighbours, for wide characters).
+- (void)_invalidateCursorCell
+{
+  int x0 = cursor_x - 1, x1 = cursor_x + 2;
+  NSRect r;
+
+  if (screen == NULL || cursor_x < 0 || cursor_y < 0 || cursor_x >= screen_width ||
+      cursor_y >= screen_height) {
+    return;
+  }
+  if (x0 < 0)
+    x0 = 0;
+  if (x1 > screen_width)
+    x1 = screen_width;
+
+  r = NSMakeRect(x0 * fx + border_x, (screen_height - 1 - cursor_y + curr_sb_position) * fy + border_y,
+                 (x1 - x0) * fx, fy);
+  shouldDrawCursor = YES;
+  [self setNeedsDisplayInRect:r];
+}
+
+- (void)_cursorBlinkTick:(NSTimer *)timer
+{
+  cursorBlinkHidden = !cursorBlinkHidden;
+  [self _invalidateCursorCell];
+}
+
+// Starts the blinking timer when the cursor should blink (preference set,
+// window key and application active), stops it and shows the cursor otherwise.
+- (void)_updateCursorBlinkTimer
+{
+  NSWindow *win = [self window];
+  BOOL shouldBlink = (isCursorBlinking && win != nil && [win isKeyWindow] && [NSApp isActive]);
+
+  if (shouldBlink && cursorBlinkTimer == nil) {
+    cursorBlinkTimer = [NSTimer scheduledTimerWithTimeInterval:CURSOR_BLINK_INTERVAL
+                                                        target:self
+                                                      selector:@selector(_cursorBlinkTick:)
+                                                      userInfo:nil
+                                                       repeats:YES];
+  } else if (!shouldBlink && cursorBlinkTimer != nil) {
+    [cursorBlinkTimer invalidate];
+    cursorBlinkTimer = nil;
+  }
+  if (!shouldBlink && cursorBlinkHidden) {
+    cursorBlinkHidden = NO;
+    [self _invalidateCursorCell];
+  }
+}
+
+// Typing shows the cursor at once and starts the blinking over.
+- (void)_restartCursorBlinking
+{
+  if (cursorBlinkTimer == nil)
+    return;
+  [cursorBlinkTimer setFireDate:[NSDate dateWithTimeIntervalSinceNow:CURSOR_BLINK_INTERVAL]];
+  if (cursorBlinkHidden) {
+    cursorBlinkHidden = NO;
+    [self _invalidateCursorCell];
+  }
+}
+
+- (void)setCursorBlinking:(BOOL)yn
+{
+  isCursorBlinking = yn;
+  [self _updateCursorBlinkTimer];
 }
 
 - (void)setCharset:(NSString *)charsetName

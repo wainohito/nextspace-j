@@ -41,6 +41,8 @@
   [[cursorStyleMatrix cellWithTag:1] setRefusesFirstResponder:YES];
   [[cursorStyleMatrix cellWithTag:2] setRefusesFirstResponder:YES];
   [[cursorStyleMatrix cellWithTag:3] setRefusesFirstResponder:YES];
+  [cursorBlinkingBtn setRefusesFirstResponder:YES];
+  [cursorBlinkingBtn setEnabled:YES];  // disabled in the nib until implemented
 
   TerminalPrefsUseSystemFonts(view);
   [view retain];
@@ -73,6 +75,7 @@
   // Cursor
   [cursorColorBtn setColor:[defs cursorColor]];
   [cursorStyleMatrix selectCellWithTag:[defs cursorStyle]];
+  [cursorBlinkingBtn setState:([defs isCursorBlinking] == YES)];
 }
 
 // Injects color settings into default preferences (Terminal.plist
@@ -86,6 +89,7 @@
   // Cursor
   [defs setCursorColor:[cursorColorBtn color]];
   [defs setCursorStyle:[[cursorStyleMatrix selectedCell] tag]];
+  [defs setCursorBlinking:([cursorBlinkingBtn state] == NSOnState)];
 
   // Window
   [defs setWindowBackgroundColor:[windowBGColorBtn color]];
@@ -127,6 +131,7 @@
   // Cursor
   [prefs setCursorColor:[cursorColorBtn color]];
   [prefs setCursorStyle:[[cursorStyleMatrix selectedCell] tag]];
+  [prefs setCursorBlinking:([cursorBlinkingBtn state] == NSOnState)];
 
   // Window
   [prefs setWindowBackgroundColor:[windowBGColorBtn color]];

@@ -239,6 +239,26 @@
   if (accView == nil) {
     [NSBundle loadNibNamed:@"SaveAsAccessory" owner:self];
     [accView retain];
+    // Widen the controls to their (translated) titles: "Open this file
+    // when Terminal starts" keeps its center, the popup its left edge.
+    {
+      NSRect frame = [loadAtStartupBtn frame];
+      CGFloat midX = NSMidX(frame);
+
+      [loadAtStartupBtn sizeToFit];
+      if (NSWidth([loadAtStartupBtn frame]) > NSWidth(frame)) {
+        frame.size.width = NSWidth([loadAtStartupBtn frame]) + 8;
+        frame.origin.x = floor(midX - NSWidth(frame) / 2);
+      }
+      [loadAtStartupBtn setFrame:frame];
+
+      frame = [windowPopUp frame];
+      [windowPopUp sizeToFit];
+      if (NSWidth([windowPopUp frame]) > NSWidth(frame)) {
+        frame.size.width = MIN(NSWidth([windowPopUp frame]), NSWidth([accView frame]) - NSMinX(frame));
+      }
+      [windowPopUp setFrame:frame];
+    }
   }
   [windowPopUp selectItemWithTag:0];  // MainWindow
   [loadAtStartupBtn setState:0];
@@ -273,6 +293,16 @@
     }
   }
 }
+// Actions of the "Save As" accessory view (SaveAsAccessory.gorm).
+// The values are read from the controls when the panel is closed
+// with OK, so nothing has to be done here.
+- (void)setAVSaveWindows:(id)sender
+{
+}
+- (void)setAVOpenAtStartup:(id)sender
+{
+}
+
 // Shell > Set Title...
 - (void)openSetTitlePanel:(id)sender
 {

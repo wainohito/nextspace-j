@@ -43,6 +43,29 @@
 
   [scrollBottomBtn setRefusesFirstResponder:YES];
 
+  // "Wrap lines that are too long (rewrap when window resized)" is not
+  // implemented (no outlet, no action, no rewrapping in TerminalView):
+  // hide it.
+  {
+    NSView *box = [scrollBottomBtn superview];
+    NSRect wrapFrame = NSZeroRect;
+
+    for (NSView *v in [box subviews]) {
+      if (v != scrollBottomBtn && [v isKindOfClass:[NSButton class]] &&
+          [(NSButton *)v action] == NULL) {
+        wrapFrame = [v frame];
+        [v setHidden:YES];
+      }
+    }
+    if (!NSIsEmptyRect(wrapFrame)) {
+      // Center the remaining option vertically in the box.
+      NSRect frame = [scrollBottomBtn frame];
+
+      frame.origin.y = floor((NSHeight([box bounds]) - NSHeight(frame)) / 2);
+      [scrollBottomBtn setFrame:frame];
+    }
+  }
+
   [self showDefault:self];
 
   [view retain];
