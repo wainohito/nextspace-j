@@ -31,14 +31,23 @@
 //-------------------------------------------------------------------------------
 #pragma mark - UDisksMedia protocol
 //-------------------------------------------------------------------------------
+// NEXTSPACE-J: a debugging aid (it wrote Library/Workspace/Drive_* relative
+// to the current directory): only with --GNU-Debug=UDisksDump, into the
+// temporary directory
 - (void)_dumpProperties
 {
   NSString *fileName;
-  NSMutableDictionary *props = [_properties mutableCopy];
-  NSDictionary *_volumes = [_udisksAdaptor availableVolumesForDrive:_objectPath];
+  NSMutableDictionary *props;
+  NSDictionary *_volumes;
 
-  fileName =
-      [NSString stringWithFormat:@"Library/Workspace/Drive_%@", [_objectPath lastPathComponent]];
+  if (!GSDebugSet(@"UDisksDump")) {
+    return;
+  }
+  props = [_properties mutableCopy];
+  _volumes = [_udisksAdaptor availableVolumesForDrive:_objectPath];
+  fileName = [NSTemporaryDirectory()
+      stringByAppendingPathComponent:[NSString stringWithFormat:@"Drive_%@",
+                                                                [_objectPath lastPathComponent]]];
   if (_volumes) {
     [props setObject:_volumes forKey:@"_VolumeObjects"];
   }

@@ -5,6 +5,29 @@
 
 #pragma mark - Decoding from D-Bus
 
+// NEXTSPACE-J: an array of bytes ("ay": UDisks' Device, MountPoints,
+// Symlinks...) is a NUL-terminated file name, not text in one encoding.
+// It was made a string byte by byte (%c), so a non-ASCII name (a volume
+// labelled in Japanese) became Latin-1 characters.  Gather the bytes and
+// read them as UTF-8 (the file system encoding); bytes that aren't UTF-8
+// are kept as Latin-1 characters, as before.
+static NSMutableString *stringFromDBusBytes(const unsigned char *bytes, int length)
+{
+  NSMutableData *data = [NSMutableData dataWithCapacity:length];
+  NSString *string;
+
+  for (int i = 0; i < length; i++) {
+    if (bytes[i] != 0) {  // the terminating NUL (all NULs were dropped)
+      [data appendBytes:&bytes[i] length:1];
+    }
+  }
+  string = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+  if (string == nil) {
+    string = [[NSString alloc] initWithData:data encoding:NSISOLatin1StringEncoding];
+  }
+  return [NSMutableString stringWithString:[string autorelease]];
+}
+
 // Is not recursive
 static id getBasicType(DBusMessageIter *iter)
 {
@@ -128,12 +151,16 @@ static id decodeDBusMessage(DBusMessageIter *iter, id result)
 
       dbus_message_iter_recurse(iter, &subiter);
       if (dbus_message_iter_get_arg_type(&subiter) == DBUS_TYPE_BYTE) {
-        subiterResult = [NSMutableString string];
+        const unsigned char *bytes = NULL;
+        int length = 0;
+
+        dbus_message_iter_get_fixed_array(&subiter, &bytes, &length);
+        subiterResult = stringFromDBusBytes(bytes, length);
         isBytesArray = YES;
       } else {
         subiterResult = [NSMutableArray array];
       }
-      while (dbus_message_iter_get_arg_type(&subiter) != DBUS_TYPE_INVALID) {
+      while (isBytesArray == NO && dbus_message_iter_get_arg_type(&subiter) != DBUS_TYPE_INVALID) {
         object = decodeDBusMessage(&subiter, nil);
         if (object) {
           if (isBytesArray != NO) {

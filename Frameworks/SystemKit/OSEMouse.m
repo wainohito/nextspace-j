@@ -55,11 +55,15 @@ NSString *OSEMouseCursorTheme = @"MouseCursorTheme";
   threshold = [self accelerationThreshold];
   doubleClickTime = [self doubleClickTime];
   wheelScrollLines = [self wheelScrollLines];
+  wheelControlScrollLines = [self wheelControlScrollLines];
   isMenuButtonEnabled = [self isMenuButtonEnabled];
   menuButtonEvent = [self menuButton];
 
-  [self saveToDefaults];
-  
+  // NEXTSPACE-J: nothing is written here.  It saved the values just read
+  // (the X server's acceleration and threshold among them) at every
+  // [OSEMouse new] -- Workspace, alert panels, Preferences at login --
+  // over the saved settings before they could be applied.
+
   return self;
 }
 
@@ -78,6 +82,8 @@ NSString *OSEMouseCursorTheme = @"MouseCursorTheme";
   NSInteger  accel;
 
   dpy = XOpenDisplay(NULL);
+  if (dpy == NULL) // NEXTSPACE-J: no X server: the X defaults
+    return 2;
   XGetPointerControl(dpy, &accel_numerator, &accel_denominator,
                      &accel_threshold);
   XCloseDisplay(dpy);
@@ -93,6 +99,8 @@ NSString *OSEMouseCursorTheme = @"MouseCursorTheme";
   OSEDefaults *defs = [OSEDefaults globalUserDefaults];
 
   dpy = XOpenDisplay(NULL);
+  if (dpy == NULL) // NEXTSPACE-J: no X server: the X default
+    return 4;
   XGetPointerControl(dpy, &accel_numerator, &accel_denominator,
                      &accel_threshold);
   XCloseDisplay(dpy);
@@ -102,22 +110,35 @@ NSString *OSEMouseCursorTheme = @"MouseCursorTheme";
 - (void)setAcceleration:(NSInteger)speed threshold:(NSInteger)pixels
 {
   Display    *dpy = XOpenDisplay(NULL);
-  NSInteger  accel_numerator, accel_denominator, threshold;
   BOOL       changeAcceleration = (speed > 0) ? YES : NO;
   BOOL       changeTreshold = (pixels > 0) ? YES : NO;
   OSEDefaults *defs = [OSEDefaults globalUserDefaults];
 
-  XChangePointerControl(dpy, changeAcceleration, changeTreshold,
-                        speed, 1, pixels);
-  XCloseDisplay(dpy);
+  if (dpy != NULL) { // NEXTSPACE-J: the defaults are saved without X too
+    XChangePointerControl(dpy, changeAcceleration, changeTreshold,
+                          speed, 1, pixels);
+    XCloseDisplay(dpy);
+  }
 
-  // NEXTSPACE
-  [defs setInteger:speed forKey:OSEMouseAcceleration];
+  // NEXTSPACE-J: save only what was changed (0 = keep: 0 was saved for it,
+  // and GSMouseMoveThreshold became 0), and keep the instance up to date
+  // (-saveToDefaults wrote the old values back)
+  if (changeAcceleration) {
+    acceleration = speed;
+    [defs setInteger:speed forKey:OSEMouseAcceleration];
+  }
+  if (changeTreshold) {
+    threshold = pixels;
+    [defs setInteger:pixels forKey:OSEMouseThreshold];
+  }
   [defs synchronize];
-
-  // GNUstep
-  [self _setGSDefaultsObject:[NSNumber numberWithInteger:pixels]
-                      forKey:@"GSMouseMoveThreshold"];
+  if (changeTreshold && pixels != [gsDefaults integerForKey:@"GSMouseMoveThreshold"]) {
+    [self _setGSDefaultsObject:[NSNumber numberWithInteger:pixels]
+                        forKey:@"GSMouseMoveThreshold"];
+    [[NSDistributedNotificationCenter defaultCenter]
+        postNotificationName:@"GSMouseOptionsDidChangeNotification"
+                      object:nil];
+  }
 }
 
 // Double click
@@ -198,14 +219,18 @@ NSString *OSEMouseCursorTheme = @"MouseCursorTheme";
 {
   NSInteger event;
   
-  event = [gsDefaults integerForKey:@"GSMouseScrollMultiplier"];
-  if (event == 0)
+  // NEXTSPACE-J: GSMenuButtonEvent (it read GSMouseScrollMultiplier, the
+  // wheel's lines, and MouseWheelScroll), else MenuButtonHand; the right
+  // button if neither is a mouse down event
+  event = [gsDefaults integerForKey:@"GSMenuButtonEvent"];
+  // (NSLeftMouseDown = 1, NSRightMouseDown = 3: AppKit isn't imported)
+  if (event != 1 && event != 3)
     {
-      event = [nxDefaults integerForKey:OSEMouseWheelScroll];
-      if (event == -1)
-        event = 3; // NSRightMouseDown
+      event = [nxDefaults integerForKey:OSEMouseMenuButtonHand];
+      if (event != 1 && event != 3)
+        event = 3;
     }
-  
+
   return event;
 }
 - (void)setMenuButtonEnabled:(BOOL)enabled
@@ -223,7 +248,9 @@ NSString *OSEMouseCursorTheme = @"MouseCursorTheme";
   unsigned int	mask;
     
   dpy = XOpenDisplay(NULL);
-  
+  if (dpy == NULL) // NEXTSPACE-J
+    return NSZeroPoint;
+
   root_window = RootWindow(dpy, DefaultScreen(dpy));
   XQueryPointer(dpy, root_window, &rwindow, &cwindow,
                 &root_x, &root_y, &win_x, &win_y, &mask);
@@ -255,9 +282,13 @@ NSString *OSEMouseCursorTheme = @"MouseCursorTheme";
   NSString	*themeName = nil;
   
   // XcursorSetTheme(dpy, "Blecurve");
-  themeName = [NSString stringWithCString:XcursorGetTheme(dpy)];
-  fprintf(stderr, "Cursor theme: %s\n", XcursorGetTheme(dpy));
-  XCloseDisplay(dpy);
+  // NEXTSPACE-J: no display or no Xcursor.theme gives NULL
+  if (dpy != NULL) {
+    const char *theme = XcursorGetTheme(dpy);
+    if (theme != NULL)
+      themeName = [NSString stringWithUTF8String:theme];
+    XCloseDisplay(dpy);
+  }
 
   return themeName;
 }
@@ -281,27 +312,10 @@ NSString *OSEMouseCursorTheme = @"MouseCursorTheme";
 {
   BOOL sendNotification = NO;
   
-  // Acceleration
-  if (acceleration != [nxDefaults integerForKey:OSEMouseAcceleration])
-    {
-      [nxDefaults setInteger:acceleration forKey:OSEMouseAcceleration];
-      [nxDefaults synchronize];
-    }
+  // NEXTSPACE-J: the acceleration and the threshold are saved by
+  // -setAcceleration:threshold: when they change (here they were written
+  // back from what -init read)
 
-  // Threshold
-  if (threshold != [nxDefaults integerForKey:OSEMouseThreshold])
-    {
-      [nxDefaults setInteger:threshold forKey:OSEMouseThreshold];
-      [nxDefaults synchronize];
-    }
-  if (threshold != [gsDefaults integerForKey:@"GSMouseMoveThreshold"])
-    {
-      [self _setGSDefaultsObject:[NSNumber numberWithInteger:threshold]
-                          forKey:@"GSMouseMoveThreshold"];
-      sendNotification = YES;
-    }
-  
-  // Double-Click Delay
   if (doubleClickTime != [gsDefaults integerForKey:@"GSDoubleClickTime"])
     {
       [self _setGSDefaultsObject:[NSNumber numberWithInteger:doubleClickTime]

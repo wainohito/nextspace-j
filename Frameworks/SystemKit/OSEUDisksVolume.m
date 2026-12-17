@@ -27,12 +27,21 @@
 
 @implementation OSEUDisksVolume
 
+// NEXTSPACE-J: a debugging aid: it wrote _Volume_* into the current
+// directory (the home folder) at every change.  Only with
+// --GNU-Debug=UDisksDump, into the temporary directory.
 - (void)_dumpProperties
 {
   NSString *fileName;
-  NSMutableDictionary *props = [_properties mutableCopy];
+  NSMutableDictionary *props;
 
-  fileName = [NSString stringWithFormat:@"_Volume_%@", [_objectPath lastPathComponent]];
+  if (!GSDebugSet(@"UDisksDump")) {
+    return;
+  }
+  props = [_properties mutableCopy];
+  fileName = [NSTemporaryDirectory()
+      stringByAppendingPathComponent:[NSString stringWithFormat:@"_Volume_%@",
+                                                                [_objectPath lastPathComponent]]];
   [props writeToFile:fileName atomically:YES];
   [props release];
 }
@@ -96,6 +105,8 @@
   if (properties.count > 0) {
     // Update/add properties
     NSMutableDictionary *currInterfaceProperties = _properties[interface];
+    // NEXTSPACE-J: where it was mounted, for the unmount notification
+    NSArray *oldMountPoints = [[currInterfaceProperties[@"MountPoints"] retain] autorelease];
     parsedProperties = [_udisksAdaptor _parsePropertiesSection:properties];
     if (currInterfaceProperties != nil) {
       // update properties
@@ -121,10 +132,23 @@
                               object:_udisksAdaptor
                             userInfo:@{@"MountPoint" : mps.firstObject}];
           } else {
+            // NEXTSPACE-J: unmounted outside (udisksctl unmount, Disk >
+            // Initialize...): tell where it was mounted, like an unmount
+            // done by the framework.  Without a known mount point: an
+            // empty userInfo, as before (Workspace then checks its icons).
+            NSMutableDictionary *info = [NSMutableDictionary dictionary];
+            if ([oldMountPoints isKindOfClass:[NSArray class]] && oldMountPoints.count > 0 &&
+                [oldMountPoints.firstObject isKindOfClass:[NSString class]] &&
+                [oldMountPoints.firstObject length] > 0) {
+              info[@"MountPoint"] = oldMountPoints.firstObject;
+              if ([self UNIXDevice]) {
+                info[@"UNIXDevice"] = [self UNIXDevice];
+              }
+            }
             [[NSNotificationCenter defaultCenter]
                 postNotificationName:OSEMediaVolumeDidUnmountNotification
                               object:_udisksAdaptor
-                            userInfo:@{}];
+                            userInfo:info];
           }
         }
       }

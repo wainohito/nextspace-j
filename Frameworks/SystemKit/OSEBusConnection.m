@@ -328,7 +328,9 @@ static DBusHandlerResult _dbus_signal_handler_func(DBusConnection *connection, D
   NSDebugLLog(@"DBus", @"Searching for %s observer", CFStringGetCStringPtr(observerKey, kCFStringEncodingUTF8));
   observersList = CFDictionaryGetValue(signalObservers, observerKey);
 
-  if (observersList != NULL & (observersCount = CFArrayGetCount(observersList)) > 0) {
+  // NEXTSPACE-J: && (with & CFArrayGetCount(NULL) was called and crashed:
+  // Workspace, on a signal nobody observes, e.g. after an outside mount)
+  if (observersList != NULL && (observersCount = CFArrayGetCount(observersList)) > 0) {
     NSDebugLLog(@"DBus", @"Observers count for %s is %li",
                 CFStringGetCStringPtr(observerKey, kCFStringEncodingUTF8), observersCount);
     for (CFIndex i = 0; i < observersCount; i++) {
