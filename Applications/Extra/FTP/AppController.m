@@ -684,7 +684,7 @@ static void fitButtonsKeepRight(NSView *view)
 
       nameGetter = [[GetNameController alloc] init];
       [nameGetter setName:[fileEl name]];
-      [nameGetter setTitle:@"Rename"];
+      [nameGetter setTitle:_(@"Rename")];
       [nameGetter setMessage:@"Rename"];
 
       alertReturn = [nameGetter runAsModal];
@@ -717,7 +717,7 @@ static void fitButtonsKeepRight(NSView *view)
     
       nameGetter = [[GetNameController alloc] init];
       [nameGetter setName:[fileEl name]];
-      [nameGetter setTitle:@"Rename"];
+      [nameGetter setTitle:_(@"Rename")];
       [nameGetter setMessage:@"Rename"];
     
       alertReturn = [nameGetter runAsModal];
@@ -741,7 +741,7 @@ static void fitButtonsKeepRight(NSView *view)
   
   nameGetter = [[GetNameController alloc] init];
   [nameGetter setName:@"New Folder"];
-  [nameGetter setTitle:@"New Folder"];
+  [nameGetter setTitle:_(@"New Folder")];
   [nameGetter setMessage:@"New Folder"];
   
   alertReturn = [nameGetter runAsModal];
@@ -776,7 +776,7 @@ static void fitButtonsKeepRight(NSView *view)
   
   nameGetter = [[GetNameController alloc] init];
   [nameGetter setName:@"New Folder"];
-  [nameGetter setTitle:@"New Folder"];
+  [nameGetter setTitle:_(@"New Folder")];
   [nameGetter setMessage:@"New Folder"];
   
   alertReturn = [nameGetter runAsModal];
@@ -920,7 +920,7 @@ static void fitButtonsKeepRight(NSView *view)
   [ftp disconnect];
   [mainWin setTitle:@"FTP"];
   [remotePath removeAllItems];
-  [remotePath addItemWithTitle:@"Remote View"];
+  [remotePath addItemWithTitle:NSLocalizedString(@"remote view", @"remote view")];
   [remoteTableData clear];
   [remoteView reloadData];
   [self setThreadRunningState:NO];
@@ -1037,7 +1037,7 @@ static void fitButtonsKeepRight(NSView *view)
   [[connAddress stringValue] getCString:tempStr];
   if ([ftp connect:[connPort intValue] :tempStr] < 0)
     {
-      NSRunAlertPanel(@"Error", @"Connection failed.\nCheck that you typed the host name correctly.", @"Ok", nil, nil);
+      NSRunAlertPanel(_(@"Error"), _(@"Connection failed.\nCheck that you typed the host name correctly."), _(@"Ok"), nil, nil);
       NSLog(@"connection failed in connectConn");
       return;
     }
@@ -1053,7 +1053,7 @@ static void fitButtonsKeepRight(NSView *view)
     }
   if ([ftp authenticate:u :p] < 0)
     {
-      NSRunAlertPanel(@"Error", @"Authentication failed.\nCheck that your username and password are correct.", @"Ok", nil, nil);
+      NSRunAlertPanel(_(@"Error"), _(@"Authentication failed.\nCheck that your username and password are correct."), _(@"Ok"), nil, nil);
       NSLog(@"authentication failed.");
       return;
     }
@@ -1096,7 +1096,7 @@ static void fitButtonsKeepRight(NSView *view)
 - (void)showAlertDialog:(NSString *)message
 {
   [message retain];
-  NSRunAlertPanel(@"Attention", message, @"Ok", nil, nil);
+  NSRunAlertPanel(_(@"Attention"), message, _(@"Ok"), nil, nil);
   [message release];
 }
 

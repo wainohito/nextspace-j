@@ -481,7 +481,7 @@ int getChar(streamStruct* ss)
     replyCode = [self readReply:&reply];
     NSLog(@"%d reply is %@: ", replyCode, [reply objectAtIndex:0]);
 
-    if(replyCode != 150)
+    if(replyCode != 150 && replyCode != 125)
       {
 	if (replyCode >= 400)
 	  {
@@ -490,7 +490,7 @@ int getChar(streamStruct* ss)
 	  }
 	else
 	  {
-	    [controller showAlertDialog:@"Unexpected server error."];
+	    [controller showAlertDialog:_(@"Unexpected server error.")];
 	    NSLog(@"Unexpected condition in retrieve");
 	  }
         return NO; /* we have an error or some unexpected condition */
@@ -505,7 +505,7 @@ int getChar(streamStruct* ss)
 	   and extract the transfer size */
 	s = [reply objectAtIndex:0];
 	bytesR = [s rangeOfString:@")" options:NSBackwardsSearch];
-	if (bytesR.location > 0)
+	if (bytesR.location != NSNotFound)
 	  {
 	    NSRange leftParR;
 	    NSString *sizeString;
@@ -514,9 +514,9 @@ int getChar(streamStruct* ss)
 
 	    NSLog(@"recognized a 150 response, looking for size in: %@", s);
 	    leftParR = [s rangeOfString:@"(" options:NSBackwardsSearch];
-	    if (leftParR.location > 0)
+	    if (leftParR.location != NSNotFound && leftParR.location < bytesR.location)
 	      {
-		sizeString = [s substringWithRange:NSMakeRange(leftParR.location+1, bytesR.location-leftParR.location)];
+		sizeString = [s substringWithRange:NSMakeRange(leftParR.location+1, bytesR.location-leftParR.location-1)];
 	        [[NSScanner scannerWithString: sizeString] scanLongLong:&tempLL];
 		NSLog(@"parsed response size from %@ is %lld", sizeString, tempLL);
 		if (tempLL > 0)
@@ -534,14 +534,14 @@ int getChar(streamStruct* ss)
     
     if ([self initDataStream] < 0)
     {
-        [controller showAlertDialog:@"Unexpected connection error."];
+        [controller showAlertDialog:_(@"Unexpected connection error.")];
         return NO;
     }
     
     localFileStream = fopen([localPath cString], "wb");
     if (localFileStream == NULL)
     {
-        [controller showAlertDialog:@"Opening of local file failed.\nCheck permissions and free space."];
+        [controller showAlertDialog:_(@"Opening of local file failed.\nCheck permissions and free space.")];
         perror("local fopen failed");
         return NO;
     }
@@ -664,7 +664,7 @@ int getChar(streamStruct* ss)
 
     if ([self initDataConn] < 0)
     {
-        [controller showAlertDialog:@"Error initiating the Data Connection."];
+        [controller showAlertDialog:_(@"Error initiating the Data Connection.")];
         NSLog(@"error initiating data connection, storeFile");
         return NO;
     }
@@ -686,7 +686,7 @@ int getChar(streamStruct* ss)
     
     if ([self initDataStream] < 0)
     {
-        [controller showAlertDialog:@"Unexpected connection error."];
+        [controller showAlertDialog:_(@"Unexpected connection error.")];
         return NO;
     }
 
@@ -694,7 +694,7 @@ int getChar(streamStruct* ss)
     localFileStream = fopen([localPath cString], "rb");
     if (localFileStream == NULL)
     {
-        [controller showAlertDialog:@"Opening of local file failed.\nCheck permissions."];
+        [controller showAlertDialog:_(@"Opening of local file failed.\nCheck permissions.")];
         perror("local fopen failed");
         return NO;
     }
@@ -1205,7 +1205,7 @@ int getChar(streamStruct* ss)
         return nil;
 
     transferSize = 0;
-    [controller setTransferBegin:@"Listing" :transferSize];
+    [controller setTransferBegin:_(@"Listing") :transferSize];
     /* read the directory listing, each line being CR-LF terminated */
     state = READ;
     readBytes = 0;

@@ -56,8 +56,6 @@ NSComparisonResult compareFileStructs(id e1, id e2, void *context)
 
 - (void)initData:(NSArray *)fnames
 {
-  sortByIdent = nil;
-  
   if (fileStructs)
     {
       [fileStructs release];
@@ -67,7 +65,9 @@ NSComparisonResult compareFileStructs(id e1, id e2, void *context)
   sortedArray = [[NSMutableArray arrayWithCapacity: [fileStructs count]] retain];
   [self generateSortedArray];
 
-  sortOrder = undefined;
+  /* keep the order chosen by the user (by name, ascending at start) */
+  if (sortOrder != undefined)
+    [sortedArray sortUsingFunction:compareFileStructs context:&sortOrder];
 }
 
 - (void)dealloc
