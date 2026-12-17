@@ -55,6 +55,8 @@
 - (NSWindow*) window;
 
 - (IBAction) play:(id) sender;
+- (IBAction) previousFile:(id) sender;
+- (IBAction) nextFile:(id) sender;
 
 @end
 

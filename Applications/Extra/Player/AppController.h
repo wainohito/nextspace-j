@@ -37,6 +37,8 @@
 
 - (void) showPrefPanel: (id)sender;
 - (void) play:(id) sender;
+- (NSArray*) mediaExtensions;
+- (void) openFileNamed:(NSString*) fileName;
 
 @end
 

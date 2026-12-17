@@ -28,8 +28,10 @@
 - (id) init
 {
   self = [super init];
-  videoExtensions = [[NSArray arrayWithObjects:@"mp4", @"m4v", @"ogv", @"mkv", nil] retain];
-  audioExtensions = [[NSArray arrayWithObjects:@"mp3", @"au", @"snd", @"pls", @"wav", nil] retain];
+  videoExtensions = [[NSArray arrayWithObjects:@"mp4", @"m4v", @"ogv", @"mkv",
+                       @"webm", @"avi", @"mov", @"mpg", @"mpeg", nil] retain];
+  audioExtensions = [[NSArray arrayWithObjects:@"mp3", @"au", @"snd", @"pls", @"wav",
+                       @"ogg", @"oga", @"opus", @"flac", @"m4a", @"aac", nil] retain];
 
   return self;
 }
@@ -48,6 +50,16 @@
     }
   }
   return ls;
+}
+
+- (NSArray*) mediaExtensions
+{
+  return [videoExtensions arrayByAddingObjectsFromArray:audioExtensions];
+}
+
+- (void) openFileNamed:(NSString*) fileName
+{
+  [self application:NSApp openFile:fileName];
 }
 
 - (MediaDocument*) currentDocument 
@@ -70,6 +82,20 @@
   [controlView setNeedsDisplay:YES];
 
   [self performSelector:@selector(checkStatus) withObject:nil afterDelay:0.5];
+
+  // there are no preferences: remove the empty menu item
+  {
+    NSMenu *menu = [NSApp mainMenu];
+    NSInteger i, j;
+    for (i = 0; i < [menu numberOfItems]; i++) {
+      NSMenu *sub = [[menu itemAtIndex:i] submenu];
+      for (j = [sub numberOfItems] - 1; j >= 0; j--) {
+        if ([[sub itemAtIndex:j] action] == @selector(showPrefPanel:)) {
+          [sub removeItemAtIndex:j];
+        }
+      }
+    }
+  }
 }
 
 - (BOOL) applicationShouldTerminate: (id)sender
@@ -110,8 +136,9 @@
 - (BOOL) application: (NSApplication *)application
             openFile: (NSString *)fileName {
 
-  NSString* ext = [fileName pathExtension];
-  if ([[NSUserDefaults standardUserDefaults] boolForKey:@"reuse_window"]) {
+  NSString* ext = [[fileName pathExtension] lowercaseString];
+  if ([[NSUserDefaults standardUserDefaults] boolForKey:@"reuse_window"]
+      && [[self mediaExtensions] containsObject:ext]) {
     [[[self currentDocument] window] close];
   }
 
@@ -127,10 +154,12 @@
   }
   else {
     [controlPlayButton setIntValue:0];
-    NSLog(@"unable to open %@", fileName);
+    NSRunAlertPanel(_(@"Player"), _(@"Player cannot play %@."),
+                    _(@"OK"), nil, nil, [fileName lastPathComponent]);
+    return NO;
   }
   
-  return NO;
+  return YES;
 }
 
 - (void) checkStatus {

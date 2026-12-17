@@ -62,6 +62,72 @@
 	    );
 	},
 	{
+	    NSIcon = "file_au.tiff";
+	    NSUnixExtensions = (
+		ogg
+	    );
+	},
+	{
+	    NSIcon = "file_au.tiff";
+	    NSUnixExtensions = (
+		oga
+	    );
+	},
+	{
+	    NSIcon = "file_au.tiff";
+	    NSUnixExtensions = (
+		opus
+	    );
+	},
+	{
+	    NSIcon = "file_au.tiff";
+	    NSUnixExtensions = (
+		flac
+	    );
+	},
+	{
+	    NSIcon = "file_au.tiff";
+	    NSUnixExtensions = (
+		m4a
+	    );
+	},
+	{
+	    NSIcon = "file_au.tiff";
+	    NSUnixExtensions = (
+		aac
+	    );
+	},
+	{
+	    NSIcon = "file_video.tiff";
+	    NSUnixExtensions = (
+		webm
+	    );
+	},
+	{
+	    NSIcon = "file_video.tiff";
+	    NSUnixExtensions = (
+		avi
+	    );
+	},
+	{
+	    NSIcon = "file_video.tiff";
+	    NSUnixExtensions = (
+		mov
+	    );
+	},
+	{
+	    NSIcon = "file_video.tiff";
+	    NSUnixExtensions = (
+		mpg
+	    );
+	},
+	{
+	    NSIcon = "file_video.tiff";
+	    NSUnixExtensions = (
+		mpeg
+	    );
+	},
+	{
 	    NSIcon = "file_video.tiff";
 	    NSUnixExtensions = (
 		mkv

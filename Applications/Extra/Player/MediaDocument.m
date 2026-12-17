@@ -102,12 +102,12 @@
   if (running) {
     [playButton setEnabled:YES];
     if (playing) {
-      [playButton setTitle:@"Stop"];
-      [statusField setStringValue:@"Playing"];
+      [playButton setTitle:_(@"Stop")];
+      [statusField setStringValue:_(@"Playing")];
     }
     else {
-      [statusField setStringValue:@"Stopped"];
-      [playButton setTitle:@"Play"];
+      [statusField setStringValue:_(@"Stopped")];
+      [playButton setTitle:_(@"Play")];
     }
     if (len > 0) {
       [locationSlider setMaxValue:(float)len];
@@ -122,8 +122,78 @@
 - (void) makeWindow {
   [NSBundle loadNibNamed:@"MediaDocument" owner:self];
   [window setFrameAutosaveName:@"media_window"];
+  [self connectPrevNextButtons];
   
   [window makeKeyAndOrderFront:self];
+}
+
+// The Prev and Next buttons of MediaDocument.gorm have no outlets:
+// connect them by position (left one is Prev).
+- (void) connectPrevNextButtons {
+  NSMutableArray* buttons = [NSMutableArray array];
+  NSEnumerator* en = [[[window contentView] subviews] objectEnumerator];
+  NSView* v;
+
+  while ((v = [en nextObject])) {
+    if ([v isKindOfClass:[NSButton class]] && v != playButton && [(NSButton*)v action] == NULL) {
+      [buttons addObject:v];
+    }
+  }
+  if ([buttons count] != 2) return;
+
+  NSButton* a = [buttons objectAtIndex:0];
+  NSButton* b = [buttons objectAtIndex:1];
+  if (NSMinX([a frame]) > NSMinX([b frame])) {
+    NSButton* t = a; a = b; b = t;
+  }
+  [a setTarget:self];
+  [a setAction:@selector(previousFile:)];
+  [b setTarget:self];
+  [b setAction:@selector(nextFile:)];
+}
+
+// the file before (dir < 0) or after (dir > 0) mediaFile in its folder
+- (NSString*) siblingFile:(NSInteger) dir {
+  if (!mediaFile) return nil;
+
+  NSString* folder = [mediaFile stringByDeletingLastPathComponent];
+  NSArray* exts = [[NSApp delegate] mediaExtensions];
+  NSMutableArray* files = [NSMutableArray array];
+  NSEnumerator* en = [[[NSFileManager defaultManager] directoryContentsAtPath:folder] objectEnumerator];
+  NSString* name;
+
+  while ((name = [en nextObject])) {
+    if ([name hasPrefix:@"."]) continue;
+    if ([exts containsObject:[[name pathExtension] lowercaseString]]) {
+      [files addObject:name];
+    }
+  }
+  [files sortUsingSelector:@selector(caseInsensitiveCompare:)];
+
+  NSInteger i = [files indexOfObject:[mediaFile lastPathComponent]];
+  if (i == NSNotFound) return nil;
+  i += dir;
+  if (i < 0 || i >= [files count]) return nil;
+
+  return [folder stringByAppendingPathComponent:[files objectAtIndex:i]];
+}
+
+- (void) openSibling:(NSInteger) dir {
+  NSString* file = [self siblingFile:dir];
+  if (!file) {
+    NSBeep();
+    return;
+  }
+  [[NSApp delegate] performSelector:@selector(openFileNamed:) withObject:file afterDelay:0.0];
+  [window close];
+}
+
+- (IBAction) previousFile:(id) sender {
+  [self openSibling:-1];
+}
+
+- (IBAction) nextFile:(id) sender {
+  [self openSibling:1];
 }
 
 - (void) execTask {
