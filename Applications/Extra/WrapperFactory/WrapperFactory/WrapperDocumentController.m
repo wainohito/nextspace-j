@@ -31,6 +31,129 @@
 @end
 
 
+/*
+ * Most labels of WrapperDocument.gorm (box titles, table headers, labels and
+ * pop-up items inside the tab views) are not exported by gormtool, so the
+ * Japanese nib keeps them in English: translate them here from
+ * Localizable.strings.  The pop-up buttons are read by tag, never by title.
+ */
+static NSString *WFLocalized(NSString *s)
+{
+    if ( [s length] == 0 ) {
+        return s;
+    }
+    return [[NSBundle mainBundle] localizedStringForKey: s value: s table: nil];
+}
+
+// The nib strings translated by WFLocalizeView(), listed here so that
+// Localization/Japanese/make-lproj.py puts them into Localizable.strings.
+static __attribute__((unused)) void WFNibStrings(void)
+{
+    (void)_(@"Event");
+    (void)_(@"Action");
+    (void)_(@"Shell");
+    (void)_(@"File types");
+    (void)_(@"Extensions");
+    (void)_(@"Filter");
+    (void)_(@"Icon");
+    (void)_(@"AppIcon");
+    (void)_(@"Input - file path passed to the script");
+    (void)_(@"Output - write result to STDOUT");
+    (void)_(@"Return Type");
+    (void)_(@"NOTE: the following env will be passed to the filter script GSFILTER_RETURN_TYPE, GSFILTER_SEND_FILE_EXT");
+    (void)_(@"Menu Title");
+    (void)_(@"Receives Data as");
+    (void)_(@"Returns data as");
+    (void)_(@"Open Nib File");
+    (void)_(@"Add");
+    (void)_(@"Remove");
+    (void)_(@"Name");
+    (void)_(@"None");
+    (void)_(@"Start Application");
+    (void)_(@"Start Application and Open Files");
+    (void)_(@"Open Files in Running Application");
+    (void)_(@"Activate Running Application");
+    (void)_(@"Filter File Content ");
+    (void)_(@"Run Shell Script");
+    (void)_(@"Do Nothing");
+    (void)_(@"Show Error Dialog");
+    (void)_(@"Text from stdin");
+    (void)_(@"Filename as argument");
+    (void)_(@"Text to stdout");
+    (void)_(@"RTF to stdout");
+    (void)_(@"PDF to stdout ");
+    (void)_(@"TIFF to stdout");
+}
+
+static void WFLocalizeView(NSView *view)
+{
+    NSEnumerator *e;
+    id sub;
+
+    if ( [view isKindOfClass: [NSPopUpButton class]] ) {
+        NSPopUpButton *popUp = (NSPopUpButton *)view;
+        NSInteger i;
+        for ( i = 0; i < [popUp numberOfItems]; i++ ) {
+            NSMenuItem *item = (NSMenuItem *)[popUp itemAtIndex: i];
+            [item setTitle: WFLocalized([item title])];
+        }
+        [popUp synchronizeTitleAndSelectedItem];
+    }
+    else if ( [view isKindOfClass: [NSButton class]] ) {
+        NSButton *button = (NSButton *)view;
+        NSRect r = [button frame];
+        CGFloat w;
+        [button setTitle: WFLocalized([button title])];
+        // Check boxes: widen to the left (they are right aligned).
+        w = [[button cell] cellSize].width;
+        if ( [button imagePosition] != NSNoImage && w > NSWidth(r) ) {
+            r.origin.x = NSMaxX(r) - w;
+            r.size.width = w;
+            [button setFrame: r];
+        }
+    }
+    else if ( [view isKindOfClass: [NSTextField class]] ) {
+        NSTextField *field = (NSTextField *)view;
+        if ( ![field isEditable] ) {
+            NSRect r = [field frame];
+            CGFloat w, maxW;
+            [field setStringValue: WFLocalized([field stringValue])];
+            // Let a label that is too narrow grow to the right edge of its box.
+            w = [[field cell] cellSize].width;
+            maxW = NSWidth([[field superview] bounds]) - NSMinX(r) - 8;
+            if ( w > NSWidth(r) && [field alignment] != NSRightTextAlignment ) {
+                r.size.width = MIN(w, maxW);
+                [field setFrame: r];
+            }
+        }
+    }
+    else if ( [view isKindOfClass: [NSBox class]] ) {
+        [(NSBox *)view setTitle: WFLocalized([(NSBox *)view title])];
+    }
+    else if ( [view isKindOfClass: [NSTableView class]] ) {
+        e = [[(NSTableView *)view tableColumns] objectEnumerator];
+        while ( (sub = [e nextObject]) ) {
+            [[sub headerCell] setStringValue: WFLocalized([[sub headerCell] stringValue])];
+        }
+    }
+    else if ( [view isKindOfClass: [NSTabView class]] ) {
+        e = [[(NSTabView *)view tabViewItems] objectEnumerator];
+        while ( (sub = [e nextObject]) ) {
+            [sub setLabel: WFLocalized([sub label])];
+            if ( [sub view] ) {
+                WFLocalizeView([sub view]);
+            }
+        }
+        return;
+    }
+
+    e = [[view subviews] objectEnumerator];
+    while ( (sub = [e nextObject]) ) {
+        WFLocalizeView(sub);
+    }
+}
+
+
 @implementation WrapperDocumentController
 
 - (id)init
@@ -56,6 +179,8 @@
 //     }
 //    [self setCurrentScriptId: StartScript];
 //
+
+    WFLocalizeView([[userInterface window] contentView]);
 
     [userInterface setState: [document userInterface]];
 

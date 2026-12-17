@@ -72,7 +72,7 @@ static NSString *NameColumnId = @"NameColumn";
     // name column
     c = AUTORELEASE([[NSTableColumn alloc] initWithIdentifier: NameColumnId]);
     [c setResizable: YES];
-    [[c headerCell] setStringValue: _(@"Type Name")];
+    [[c headerCell] setStringValue: _(@"Services")];
     [tableView addTableColumn: c];
 
     [tableView setAutoresizesAllColumnsToFit: NO];
