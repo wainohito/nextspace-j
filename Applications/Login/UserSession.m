@@ -127,6 +127,28 @@
   // For CoreFoundation dynamic loading of CFNetwork
   setenv("CFNETWORK_LIBRARY_PATH", "/usr/NextSpace/lib/libCFNetwork.so", 1);
 
+  // NEXTSPACE-J: GNUstep applications take the user's time zone from the
+  // "Local Time Zone" default (Preferences > Date & Time); other programs
+  // (dockapps, X clients) follow the system's, /etc/localtime.  When they
+  // differ, give the user's zone to the session as TZ.
+  unsetenv("TZ");
+  {
+    NSString *path = [NSString
+        stringWithFormat:@"%s/Library/Preferences/NSGlobalDomain.plist", user->pw_dir];
+    id zone = [[NSDictionary dictionaryWithContentsOfFile:path] objectForKey:@"Local Time Zone"];
+    NSString *link =
+        [[NSFileManager defaultManager] pathContentOfSymbolicLinkAtPath:@"/etc/localtime"];
+    NSRange r = link ? [link rangeOfString:@"zoneinfo/"] : NSMakeRange(NSNotFound, 0);
+    NSString *system = (r.location != NSNotFound) ? [link substringFromIndex:NSMaxRange(r)] : nil;
+
+    if ([zone isKindOfClass:[NSString class]] && [zone length] > 0 &&
+        [zone rangeOfString:@".."].location == NSNotFound && ![zone isEqualToString:system] &&
+        [[NSFileManager defaultManager]
+            fileExistsAtPath:[@"/usr/share/zoneinfo" stringByAppendingPathComponent:zone]]) {
+      setenv("TZ", [zone UTF8String], 1);
+    }
+  }
+
   // [self _setupSessionLog];
   setenv("NS_LOGFILE", [_sessionLog cString], 1);
 

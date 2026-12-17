@@ -19,9 +19,20 @@ if [ -x /Library/bin/defaults ];then
     defaults read NSGlobalDomain "Local Time Zone" 2>&1 > /dev/null
     if [ $? -ne 0 ]; then
         echo "Updating 'Local Time Zone' preference..."
-        TZ=`/usr/bin/env -i stat --printf "%N\n" /etc/localtime |sed "s,.*-> '.*/zoneinfo/\([^']*\)',\1,"`
-        defaults write NSGlobalDomain "Local Time Zone" $TZ
+        _ns_tz=`/usr/bin/env -i stat --printf "%N\n" /etc/localtime |sed "s,.*-> '.*/zoneinfo/\([^']*\)',\1,"`
+        defaults write NSGlobalDomain "Local Time Zone" $_ns_tz
     fi
+    # NEXTSPACE-J: programs that do not read the GNUstep defaults (dockapps,
+    # shells, date) follow the system zone, /etc/localtime.  When the user's
+    # zone (Preferences > Date & Time) differs from it, give it to them as TZ.
+    if [ -z "$TZ" ]; then
+        _ns_tz=`defaults read NSGlobalDomain "Local Time Zone" 2>/dev/null | awk '{print $NF}'`
+        _ns_sys=`readlink -f /etc/localtime | sed -n 's,.*/zoneinfo/,,p'`
+        if [ -n "$_ns_tz" ] && [ "$_ns_tz" != "$_ns_sys" ] && [ -f "/usr/share/zoneinfo/$_ns_tz" ]; then
+            export TZ="$_ns_tz"
+        fi
+    fi
+    unset _ns_tz _ns_sys
 fi
 export LC_CTYPE=$LANG
 ### NSString encoding should be determined from system locale
