@@ -262,13 +262,13 @@ static NSMutableDictionary* existingDictionaries;
   if (entry != nil) {
     
     [defWriter writeHeadline:
-		 [NSString stringWithFormat: @"From %@ (local):", fullName]];
+		 [NSString stringWithFormat: _(@"From %@ (local):"), fullName]];
     
     [defWriter writeLine: entry];
     
   } else {
     [defWriter writeHeadline:
-		 [NSString stringWithFormat: @"No results from %@", self]];
+		 [NSString stringWithFormat: _(@"No results from %@"), self]];
   }
 }
 

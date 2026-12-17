@@ -71,7 +71,6 @@
   [self foundDictionary: dict];
   [dict release];
   
-  NSLog(@"rescanned: %@", _dictionaries);
   
   [_tableView reloadData];
   //[_tableView setNeedsDisplay: YES];
@@ -117,11 +116,13 @@
         [self searchInDirectory:
             [[searchPaths objectAtIndex: i] stringByAppendingPathComponent:@"DictionaryReader/Dictionaries"]];
     }
+
+    /* the Jargon File shipped inside the application (Resources/jargon.dict) */
+    [self searchInDirectory: [[NSBundle mainBundle] resourcePath]];
 }
 
 -(void) searchInDirectory: (NSString*) dirName;
 {
-    NSLog(@"search dir %@", dirName);
     NSFileManager* manager = [NSFileManager defaultManager];
     NSArray* files = [manager directoryContentsAtPath: dirName];
     
@@ -264,6 +265,13 @@ objectValueForTableColumn: (NSTableColumn *)aTableColumn
     [cell setTitle: @""];
     
     [cell setButtonType: NSSwitchButton];
+
+    [[[_tableView tableColumnWithIdentifier: @"active"] headerCell]
+      setStringValue: _(@"Active")];
+    [[[_tableView tableColumnWithIdentifier: @"name"] headerCell]
+      setStringValue: _(@"Name")];
+    [[[_tableView tableColumnWithIdentifier: @"location"] headerCell]
+      setStringValue: _(@"Location")];
 }
 
 @end

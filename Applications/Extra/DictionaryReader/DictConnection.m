@@ -148,7 +148,7 @@
   
   if ([answer hasPrefix: @"552"]) { // word not found
     [defWriter writeHeadline:
-		 [NSString stringWithFormat: @"No results from %@", self]];
+		 [NSString stringWithFormat: _(@"No results from %@"), self]];
   } else if ([answer hasPrefix: @"550"]) {
     [self
       showError: [NSString stringWithFormat: @"Invalid database: %@", aDict]];
@@ -158,7 +158,7 @@
       answer = [reader readLineAndRetry];
       if ([answer hasPrefix: @"151"]) {
 	[defWriter writeHeadline:
-		     [NSString stringWithFormat: @"From %@:",
+		     [NSString stringWithFormat: _(@"From %@:"),
 			       [answer dictLineComponent: 3]]
 	 ];
 	
@@ -304,7 +304,7 @@
 
 -(NSString*) description
 {
-  return [NSString stringWithFormat: @"Dictionary at %@", host];
+  return [NSString stringWithFormat: _(@"Dictionary at %@"), [host name]];
 }
 
 @end

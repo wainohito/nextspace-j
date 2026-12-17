@@ -287,7 +287,7 @@ NSDictionary* normalAttributes;
 -(void)loadDictionaries {
     id dict;
     
-    [self updateStatus:@"loading dictionaries"];
+    [self updateStatus:_(@"loading dictionaries...")];
 
     if (dictionaries) {
       [dictionaries release];
@@ -306,10 +306,12 @@ NSDictionary* normalAttributes;
                 [DictionaryHandle dictionaryFromPropertyList: [plist objectAtIndex: i]];
             [dict setDefinitionWriter: self];
             [dictionaries addObject: dict];
-            NSLog(@" *** Added %@", dict);
         }
-        NSLog(@" *** result: %@", dictionaries);
-    } else {
+    }
+
+    if ([dictionaries count] == 0) {
+        /* first start, or an empty list was saved: use the dictionaries
+           installed on the system, the bundled Jargon File and dict.org */
 #ifdef PREDEFINED_DICTIONARIES // predefined dictionaries
         // create local dictionary object
         dict = [[LocalDictionary alloc] initWithResourceName: @"jargon"];
@@ -325,8 +327,7 @@ NSDictionary* normalAttributes;
 #endif // end remote dictionaries block
 #endif // end predefined dictionaries
          
-        NSLog(@"starting for the first time, rescanning all standard dicts");
-        [self updateStatus:@"rescanning dictionaries..."];
+        [self updateStatus:_(@"rescanning dictionaries...")];
         [[Preferences shared] rescanDictionaries:nil];
     }
 
@@ -334,7 +335,6 @@ NSDictionary* normalAttributes;
 }
  
 -(void)updateStatus:(NSString*) str {
-  NSLog(@"status %@", str);
 
   [searchStatusField setStringValue:str];
   NSDate* limit = [NSDate dateWithTimeIntervalSinceNow:0.1];
@@ -371,9 +371,9 @@ NSDictionary* normalAttributes;
       }
     NS_HANDLER
       {
-	NSRunAlertPanel(@"Link click failed!",
+	NSRunAlertPanel(_(@"Link click failed!"),
 			[localException reason],
-			@"Oh no!", nil, nil);
+			_(@"OK"), nil, nil);
 	return NO;
       }
     NS_ENDHANDLER;
@@ -450,9 +450,9 @@ NSDictionary* normalAttributes;
     [searchStringControl setStringValue: aWord];
   }
   
-  [self updateStatus:@"searching..."];
+  [self updateStatus:_(@"searching...")];
   [dictionaryContentWindow setTitle:
-         [NSString stringWithFormat:@"Dictionary: searching for %@", aWord]];
+         [NSString stringWithFormat:_(@"Dictionary: searching for %@"), aWord]];
 
   // We need space for new content
   [self clearResults];
@@ -466,7 +466,7 @@ NSDictionary* normalAttributes;
     if ([dict isActive]) {
         NS_DURING
           {
-            [self updateStatus:[NSString stringWithFormat:@"searching %@...", [dict name]]];
+            [self updateStatus:[NSString stringWithFormat:_(@"searching %@..."), [dict name]]];
 
 	    [dict open];
 	    [dict sendClientString: @"GNUstep DictionaryReader.app"];
@@ -475,15 +475,15 @@ NSDictionary* normalAttributes;
           }
         NS_HANDLER
           {
-            [self updateStatus:@"error"];
+            [self updateStatus:_(@"error")];
 	    NSRunAlertPanel
 	      (
-	       @"Word definition failed.",
+	       _(@"Word definition failed."),
 	       [NSString
 	         stringWithFormat:
-	           @"The definition of %@ failed because of this exception:\n%@",
+	           _(@"The definition of %@ failed because of this exception:\n%@"),
 	         aWord, [localException reason]],
-	       @"Argh", nil, nil);
+	       _(@"OK"), nil, nil);
           }
         NS_ENDHANDLER;
     }
@@ -494,7 +494,7 @@ NSDictionary* normalAttributes;
   
   [self updateStatus:@""];
   [dictionaryContentWindow setTitle:
-         [NSString stringWithFormat:@"Dictionary: %@", aWord]];
+         [NSString stringWithFormat:_(@"Dictionary: %@"), aWord]];
 
   [self updateGUI];
 }
@@ -513,7 +513,13 @@ NSDictionary* normalAttributes;
 -(void) applicationWillTerminate: (NSNotification*) theNotification
 {
     int i;
-    NSMutableArray* mut = [NSMutableArray arrayWithCapacity: [dictionaries count]];
+    NSMutableArray* mut;
+
+    /* the list was never loaded (no word looked up): keep the saved one */
+    if (dictionaries == nil)
+        return;
+
+    mut = [NSMutableArray arrayWithCapacity: [dictionaries count]];
     
     for (i=0; i<[dictionaries count]; i++) {
         [mut addObject: [[dictionaries objectAtIndex: i] shortPropertyList]];
