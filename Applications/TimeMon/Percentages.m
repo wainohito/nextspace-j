@@ -89,10 +89,48 @@
   [bp stroke];
 }
 
+// NEXTSPACE-J: the info panel's "All Rights Reserved." field is too narrow
+// and gets clipped to "All Rights". Widen it to the left so the whole
+// notice fits, keeping its right edge.
+static void _fixRightsField(NSView *view)
+{
+  for (NSView *v in [view subviews]) {
+    if ([v isKindOfClass:[NSTextField class]] &&
+        [[(NSTextField *)v stringValue] hasPrefix:@"All Rights"]) {
+      NSTextField *f = (NSTextField *)v;
+      NSRect frame = [f frame];
+      CGFloat need = [[f cell] cellSize].width + 2;
+      if (need > frame.size.width) {
+        CGFloat grow = need - frame.size.width;
+        frame.origin.x = MAX(0, frame.origin.x - grow);
+        frame.size.width = need;
+        [f setAlignment:NSRightTextAlignment];
+        [f setFrame:frame];
+        [[f superview] setNeedsDisplay:YES];
+      }
+    }
+    _fixRightsField(v);
+  }
+}
+
 - (void)awakeFromNib
 {
-  NSString *path = [[NSBundle mainBundle] pathForResource:@"README" 
-                                                   ofType:@"rtf"];
+  for (NSWindow *w in [NSApp windows]) {
+    _fixRightsField([w contentView]);
+  }
+  NSString *path = nil;
+
+  // NEXTSPACE-J: GNUstep finds the global Resources/README.rtf before the
+  // one in <Language>.lproj, so look in the preferred localizations first.
+  for (NSString *loc in [[NSBundle mainBundle] preferredLocalizations]) {
+    path = [[[NSBundle mainBundle] resourcePath] stringByAppendingPathComponent:
+              [NSString stringWithFormat:@"%@.lproj/README.rtf", loc]];
+    if ([[NSFileManager defaultManager] fileExistsAtPath:path])
+      break;
+    path = nil;
+  }
+  if (path == nil)
+    path = [[NSBundle mainBundle] pathForResource:@"README" ofType:@"rtf"];
   // load the readme if it exists.
   if (path != nil) {
     NSData *data = [NSData dataWithContentsOfFile:path];
@@ -271,6 +309,8 @@
            @"NiceGray":@"0.667",                        // Light gray
            @"UserGray":@"0.333",                        // Dark gray
            @"SystemGray":@"0.000",                      // Black
+           @"IOWaitGray":@"0.833",                      // Lighter gray
+           @"BorderGray":@"0.000",                      // Black
   };
 
   [defaults registerDefaults:defs];

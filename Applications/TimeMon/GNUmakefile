@@ -22,9 +22,12 @@ TimeMon_C_FILES = \
 	loadave.c
 
 # The Resource files to be copied into the app's resources directory
+# (README.rtf: the English one is the global resource, Japanese.lproj has
+# its own; "English.lproj/README.rtf not found" is expected)
 TimeMon_LANGUAGES = English Japanese
 TimeMon_LOCALIZED_RESOURCE_FILES = Localizable.strings \
-	TimeMon.gorm
+	TimeMon.gorm \
+	README.rtf
 
 TimeMon_RESOURCE_FILES = \
 	TM-app.tiff \

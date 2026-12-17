@@ -15,17 +15,19 @@
 - (void)setColor:(NSColor *)color;
 @end
 
+#define NUM_COLORS 6
+
 @implementation TimeMonColors
 // Have to set up the cells and stuff manually since we're a
 // custom view.
 - (id)initWithFrame:(NSRect)frameRect
 {
-  self = [super initWithFrame:frameRect mode:0 cellClass:[NSTextFieldCell class] numberOfRows:1 numberOfColumns:5];
+  self = [super initWithFrame:frameRect mode:0 cellClass:[NSTextFieldCell class] numberOfRows:1 numberOfColumns:NUM_COLORS];
   if (self) 
     {
       NSSize size = { 1, frameRect.size.height};
       [self setIntercellSpacing:size];
-      size.width = ((int)frameRect.size.width-3)/5;
+      size.width = ((int)frameRect.size.width - (NUM_COLORS - 2)) / NUM_COLORS;
       [self setCellSize:size];
       [self setAutosizesCells:YES];
       [[self window] setAcceptsMouseMovedEvents:YES];
@@ -39,16 +41,68 @@
     return NO;
 }
 
+// The defaults keys (<title>Color, <title>Gray) of the swatches, in the
+// order the graph draws them (I/O wait after nice), and their labels.
 static const id titles[] = {
-    @"Idle", @"Nice", @"User", @"System", @"Border"
+    @"Idle", @"Nice", @"User", @"System", @"IOWait", @"Border"
 };
+
+static NSString *labelForTitle(NSString *title)
+{
+  if ([title isEqualToString:@"Idle"])
+    return NSLocalizedString(@"Idle", @"color swatch");
+  if ([title isEqualToString:@"Nice"])
+    return NSLocalizedString(@"Nice", @"color swatch");
+  if ([title isEqualToString:@"User"])
+    return NSLocalizedString(@"User", @"color swatch");
+  if ([title isEqualToString:@"System"])
+    return NSLocalizedString(@"System", @"color swatch");
+  if ([title isEqualToString:@"IOWait"])
+    return NSLocalizedString(@"I/O Wait", @"color swatch");
+  return NSLocalizedString(@"Border", @"color swatch");
+}
+
+// The system font has no CJK glyphs, so its metrics underestimate the
+// width of Japanese text: count each non-ASCII character as one em.
+static CGFloat labelWidth(NSString *label, NSFont *font)
+{
+  CGFloat w = 0;
+  NSUInteger i;
+
+  for (i = 0; i < [label length]; i++) {
+    unichar c = [label characterAtIndex:i];
+    if (c > 0x7f)
+      w += [font pointSize] * 1.1;
+    else
+      w += [[NSString stringWithCharacters:&c length:1]
+             sizeWithAttributes:@{NSFontAttributeName:font}].width;
+  }
+  return w;
+}
+
+// The system font has no Japanese glyphs; text drawn through font
+// fallback is measured too narrow and clipped by the cell. Use a font
+// that has them.
+static NSFont *swatchFont(CGFloat size)
+{
+  NSFont *f = [NSFont fontWithName:@"NotoSansCJKjp-Regular" size:size];
+  return f ? f : [NSFont systemFontOfSize:size];
+}
 
 // Read the colors for each field and stuff them into it.
 - (void)readColors
 {
   NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
 
-  for(int i = 0; i < 5; i++) {
+  if ([self numberOfColumns] < NUM_COLORS) {
+    // The nib made the matrix with 5 cells
+    while ([self numberOfColumns] < NUM_COLORS)
+      [self addColumn];
+    [self setCellSize:NSMakeSize(((int)NSWidth([self frame]) - (NUM_COLORS - 2)) / NUM_COLORS,
+                                 NSHeight([self frame]))];
+  }
+
+  for(int i = 0; i < NUM_COLORS; i++) {
     NSTextFieldCell *tCell = [self cellAtRow:0 column:i];
     
     [tCell setBezeled:YES];
@@ -56,7 +110,21 @@ static const id titles[] = {
     [tCell setRefusesFirstResponder:YES];
     [tCell setDrawsBackground:YES];
     
-    [tCell setStringValue:titles[i]];
+    {
+      // Shrink the font until the label fits in the swatch.
+      CGFloat fs = [NSFont smallSystemFontSize];
+      CGFloat avail = [self cellSize].width - 16;
+      NSFont *font = swatchFont(fs);
+      while (fs > 8 &&
+             labelWidth(labelForTitle(titles[i]), font) > avail) {
+        fs -= 0.5;
+        font = swatchFont(fs);
+      }
+      [tCell setFont:font];
+      [tCell setWraps:NO];
+      [tCell setLineBreakMode:NSLineBreakByClipping];
+      [tCell setStringValue:labelForTitle(titles[i])];
+    }
     if ([self drawsBackground] != NO) {
       NSString *key = [NSString stringWithFormat:@"%@Color",titles[i]];
       NSString *string = [defaults objectForKey:key];
@@ -159,6 +227,9 @@ static const id titles[] = {
   // Find the cell for the point.
   loc = [self convertPoint:loc fromView:nil];
   [self getRow:&row column:&col forPoint:loc];
+  if (row < 0 || col < 0 || col >= NUM_COLORS) {
+    return NO;
+  }
   tCell = [self cellAtRow:row column:col];
 
   // Set the color for the cell and redraw it.
