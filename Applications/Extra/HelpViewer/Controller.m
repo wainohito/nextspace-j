@@ -40,6 +40,7 @@
     [helpMenu setAction: @selector (showOwnHelp:)];
 
     [self initButtons];
+    [self _addIndexButton];
 
     /* The window in the nib is small for the book; start larger
        until the user sets a size of their own. */
@@ -178,9 +179,53 @@
     [windowController searchBookFor: text];
 }
 
-- (void) index: (id) sender 
+/* Index of the book: section titles and the terms in bold. */
+- (void) index: (id) sender
 {
-    NSLog (@"Index ...");
+    [windowController showIndex];
+}
+
+/* The window in the nib has no Index button: put one (Index.tiff)
+   left of the Bookshelf button and shorten the search field. */
+- (void) _addIndexButton
+{
+    NSView *bar = [searchField superview];
+    NSEnumerator *e = [[bar subviews] objectEnumerator];
+    NSView *v;
+    NSButton *shelf = nil, *b;
+    NSRect f, sf;
+
+    while ((v = [e nextObject]) != nil)
+      {
+        if ([v isKindOfClass: [NSButton class]]
+            && sel_isEqual ([(NSButton*)v action], @selector (bookshelf:)))
+          shelf = (NSButton*)v;
+      }
+    if (shelf == nil)
+      return;
+
+    f = [shelf frame];
+    f.origin.x -= f.size.width + 2;
+    b = [[NSButton alloc] initWithFrame: f];
+    [b setImage: [NSImage imageNamed: @"Index.tiff"]];
+    [b setImagePosition: NSImageOnly];
+    [b setButtonType: NSMomentaryPushInButton];
+    [b setBordered: [shelf isBordered]];
+    [b setBezelStyle: [shelf bezelStyle]];
+    [b setRefusesFirstResponder: YES];
+    [b setToolTip: NSLocalizedString(@"Index", @"")];
+    [b setAutoresizingMask: [shelf autoresizingMask]];
+    [b setTarget: self];
+    [b setAction: @selector (index:)];
+    [bar addSubview: b];
+    [b release];
+
+    sf = [searchField frame];
+    if (NSMaxX (sf) > NSMinX (f) - 6)
+      {
+        sf.size.width = NSMinX (f) - 6 - sf.origin.x;
+        [searchField setFrame: sf];
+      }
 }
 
 - (void) back: (id) sender

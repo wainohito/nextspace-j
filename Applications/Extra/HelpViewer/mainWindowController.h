@@ -40,6 +40,9 @@
 	int prevRow;
 	NSString* currentFile;
 	NSMutableArray* searchResults;
+	NSMutableArray* indexTargets;   /* link targets of the index page */
+	NSMutableArray* indexGroups;    /* NSValue ranges of its group headings */
+	NSAttributedString* indexContent;
 	id window;
   HistoryManager* historyManager;
 }
@@ -55,6 +58,7 @@
 - (void) search: (id) sender;
 - (void) searchBookFor: (NSString*) query;
 - (BOOL) showSectionNamed: (NSString*) name;
+- (void) showIndex;
 
 @end;
 
