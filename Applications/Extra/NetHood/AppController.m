@@ -37,6 +37,33 @@
 - (void) awakeFromNib
 {
   [panel setFrameAutosaveName:@"main_browser"];
+
+  // NEXTSPACE-J: widen labels cut by the translation (e.g. the title
+  // "Browse Local Network") up to the next view on their right.
+  NSArray* views = [[panel contentView] subviews];
+  NSEnumerator* e = [views objectEnumerator];
+  NSView* v;
+  while ((v = [e nextObject])) {
+    if (![v isKindOfClass:[NSTextField class]] || [(NSTextField*)v isEditable]
+        || [(NSTextField*)v isBordered] || [(NSTextField*)v isBezeled]) continue;
+
+    NSRect f = [v frame];
+    CGFloat need = [[(NSTextField*)v cell] cellSize].width;
+    if (need <= NSWidth(f)) continue;
+
+    CGFloat limit = NSWidth([[panel contentView] bounds]) - 8;
+    NSEnumerator* e2 = [views objectEnumerator];
+    NSView* o;
+    while ((o = [e2 nextObject])) {
+      NSRect of = [o frame];
+      if (o != v && NSMinX(of) >= NSMaxX(f) - 1
+          && NSMinY(of) < NSMaxY(f) && NSMaxY(of) > NSMinY(f)) {
+        limit = MIN(limit, NSMinX(of) - 4);
+      }
+    }
+    f.size.width = MIN(need, limit - NSMinX(f));
+    [v setFrame:f];
+  }
 }
 
 - (void) applicationDidFinishLaunching: (NSNotification *)aNotif
@@ -52,6 +79,19 @@
              name:@"serviceStatusHasChanged"
            object:nil];
 
+  // there are no preferences: remove the empty menu item
+  {
+    NSMenu *menu = [NSApp mainMenu];
+    NSInteger i, j;
+    for (i = 0; i < [menu numberOfItems]; i++) {
+      NSMenu *sub = [[menu itemAtIndex:i] submenu];
+      for (j = [sub numberOfItems] - 1; j >= 0; j--) {
+        if ([[sub itemAtIndex:j] action] == @selector(showPrefPanel:)) {
+          [sub removeItemAtIndex:j];
+        }
+      }
+    }
+  }
 }
 
 - (void) applicationDidBecomeActive:(NSNotification *)notification
@@ -138,15 +178,18 @@
 - (void) openService: (id)sender
 {
   NSString* loc = [location stringValue];
-  if (!loc) return;
+  if (![loc length]) return;
 
-  if ([loc containsString:@"://"]) {
-    NSURL* url = [NSURL URLWithString:loc];
-    if (url) [[NSWorkspace sharedWorkspace] openURL:url];
+  // NEXTSPACE-J: services that are not web sites have no "http://"; the
+  // discover script gives a URL only for those that can be opened.
+  NSURL* url = nil;
+  if ([loc rangeOfString:@"://"].location != NSNotFound) {
+    url = [NSURL URLWithString:loc];
   }
-  else {
-    NSURL* url = [NSURL URLWithString:[NSString stringWithFormat:@"http://%@", loc]];
-    if (url) [[NSWorkspace sharedWorkspace] openURL:url];
+  if (!url || ![[NSWorkspace sharedWorkspace] openURL:url]) {
+    NSRunAlertPanel(_(@"Open"),
+                    _(@"There is no application to open this service (%@)."),
+                    _(@"OK"), nil, nil, [loc length] ? loc : [service stringValue]);
   }
 }
 

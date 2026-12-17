@@ -48,8 +48,17 @@ while(<IN>) {
     if ($t eq "Microsoft Windows Network") {
       list_smb_shares($a, $p);
     }
-    elsif ($t eq "WebDAV File Share") {
-      print ("S:$n\nT:$t\nU:$a:$p\n");
+    elsif ($t eq "Web Site" || $t eq "WebDAV File Share") {
+      print ("S:$n\nT:$t\nU:http://$a:$p/\n");
+    }
+    elsif ($t eq "Secure Web Site" || $t eq "Secure WebDAV File Share") {
+      print ("S:$n\nT:$t\nU:https://$a:$p/\n");
+    }
+    elsif ($t eq "FTP File Transfer") {
+      print ("S:$n\nT:$t\nU:ftp://$a:$p/\n");
+    }
+    elsif ($t eq "VNC Remote Access") {
+      print ("S:$n\nT:$t\nU:vnc://$a:$p\n");
     }
     elsif ($t eq "SSH Remote Terminal") {
       print ("S:$n\nT:$t\nU:ssh://$a:$p\n");
@@ -58,6 +67,7 @@ while(<IN>) {
       print ("S:$n\nT:$t\nU:sftp://$a:$p\n");
     }
     else {
+      # no known way to open it: host:port only (shown, not opened)
       print ("S:$n\nT:$t\nU:$a:$p\n");
     }
   }
