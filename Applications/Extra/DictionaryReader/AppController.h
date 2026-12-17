@@ -35,6 +35,9 @@
   
   NSMutableArray* dictionaries;
   HistoryManager* historyManager;
+
+  // NEXTSPACE-J: the dictionary chosen in the pop-up (nil: all active ones)
+  id selectedDictionary;
 }
 
 -(id)init;
@@ -74,6 +77,10 @@
 
 
 -(void) defineWord: (NSString*)aWord;
+
+// NEXTSPACE-J: the dictionary pop-up
+-(void) updateDictionaryPopUp;
+-(void) dictionarySelected: (id)sender;
 
 @end
 

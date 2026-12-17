@@ -264,6 +264,81 @@ NSDictionary* normalAttributes;
 -(void) awakeFromNib {
   [dictionaryContentWindow setFrameUsingName:@"main_window"];
   [dictionaryContentWindow setFrameAutosaveName:@"main_window"];
+
+  // NEXTSPACE-J: the dictionary pop-up chooses which dictionaries are
+  // searched: "All Active Dictionaries" or one of them.
+  [dictionaryPopUp setTarget: self];
+  [dictionaryPopUp setAction: @selector(dictionarySelected:)];
+  [[NSNotificationCenter defaultCenter]
+    addObserver: self
+       selector: @selector(dictionariesChanged:)
+	   name: DRActiveDictsChangedNotification
+	 object: nil];
+}
+
+// ---- The dictionary pop-up (NEXTSPACE-J)
+
+-(void) dictionariesChanged: (NSNotification*)aNotification
+{
+  [self updateDictionaryPopUp];
+}
+
+-(void) updateDictionaryPopUp
+{
+  NSInteger i;
+
+  // A chosen dictionary that was removed or deactivated: back to all.
+  if (selectedDictionary != nil &&
+      ([dictionaries indexOfObjectIdenticalTo: selectedDictionary] == NSNotFound ||
+       ![selectedDictionary isActive])) {
+    DESTROY(selectedDictionary);
+  }
+
+  // Keep the first item ("All Active Dictionaries", from the nib).
+  while ([dictionaryPopUp numberOfItems] > 1) {
+    [dictionaryPopUp removeItemAtIndex: 1];
+  }
+  [dictionaryPopUp selectItemAtIndex: 0];
+
+  for (i = 0; i < [dictionaries count]; i++) {
+    id dict = [dictionaries objectAtIndex: i];
+    NSString* title;
+    NSString* unique;
+    int n = 2;
+
+    if (![dict isActive]) {
+      continue;
+    }
+    title = [dict name];
+    if ([title length] == 0) {
+      title = [dict description];
+    }
+    // Titles of a pop-up must be different from each other.
+    unique = title;
+    while ([dictionaryPopUp itemWithTitle: unique] != nil) {
+      unique = [NSString stringWithFormat: @"%@ (%d)", title, n++];
+    }
+    [dictionaryPopUp addItemWithTitle: unique];
+    [[dictionaryPopUp lastItem] setRepresentedObject: dict];
+    if (dict == selectedDictionary) {
+      [dictionaryPopUp selectItem: [dictionaryPopUp lastItem]];
+    }
+  }
+}
+
+-(void) dictionarySelected: (id)sender
+{
+  id dict = [[dictionaryPopUp selectedItem] representedObject];
+
+  if (dict == selectedDictionary) {
+    return;
+  }
+  ASSIGN(selectedDictionary, dict);
+
+  // Show the current word again with the chosen dictionaries.
+  if ([[searchStringControl stringValue] length] > 0) {
+    [self defineWord: [searchStringControl stringValue] addToHistory: NO];
+  }
 }
 
 // ---- Some methods called by the GUI
@@ -332,6 +407,7 @@ NSDictionary* normalAttributes;
     }
 
     [self updateStatus:@""];
+    [self updateDictionaryPopUp];
 }
  
 -(void)updateStatus:(NSString*) str {
@@ -438,6 +514,11 @@ NSDictionary* normalAttributes;
  */ 
 -(void)defineWord: (NSString*)aWord
 {
+  [self defineWord: aWord addToHistory: YES];
+}
+
+-(void)defineWord: (NSString*)aWord addToHistory: (BOOL)addToHistory
+{
   [dictionaryContentWindow orderFront: self];
   [NSApp activateIgnoringOtherApps:YES];
 
@@ -463,6 +544,11 @@ NSDictionary* normalAttributes;
   for (i=0; i<[dictionaries count]; i++) {
     id dict = [dictionaries objectAtIndex: i];
     
+    // NEXTSPACE-J: only the dictionary chosen in the pop-up, if any
+    if (selectedDictionary != nil && dict != selectedDictionary) {
+      continue;
+    }
+
     if ([dict isActive]) {
         NS_DURING
           {
@@ -489,8 +575,10 @@ NSDictionary* normalAttributes;
     }
   }
   
-  [historyManager browser: self
-	      didBrowseTo: aWord];
+  if (addToHistory) {
+    [historyManager browser: self
+		didBrowseTo: aWord];
+  }
   
   [self updateStatus:@""];
   [dictionaryContentWindow setTitle:
@@ -549,6 +637,10 @@ NSDictionary* normalAttributes;
 {
     [NSApp setServicesProvider: self];
     
+    // NEXTSPACE-J: load the dictionary list now to fill the pop-up.
+    if ( !dictionaries) {
+      [self loadDictionaries];
+    }
     [self updateStatus:@""];
 }
 

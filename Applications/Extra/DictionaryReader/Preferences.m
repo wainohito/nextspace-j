@@ -74,6 +74,9 @@
   
   [_tableView reloadData];
   //[_tableView setNeedsDisplay: YES];
+  // NEXTSPACE-J: let the dictionary pop-up of the main window follow.
+  [[NSNotificationCenter defaultCenter] postNotificationName: DRActiveDictsChangedNotification
+                                                      object: _dictionaries];
 }
 
 
@@ -199,6 +202,8 @@
   }
   else if ([[aTableColumn identifier] isEqualToString: @"name"]) {
       [(DictionaryHandle*)[_dictionaries objectAtIndex: rowIndex] setName: anObj];
+      [[NSNotificationCenter defaultCenter] postNotificationName: DRActiveDictsChangedNotification
+                                                          object: _dictionaries];
   }
   else if ([[aTableColumn identifier] isEqualToString: @"location"]) {
       [(DictionaryHandle*)[_dictionaries objectAtIndex: rowIndex] setLocation: anObj];
@@ -233,6 +238,9 @@ objectValueForTableColumn: (NSTableColumn *)aTableColumn
   if (row != -1 && row < [_dictionaries count]) {
     [_dictionaries removeObjectAtIndex:row];
     [_tableView reloadData];
+    // NEXTSPACE-J: let the dictionary pop-up of the main window follow.
+    [[NSNotificationCenter defaultCenter] postNotificationName: DRActiveDictsChangedNotification
+                                                        object: _dictionaries];
   }
 }
 
@@ -254,6 +262,9 @@ objectValueForTableColumn: (NSTableColumn *)aTableColumn
   [dict release];
   
   [_tableView reloadData];
+  // NEXTSPACE-J: let the dictionary pop-up of the main window follow.
+  [[NSNotificationCenter defaultCenter] postNotificationName: DRActiveDictsChangedNotification
+                                                      object: _dictionaries];
 }
 
 - (void) awakeFromNib
