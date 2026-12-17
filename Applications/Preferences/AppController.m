@@ -83,10 +83,25 @@
     [OSEKeyboard configureWithDefaults:defs];
 
     // NSLog(@"Configuring Mouse...");
-    OSEMouse *mouse = [OSEMouse new];
-    [mouse setAcceleration:[defs integerForKey:OSEMouseAcceleration]
-                 threshold:[defs integerForKey:OSEMouseThreshold]];
-    [mouse release];
+    // NEXTSPACE-J: read the saved values first: -[OSEMouse init] writes
+    // the X server's current ones (2 and 4 after login) over them
+    {
+      NSInteger accel = [defs integerForKey:OSEMouseAcceleration];
+      NSInteger thresh = [defs integerForKey:OSEMouseThreshold];
+      OSEMouse *mouse;
+
+      if (accel < 1)
+        accel = 2;
+      if (thresh < 1)
+        thresh = 4;
+      mouse = [OSEMouse new];
+      [mouse setAcceleration:accel threshold:thresh];
+      [mouse release];
+      // and keep them (the -init above wrote the old ones)
+      [defs setInteger:accel forKey:OSEMouseAcceleration];
+      [defs setInteger:thresh forKey:OSEMouseThreshold];
+      [defs synchronize];
+    }
 
     // NSLog(@"Configuring Desktop background...");
     OSEScreen *screen = [OSEScreen new];

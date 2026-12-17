@@ -31,9 +31,19 @@
 
   NSCalendarDate *currentDate;
   NSUInteger numberOfDaysInMonth;
+
+  // NEXTSPACE-J: a click on a day picks it (the date to set)
+  id target;
+  SEL action;
+  BOOL enabled;
 }
 
 - (void)setDate:(NSCalendarDate *)date;
 - (NSCalendarDate *)date;
+
+- (void)setTarget:(id)anObject;
+- (void)setAction:(SEL)aSelector;
+- (void)setEnabled:(BOOL)flag;
+- (BOOL)isEnabled;
 
 @end

@@ -22,9 +22,25 @@
 
 #import <AppKit/AppKit.h>
 
+// The world map of the Date & Time module (Resources/world.tiff).  Shows the
+// whole map scaled to the view, marks the selected time zone's city and, on
+// a click, picks the city nearest to the clicked place: its zone name is
+// -clickedZoneName, then the target gets the action.
 @interface TimeView : NSView
 {
-   NSImage  *image;
+  NSImage *image;
+  NSString *selectedZoneName;
+  NSString *clickedZoneName;
+  id target;
+  SEL action;
 }
+
+// Zones offered in the pop-up (and by a click on the map).
++ (NSArray *)zoneNames;
+
+- (void)setSelectedZoneName:(NSString *)name;
+- (NSString *)clickedZoneName;
+- (void)setTarget:(id)anObject;
+- (void)setAction:(SEL)aSelector;
 
 @end

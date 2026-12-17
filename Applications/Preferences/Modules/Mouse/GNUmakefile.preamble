@@ -2,3 +2,6 @@
 
 ADDITIONAL_INCLUDE_DIRS += -I../..
 ADDITIONAL_GUI_LIBS += -lDesktopKit
+
+# NEXTSPACE-J: the cursor theme (XcursorGetTheme)
+ADDITIONAL_GUI_LIBS += -lXcursor -lX11

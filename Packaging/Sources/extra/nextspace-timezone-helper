@@ -1,17 +1,48 @@
 #!/bin/sh
-# NEXTSPACE-J Preferences (Date & Time): sets the system time zone.
+# NEXTSPACE-J Preferences (Date & Time): sets the system time zone, turns
+# time synchronization (NTP) on or off, or sets the clock (NTP off).
 # Run with sudo (no password for the sudo group:
 # /etc/sudoers.d/nextspace-timezone):
 #
 #   nextspace-timezone-helper ZONE       e.g. Asia/Tokyo
+#   nextspace-timezone-helper --ntp on|off
+#   nextspace-timezone-helper --set-time "YYYY-MM-DD HH:MM:SS"
 #
-# Takes exactly one argument, a time zone name timedatectl knows (a file
-# under /usr/share/zoneinfo), and nothing else: no options reach timedatectl.
+# Takes either one argument, a time zone name timedatectl knows (a file
+# under /usr/share/zoneinfo), or "--ntp" and "on" or "off", or "--set-time"
+# and a local date and time in exactly that form (years 2000-2099), and
+# nothing else: no other options or values reach timedatectl.
 set -u
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 
 [ "$(id -u)" = 0 ] || { echo "must run as root" >&2; exit 1; }
-[ $# -eq 1 ] || { echo "usage: $0 ZONE" >&2; exit 2; }
+usage() { echo "usage: $0 ZONE | --ntp on|off | --set-time 'YYYY-MM-DD HH:MM:SS'" >&2; exit 2; }
+
+if [ $# -eq 2 ] && [ "$1" = "--ntp" ]; then
+  case "$2" in
+    on)  exec timedatectl set-ntp true ;;
+    off) exec timedatectl set-ntp false ;;
+    *)   usage ;;
+  esac
+fi
+if [ $# -eq 2 ] && [ "$1" = "--set-time" ]; then
+  t=$2
+  # Exactly "YYYY-MM-DD HH:MM:SS" (19 characters), digits in their places
+  if [ ${#t} -ne 19 ] ||
+     ! printf '%s\n' "$t" | LC_ALL=C grep -qx '20[0-9][0-9]-[01][0-9]-[0-3][0-9] [0-2][0-9]:[0-5][0-9]:[0-5][0-9]'; then
+    echo "invalid date and time" >&2; exit 2
+  fi
+  # A real date and time (no February 30th, no hour 24)
+  h=$(printf '%s' "$t" | cut -c12-13)
+  if [ "$h" -gt 23 ] ||
+     [ "$(LC_ALL=C TZ=UTC date -d "$t" '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" != "$t" ]; then
+    echo "invalid date and time" >&2; exit 2
+  fi
+  # In the system's time zone (/etc/localtime), as Preferences shows it
+  unset TZ
+  exec timedatectl set-time -- "$t"
+fi
+[ $# -eq 1 ] || usage
 zone=$1
 
 # Letters, digits, _ + - and / between parts only (no options, no "..")

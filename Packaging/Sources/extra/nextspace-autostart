@@ -36,6 +36,21 @@ awk -v s="$scale" 'BEGIN {
   printf "Xft.dpi: %d\nXcursor.size: %d\n", 96 * s + 0.5, 24 * s + 0.5
 }' | xrdb -merge 2>/dev/null
 
+# Cursor theme (Preferences > Mouse: MouseCursorTheme of NXGlobalDomain):
+# Login merges "Xcursor.theme: NextSpace" when the X server starts; the
+# person's choice goes over it for the programs of this session.  Only a
+# plain name of an installed theme (a directory with cursors/).
+theme=$(sed -n 's/^[[:space:]]*MouseCursorTheme = "\{0,1\}\([A-Za-z0-9_+-][A-Za-z0-9_.+-]*\)"\{0,1\};.*/\1/p' \
+  "$HOME/Library/Preferences/.NextSpace/NXGlobalDomain" 2>/dev/null | head -n 1)
+if [ -n "$theme" ]; then
+  for d in "$HOME/.local/share/icons" "$HOME/.icons" /usr/share/icons /usr/local/share/icons; do
+    if [ -d "$d/$theme/cursors" ]; then
+      printf 'Xcursor.theme: %s\n' "$theme" | xrdb -merge 2>/dev/null
+      break
+    fi
+  done
+fi
+
 # First login with the packages: the user's NEXTSPACE-J settings
 if [ ! -e "$state/user-setup-done" ] && [ -x "$here/nextspace-user-setup" ]; then
   "$here/nextspace-user-setup" >/dev/null 2>&1

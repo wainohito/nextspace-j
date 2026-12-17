@@ -97,6 +97,51 @@ static NSMutableDictionary      *domain = nil;
     }
 }
 
+/* NEXTSPACE-J: the Text Encoding pop-up did nothing (NEXTSPACE-J runs in
+   UTF-8 only, GNUSTEP_STRING_ENCODING is not a user default): hide its box
+   and let the Language box (above it) take the room. */
+static NSBox *enclosingBox(NSView *v)
+{
+  while (v != nil && ![v isKindOfClass:[NSBox class]]) {
+    v = [v superview];
+  }
+  return (NSBox *)v;
+}
+
+- (void)_hideTextEncoding
+{
+  NSBox *encBox = enclosingBox(encodingBtn);
+  NSBox *langBox = enclosingBox(languageScrollView);
+  NSRect frame;
+  CGFloat delta;
+
+  if (encBox == nil || langBox == nil || encBox == langBox) {
+    [encodingBtn setHidden:YES];
+    return;
+  }
+  [encBox setHidden:YES];
+
+  delta = NSMinY([langBox frame]) - NSMinY([encBox frame]);
+  if (delta <= 0) {
+    return;
+  }
+  // The list grows, the hint under it stays at the bottom
+  for (NSView *v in [[langBox contentView] subviews]) {
+    if (v == languageScrollView) {
+      [v setAutoresizingMask:NSViewHeightSizable];
+    } else if (NSMinY([v frame]) < NSMinY([languageScrollView frame])) {
+      [v setAutoresizingMask:NSViewMaxYMargin];
+    } else {
+      [v setAutoresizingMask:NSViewMinYMargin];
+    }
+  }
+  [[langBox contentView] setAutoresizesSubviews:YES];
+  frame = [langBox frame];
+  frame.origin.y -= delta;
+  frame.size.height += delta;
+  [langBox setFrame:frame];
+}
+
 - (void)awakeFromNib
 {
   [view retain];
@@ -119,6 +164,8 @@ static NSMutableDictionary      *domain = nil;
     [languageScrollView setLineScroll:17.0];
     [languageList release];
   }
+
+  [self _hideTextEncoding];
 
   /* NEXTSPACE-J: the nib gives the examples Helvetica, which lacks the
      Japanese of the formats (年, 月, 曜日, the currency): the system font */

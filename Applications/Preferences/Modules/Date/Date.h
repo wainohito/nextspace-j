@@ -25,6 +25,7 @@
 #import <SystemKit/OSEDefaults.h>
 #import <Preferences.h>
 #import "Calendar.h"
+#import "TimeView.h"
 
 @interface Date : NSObject <PrefsModule>
 {
@@ -40,6 +41,24 @@
   id timeZoneRegionSelectorPopUpButton;
   NSImage *image;
   NSImage *handImage;
+
+  // Built in -awakeFromNib (the nib's scrolled map is replaced)
+  TimeView *mapView;
+  NSButton *ntpButton;
+  NSTextField *ntpStatusField;
+  NSTimer *ntpTimer;
+
+  // Setting the date and time by hand (only while NTP is off).  The nib's
+  // buttons have no outlets: found in -awakeFromNib.
+  NSButton *timeDownButton;
+  NSButton *timeUpButton;
+  NSButton *setButton;
+  NSTimer *clockTimer;
+  BOOL manualEnabled;
+  BOOL manualStateKnown;
+  BOOL manualEdited;    // the time field or the date was changed
+  BOOL calendarBrowsed; // the calendar shows another month (NTP on)
+  NSInteger timeComponent; // 0 hour, 1 minute, 2 second
 
   OSEDefaults	*defaults;
 }

@@ -1,6 +1,8 @@
 # Install as /etc/sudoers.d/nextspace-timezone (mode 0440, owner root).
 # NextSpace Preferences (Date & Time): allow admins to change the system
-# time zone without a password (there is no polkit authentication agent).
-# Only through the helper: it accepts one existing time zone name and passes
-# nothing else to timedatectl.
+# time zone, turn time synchronization (NTP) on or off and set the clock
+# without a password (there is no polkit authentication agent).
+# Only through the helper: it accepts one existing time zone name,
+# "--ntp on" / "--ntp off", or "--set-time" and a date and time in the form
+# "YYYY-MM-DD HH:MM:SS", and passes nothing else to timedatectl.
 %sudo ALL=(root) NOPASSWD: /usr/NextSpace/bin/nextspace-timezone-helper *

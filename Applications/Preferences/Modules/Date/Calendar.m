@@ -66,73 +66,43 @@
 
 - (void)drawRect:(NSRect)rect
 {
-  NSBundle *bundle;
+  NSBundle *bundle = [NSBundle bundleForClass:[self class]];
 
-  bundle = [NSBundle bundleForClass:[self class]];
+  // NEXTSPACE-J: loaded once (they were loaded again at every redraw)
+  if (imageWeeks == nil) {
+    imageWeeks = [[NSImage alloc] initWithContentsOfFile:[bundle pathForResource:@"weeks"
+                                                                          ofType:@"tiff"]];
+    imageWeeksMonday = [[NSImage alloc] initWithContentsOfFile:[bundle pathForResource:@"weeksMonday"
+                                                                                ofType:@"tiff"]];
+    imageDays = [[NSImage alloc] initWithContentsOfFile:[bundle pathForResource:@"days"
+                                                                         ofType:@"tiff"]];
+    imageDaysH = [[NSImage alloc] initWithContentsOfFile:[bundle pathForResource:@"daysH"
+                                                                          ofType:@"tiff"]];
+  }
 
-  imageWeeks = [[NSImage alloc] initWithContentsOfFile:[bundle pathForResource:@"weeks"
-                                                                        ofType:@"tiff"]];
-  imageWeeksMonday = [[NSImage alloc] initWithContentsOfFile:[bundle pathForResource:@"weeksMonday"
-                                                                              ofType:@"tiff"]];
-  imageDays = [[NSImage alloc] initWithContentsOfFile:[bundle pathForResource:@"days"
-                                                                       ofType:@"tiff"]];
-  imageDaysH = [[NSImage alloc] initWithContentsOfFile:[bundle pathForResource:@"daysH"
-                                                                        ofType:@"tiff"]];
-  
   if (imageWeeks) {
-    NSInteger startDayOfWeek = [self _startWeekdayOfMonth];
-    short endDayOfWeek = 7;
-    CGFloat dayDestOffset = 18;
-    CGFloat daySourceOffset = 17;
-    CGFloat weekDestOffset = 16;
-    CGFloat weekSourceOffset = 13;
-    CGFloat xSource = 0;
-    CGFloat ySource = 91;
-    CGFloat xDest = ((startDayOfWeek - 1) * dayDestOffset) + 1;
-    CGFloat yDest = 82;
+    NSInteger first = [self _startWeekdayOfMonth] - 1;
 
     [imageWeeks compositeToPoint:NSMakePoint(0, 0) operation:NSCompositeSourceOver];
     if ([[NSCalendar currentCalendar] firstWeekday] == 2) {
-      xDest = ((startDayOfWeek - 1) * dayDestOffset) + 1;
       [imageWeeksMonday
           compositeToPoint:NSMakePoint(0, imageWeeks.size.height - imageWeeksMonday.size.height)
                  operation:NSCompositeSourceOver];
     }
 
-    // for (unsigned dom = 0; dom < numberOfDaysInMonth; dom += 7) {
-    unsigned short dayOfMonth = 1;
-    while (dayOfMonth < numberOfDaysInMonth) {
+    /* NEXTSPACE-J: every day of the month (the old loop left out the last
+       day when it began a row: January 2027 had no 31st).  The day
+       images hold 1-31 in rows of 7 cells of 17x13 pixels; on screen a
+       day is 18 pixels wide and a week 16 pixels high. */
+    for (NSUInteger day = 1; day <= numberOfDaysInMonth; day++) {
+      NSInteger idx = first + (day - 1);
+      NSRect from = NSMakeRect(((day - 1) % 7) * 17, 91 - ((day - 1) / 7) * 13, 17, 13);
+      NSPoint to = NSMakePoint((idx % 7) * 18 + 1, 82 - (idx / 7) * 16);
 
-      if (endDayOfWeek == 7 && (dayOfMonth + 7) > numberOfDaysInMonth) {
-        endDayOfWeek -= ((dayOfMonth + 6) - numberOfDaysInMonth);
-      }
-
-      for (unsigned dayOfWeek = startDayOfWeek; dayOfWeek <= endDayOfWeek; dayOfWeek++) {
-        if ([currentDate dayOfMonth] == dayOfMonth) {
-          [imageDaysH drawAtPoint:NSMakePoint(xDest, yDest)
-                        fromRect:NSMakeRect(xSource, ySource, 17, 13)
-                       operation:NSCompositeSourceOver
-                        fraction:1.0];
-        } else {
-          [imageDays drawAtPoint:NSMakePoint(xDest, yDest)
-                        fromRect:NSMakeRect(xSource, ySource, 17, 13)
-                       operation:NSCompositeSourceOver
-                        fraction:1.0];
-        }
-        xDest += dayDestOffset;
-        if (dayOfMonth % 7 == 0) {
-          xSource = 0;
-          ySource -= weekSourceOffset;
-        } else {
-          xSource += daySourceOffset;
-        }
-        dayOfMonth++;
-      }
-      startDayOfWeek = 1;
-      endDayOfWeek = 7;
-      // New row on screen
-      xDest = 1;
-      yDest -= weekDestOffset;
+      [([currentDate dayOfMonth] == day) ? imageDaysH : imageDays drawAtPoint:to
+                                                                       fromRect:from
+                                                                      operation:NSCompositeSourceOver
+                                                                       fraction:1.0];
     }
   } else {
     [[NSColor redColor] set];
@@ -150,6 +120,70 @@
 - (NSCalendarDate *)date
 {
   return currentDate;
+}
+
+- (void)setTarget:(id)anObject
+{
+  target = anObject;
+}
+
+- (void)setAction:(SEL)aSelector
+{
+  action = aSelector;
+}
+
+- (void)setEnabled:(BOOL)flag
+{
+  enabled = flag;
+}
+
+- (BOOL)isEnabled
+{
+  return enabled;
+}
+
+- (BOOL)acceptsFirstMouse:(NSEvent *)event
+{
+  return YES;
+}
+
+// The day under the point: the same places as -drawRect: draws them
+- (NSInteger)_dayAtPoint:(NSPoint)p
+{
+  NSInteger first = [self _startWeekdayOfMonth] - 1;
+
+  for (NSUInteger day = 1; day <= numberOfDaysInMonth; day++) {
+    NSInteger idx = first + (day - 1);
+    NSRect cell = NSMakeRect((idx % 7) * 18 + 1, 82 - (idx / 7) * 16, 17, 13);
+    if (NSPointInRect(p, NSInsetRect(cell, -0.5, -1.5))) {
+      return day;
+    }
+  }
+  return 0;
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+  NSPoint p = [self convertPoint:[event locationInWindow] fromView:nil];
+  NSInteger day;
+
+  if (!enabled) {
+    return;
+  }
+  day = [self _dayAtPoint:p];
+  if (day < 1 || day == (NSInteger)[currentDate dayOfMonth]) {
+    return;
+  }
+  [self setDate:[NSCalendarDate dateWithYear:[currentDate yearOfCommonEra]
+                                       month:[currentDate monthOfYear]
+                                         day:day
+                                        hour:[currentDate hourOfDay]
+                                      minute:[currentDate minuteOfHour]
+                                      second:[currentDate secondOfMinute]
+                                    timeZone:[currentDate timeZone]]];
+  if (target && action) {
+    [NSApp sendAction:action to:target from:self];
+  }
 }
 
 @end

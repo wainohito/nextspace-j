@@ -29,9 +29,16 @@
 #import <AppKit/NSPopUpButton.h>
 
 #import <SystemKit/OSEMouse.h>
+#import <SystemKit/OSEDefaults.h>
 #import <DesktopKit/NXTNumericField.h>
 
 #import "Mouse.h"
+
+#import <X11/Xlib.h>
+#import <X11/Xcursor/Xcursor.h>
+
+#undef _
+#define _(s) [[NSBundle bundleForClass:[Mouse class]] localizedStringForKey:(s) value:(s) table:nil]
 
 static NSBundle                 *bundle = nil;
 static NSUserDefaults           *defaults = nil;
@@ -84,7 +91,9 @@ static NSMutableDictionary      *domain = nil;
   // NSLog(@"[Mouse] current acceleration = %li times, threshold = %li pixels",
   //       [mouse acceleration], [mouse accelerationThreshold]);
 
-  // Mouse speed
+  // Mouse speed (the nib has no action for the matrix)
+  [speedMtrx setTarget:self];
+  [speedMtrx setAction:@selector(speedMtrxClicked:)];
   [speedMtrx selectCellWithTag:[mouse acceleration]];
 
   // Double-Click Delay
@@ -114,9 +123,7 @@ static NSMutableDictionary      *domain = nil;
     [self setMenuButtonHand:menuRightBtn];
 
   // Cursors
-  // [cursorsBtn removeAllItems];
-  // [cursorsBtn addItemsWithTitles:[mouse availableCursorThemes]];
-  // NSLog(@"Current cursor theme name: %@", [mouse cursorTheme]);
+  [self _fillCursorThemes];
 }
 
 - (NSView *)view
@@ -148,6 +155,7 @@ static NSMutableDictionary      *domain = nil;
 //
 - (void)speedMtrxClicked:(id)sender
 {
+  // (0: the threshold is kept)
   [mouse setAcceleration:[[sender selectedCell] tag] threshold:0];
   [mouse saveToDefaults];
 }
@@ -168,6 +176,7 @@ static NSMutableDictionary      *domain = nil;
       [tresholdField setIntValue:[tresholdSlider integerValue]];
     }
   
+  // (0: the acceleration is kept)
   [mouse setAcceleration:0 threshold:[tresholdField integerValue]];
   [mouse saveToDefaults];
 }
@@ -234,10 +243,183 @@ static NSMutableDictionary      *domain = nil;
   [mouse saveToDefaults];
 }
 
+//
+// Cursor theme (NEXTSPACE-J)
+//
+// The X cursor themes are directories with a "cursors" directory in the
+// icon directories libXcursor searches.  The choice is MouseCursorTheme of
+// NXGlobalDomain; it is given to the other programs as the X resource
+// Xcursor.theme (here at once, and by nextspace-autostart at every login)
+// and as gtk-cursor-theme-name (GTK reads ~/.config/gtk-3.0/settings.ini).
+// Programs take the theme when they start: Workspace and the running
+// applications keep theirs until the next login.
+
+static BOOL isValidThemeName(NSString *name)
+{
+  NSCharacterSet *bad = [[NSCharacterSet
+      characterSetWithCharactersInString:@"abcdefghijklmnopqrstuvwxyz"
+                                         @"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.+"] invertedSet];
+
+  return ([name length] > 0 && [name length] < 128 && ![name hasPrefix:@"."] &&
+          [name rangeOfCharacterFromSet:bad].location == NSNotFound);
+}
+
+- (NSArray *)_cursorThemeNames
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSString *home = NSHomeDirectory();
+  NSArray *dirs = @[ [home stringByAppendingPathComponent:@".local/share/icons"],
+                     [home stringByAppendingPathComponent:@".icons"], @"/usr/share/icons",
+                     @"/usr/local/share/icons" ];
+  NSMutableSet *names = [NSMutableSet set];
+  BOOL isDir;
+
+  for (NSString *dir in dirs) {
+    for (NSString *name in [fm directoryContentsAtPath:dir]) {
+      NSString *cursors = [[dir stringByAppendingPathComponent:name]
+          stringByAppendingPathComponent:@"cursors"];
+      if (isValidThemeName(name) && [fm fileExistsAtPath:cursors isDirectory:&isDir] && isDir) {
+        [names addObject:name];
+      }
+    }
+  }
+  return [[names allObjects] sortedArrayUsingSelector:@selector(caseInsensitiveCompare:)];
+}
+
+// The saved theme, else the one the X server has (Xcursor.theme: Login
+// sets NextSpace)
+- (NSString *)_currentCursorTheme
+{
+  NSString *name = [[OSEDefaults globalUserDefaults] objectForKey:OSEMouseCursorTheme];
+
+  if (![name isKindOfClass:[NSString class]] || !isValidThemeName(name)) {
+    Display *dpy = XOpenDisplay(NULL);
+    const char *theme = dpy ? XcursorGetTheme(dpy) : NULL;
+
+    name = theme ? [NSString stringWithUTF8String:theme] : nil;
+    if (dpy)
+      XCloseDisplay(dpy);
+  }
+  if (name == nil) {
+    name = @"NextSpace"; // /etc/X11/Xresources.nextspace
+  }
+  return name;
+}
+
+- (void)_fillCursorThemes
+{
+  NSArray *names = [self _cursorThemeNames];
+  NSString *current = [self _currentCursorTheme];
+
+  if (cursorsBtn == nil)
+    return;
+
+  [cursorsBtn removeAllItems];
+  if ([names count] == 0) {
+    [cursorsBtn addItemWithTitle:_(@"Xorg default")];
+    [cursorsBtn setEnabled:NO];
+    return;
+  }
+  [cursorsBtn addItemsWithTitles:names];
+  if (current && [names containsObject:current]) {
+    [cursorsBtn selectItemWithTitle:current];
+  } else if (current) {
+    [cursorsBtn insertItemWithTitle:current atIndex:0];
+    [cursorsBtn selectItemAtIndex:0];
+  }
+  [cursorsBtn setTarget:self];
+  [cursorsBtn setAction:@selector(setCursorTheme:)];
+  [cursorsBtn setRefusesFirstResponder:YES];
+  [cursorsBtn setToolTip:_(@"Applications started from now on use the new theme. Workspace and running applications use it from the next login.")];
+}
+
+// Xcursor.theme for the programs started from now on
+- (BOOL)_mergeXResource:(NSString *)name
+{
+  NSTask *task = [NSTask new];
+  NSPipe *pipe = [NSPipe pipe];
+  int status = -1;
+
+  [task setLaunchPath:@"/usr/bin/xrdb"];
+  [task setArguments:@[ @"-merge" ]];
+  [task setStandardInput:pipe];
+  [task setStandardError:[NSFileHandle fileHandleWithNullDevice]];
+  NS_DURING
+    [task launch];
+    [[pipe fileHandleForWriting]
+        writeData:[[NSString stringWithFormat:@"Xcursor.theme: %@\n", name]
+                      dataUsingEncoding:NSUTF8StringEncoding]];
+    [[pipe fileHandleForWriting] closeFile];
+    [task waitUntilExit];
+    status = [task terminationStatus];
+  NS_HANDLER
+    status = -1;
+  NS_ENDHANDLER
+  [task release];
+  return (status == 0);
+}
+
+// gtk-cursor-theme-name in the [Settings] of GTK's settings.ini (GTK 3,
+// and GTK 4 if the person has its file)
+- (void)_setGTKCursorTheme:(NSString *)name
+{
+  NSString *home = NSHomeDirectory();
+  NSFileManager *fm = [NSFileManager defaultManager];
+
+  for (NSString *v in @[ @"gtk-3.0", @"gtk-4.0" ]) {
+    NSString *dir = [[home stringByAppendingPathComponent:@".config"]
+        stringByAppendingPathComponent:v];
+    NSString *path = [dir stringByAppendingPathComponent:@"settings.ini"];
+    NSString *text = [NSString stringWithContentsOfFile:path];
+    NSMutableArray *lines;
+    NSString *entry = [NSString stringWithFormat:@"gtk-cursor-theme-name = %@", name];
+    BOOL done = NO;
+    NSInteger settingsLine = -1;
+
+    if (text == nil) {
+      if ([v isEqualToString:@"gtk-4.0"])
+        continue;
+      [fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+      text = @"[Settings]\n";
+    }
+    lines = [[[text componentsSeparatedByString:@"\n"] mutableCopy] autorelease];
+    for (NSUInteger i = 0; i < [lines count]; i++) {
+      NSString *l = [lines[i] stringByTrimmingCharactersInSet:
+                                  [NSCharacterSet whitespaceCharacterSet]];
+      if ([l isEqualToString:@"[Settings]"]) {
+        settingsLine = i;
+      } else if ([l hasPrefix:@"gtk-cursor-theme-name"]) {
+        lines[i] = entry;
+        done = YES;
+      }
+    }
+    if (!done) {
+      if (settingsLine < 0) {
+        [lines insertObject:@"[Settings]" atIndex:0];
+        settingsLine = 0;
+      }
+      [lines insertObject:entry atIndex:settingsLine + 1];
+    }
+    [[lines componentsJoinedByString:@"\n"] writeToFile:path atomically:YES];
+  }
+}
+
 - (void)setCursorTheme:(id)sender
 {
-  // [mouse setCursorTheme:[cursorsBtn titleOfSelectedItem]];
-  // NSLog(@"Current cursor theme name: %@", [mouse cursorTheme]);
+  NSString *name = [cursorsBtn titleOfSelectedItem];
+  OSEDefaults *defs = [OSEDefaults globalUserDefaults];
+
+  if (!isValidThemeName(name) || [name isEqualToString:[defs objectForKey:OSEMouseCursorTheme]])
+    return;
+
+  [defs setObject:name forKey:OSEMouseCursorTheme];
+  [defs synchronize];
+  [self _mergeXResource:name];
+  [self _setGTKCursorTheme:name];
+
+  NSRunAlertPanel(_(@"Cursor Theme"),
+                  _(@"Applications started from now on use the new theme. Workspace and running applications use it from the next login."),
+                  _(@"OK"), nil, nil);
 }
 
 @end

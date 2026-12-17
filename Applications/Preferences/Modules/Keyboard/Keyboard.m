@@ -810,7 +810,7 @@ static OSEDefaults *defaults = nil;
         titleOfColumn:(NSInteger)column
 {
   if (column == 0) {
-    return @"Vendor";
+    return NSLocalizedString(@"Vendor", @"");
   }
 
   return [[sender pathToColumn:column] lastPathComponent];

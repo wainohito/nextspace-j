@@ -110,6 +110,33 @@ static WMPermissions *findPermissionsView(NSView *v)
   [perms setEditable:NO];
 }
 
+/* NEXTSPACE-J: "Private Window Server" and "Private Sound Server" were
+   never implemented (no action, nothing saved or applied): hide them, and
+   their box when nothing else is in it. */
+- (void)_hidePrivateServerOptions
+{
+  NSView *box = [privateWindowServerBtn superview];
+  BOOL other = NO;
+
+  [privateWindowServerBtn setHidden:YES];
+  [privateSoundServerBtn setHidden:YES];
+
+  while (box != nil && ![box isKindOfClass:[NSBox class]]) {
+    box = [box superview];
+  }
+  if (box == nil || box == view) {
+    return;
+  }
+  for (NSView *v in [[(NSBox *)box contentView] subviews]) {
+    if (v != privateWindowServerBtn && v != privateSoundServerBtn) {
+      other = YES;
+    }
+  }
+  if (!other) {
+    [box setHidden:YES];
+  }
+}
+
 - (void)awakeFromNib
 {
   [view retain];
@@ -120,8 +147,7 @@ static WMPermissions *findPermissionsView(NSView *v)
 
   [sortByBtn setRefusesFirstResponder:YES];
   [showHiddenFilesBtn setRefusesFirstResponder:YES];
-  [privateWindowServerBtn setRefusesFirstResponder:YES];
-  [privateSoundServerBtn setRefusesFirstResponder:YES];
+  [self _hidePrivateServerOptions];
 
   [sortByBtn
     selectItemWithTag:[[OSEFileManager defaultManager] sortFilesBy]];
