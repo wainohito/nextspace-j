@@ -157,9 +157,16 @@ WScreen *wDefaultScreen(void) { return wScreen[0]; }
 
 /*--- Xlib errors -------------------------------------------------------------*/
 
+/* > 0 while errors are expected (dockappscale.c: dockapp windows that may
+   be gone) */
+int wIgnoreXErrors = 0;
+
 static int _catchXError(Display *dpy, XErrorEvent *error)
 {
   char buffer[MAXLINE];
+
+  if (wIgnoreXErrors > 0)
+    return 0;
 
   /* ignore some errors */
   if (error->resourceid != None &&

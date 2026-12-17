@@ -47,7 +47,9 @@ static int (*oldErrorHandler)(Display *dpy, XErrorEvent *err);
 static int errorHandler(Display *dpy, XErrorEvent *err)
 {
   shmError = 1;
-  if (err->error_code != BadAccess)
+  /* NEXTSPACE-J: the error handler is global to the process; when another
+     thread swapped it meanwhile, the saved one may be this handler itself */
+  if (err->error_code != BadAccess && oldErrorHandler && oldErrorHandler != errorHandler)
     (*oldErrorHandler)(dpy, err);
 
   return 0;

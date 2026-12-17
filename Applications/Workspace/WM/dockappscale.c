@@ -98,12 +98,13 @@ static int initialized = 0;
 static Bool available = False;
 static int damage_event_base = 0;
 
-static int _ignoreXError(Display *d, XErrorEvent *e)
-{
-  (void)d;
-  (void)e;
-  return 0;
-}
+/* X errors from dockapp windows that may be gone are expected.  They are
+   not hidden by swapping the error handler (XSetErrorHandler): the handler
+   is global to the process, other threads and libwraster swap it too, and
+   interleaved swaps once left libwraster's handler calling itself (endless
+   recursion, Workspace crashed).  The WM's handler ignores errors while
+   wIgnoreXErrors is set (startup.c). */
+extern int wIgnoreXErrors;
 
 static Bool _initialize(void)
 {
@@ -235,18 +236,17 @@ static void _placeDockappPopup(Window win)
   WDockappScale *ds;
   WScreen *scr;
   int tx, ty, nx, ny;
-  XErrorHandler old;
 
   for (ds = scaled_list; ds; ds = ds->next) {
     if (ds->holder == win)
       return; /* ours */
   }
-  old = XSetErrorHandler(_ignoreXError);
+  wIgnoreXErrors++;
   if (!XGetWindowAttributes(dpy, win, &wa) || !wa.override_redirect ||
       wa.map_state != IsViewable ||
       !(ds = _scaleForOffscreen(wa.x + wa.width / 2, wa.y + wa.height / 2))) {
     XSync(dpy, False);
-    XSetErrorHandler(old);
+    wIgnoreXErrors--;
     return;
   }
   scr = ds->icon->core->screen_ptr;
@@ -263,7 +263,7 @@ static void _placeDockappPopup(Window win)
     ny = 0;
   XMoveWindow(dpy, win, nx, ny);
   XSync(dpy, False);
-  XSetErrorHandler(old);
+  wIgnoreXErrors--;
 }
 
 /* Is the window a GTK 3 toplevel (GDK sets _NET_WM_PID on it)? */
@@ -344,21 +344,20 @@ static Bool _insideShape(WDockappScale *ds, int x, int y)
 /* The dockapp's picture doubled with Scale2x (EPX) into ds->big */
 static void _scale2x(WDockappScale *ds)
 {
-  XErrorHandler old;
   Pixmap pix;
   XImage *in = NULL, *out;
   int w = ds->w, h = ds->h;
 
   /* The window's pixmap holds its children too.  It is named again each
      time: it changes when the dockapp is mapped again. */
-  old = XSetErrorHandler(_ignoreXError);
+  wIgnoreXErrors++;
   pix = XCompositeNameWindowPixmap(dpy, ds->icon_win);
   if (pix != None) {
     in = XGetImage(dpy, pix, 0, 0, w, h, AllPlanes, ZPixmap);
     XFreePixmap(dpy, pix);
   }
   XSync(dpy, False);
-  XSetErrorHandler(old);
+  wIgnoreXErrors--;
   if (!in)
     return;
 
@@ -545,11 +544,11 @@ Bool wDockappScaleAttach(WIcon *icon)
      (libdockapp's DASetPixmap: wmxres), which this would replace with the
      bare tile until they set it again. */
   if ((int)depth == DefaultDepth(dpy, scr->screen) && _isGtkToplevel(ds->icon_win)) {
-    XErrorHandler old = XSetErrorHandler(_ignoreXError);
+    wIgnoreXErrors++;
     XSetWindowBackgroundPixmap(dpy, ds->icon_win, ParentRelative);
     XClearArea(dpy, ds->icon_win, 0, 0, 0, 0, True);
     XSync(dpy, False);
-    XSetErrorHandler(old);
+    wIgnoreXErrors--;
   }
 
   /* Source: the dockapp, shrunk by the transform's inverse */
@@ -607,7 +606,6 @@ Bool wDockappScaleAttach(WIcon *icon)
 void wDockappScaleDetach(WIcon *icon)
 {
   WDockappScale *ds, **p;
-  XErrorHandler old;
 
   if (!icon || !(ds = icon->dockapp_scale))
     return;
@@ -624,7 +622,7 @@ void wDockappScaleDetach(WIcon *icon)
 
   /* The dockapp may be gone already */
   XSync(dpy, False);
-  old = XSetErrorHandler(_ignoreXError);
+  wIgnoreXErrors++;
   XDamageDestroy(dpy, ds->damage);
   XRenderFreePicture(dpy, ds->src);
   XRenderFreePicture(dpy, ds->dst);
@@ -640,7 +638,7 @@ void wDockappScaleDetach(WIcon *icon)
   XSelectInput(dpy, ds->tile, ds->tile_mask);
   XDestroyWindow(dpy, ds->holder);
   XSync(dpy, False);
-  XSetErrorHandler(old);
+  wIgnoreXErrors--;
 
   wfree(ds);
 }
