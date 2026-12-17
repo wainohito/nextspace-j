@@ -62,6 +62,9 @@ extern NSString *SKTGraphicViewSelectionIndexesBindingName;
 - (IBAction)alignTopEdges:(id)sender;
 - (IBAction)alignVerticalCenters:(id)sender;
 - (IBAction)alignWithGrid:(id)sender;
+
+// NEXTSPACE-J: the grid drawn in the view and used to constrain graphics (set by the window controller).
+- (void)setGrid:(SKTGrid *)grid;
 - (IBAction)bringToFront:(id)sender;
 - (IBAction)copy:(id)sender;
 - (IBAction)cut:(id)sender;

@@ -22,6 +22,7 @@ NSString *SKTGraphicViewSelectionIndexesBindingName = @"selectionIndexes";
 static NSString *SKTGraphicViewGraphicsObservationContext = @"com.apple.SKTGraphicView.graphics";
 static NSString *SKTGraphicViewIndividualGraphicObservationContext = @"com.apple.SKTGraphicView.individualGraphic";
 static NSString *SKTGraphicViewSelectionIndexesObservationContext = @"com.apple.SKTGraphicView.selectionIndexes";
+static NSString *SKTGraphicViewGridObservationContext = @"com.apple.SKTGraphicView.grid";
 
 // The type name that this class uses when putting flattened graphics on the pasteboard during cut, copy, and paste operations. The format that's identified by it is not the exact same thing as the native document format used by SKTDocument, because SKTDocuments store NSPrintInfos (and maybe other stuff too in the future). We could easily use the exact same format for pasteboard data and document files if we decide it's worth it, but so far we haven't.
 static NSString *SKTGraphicViewPasteboardType = @"Apple Sketch 2 pasteboard type";
@@ -145,8 +146,13 @@ A person who assumes that a -set... method always succeeds, and always sets the 
     
     // Weed out redundant invocations.
     if (grid!=_grid) {
+	// NEXTSPACE-J: observe "any" so that grid changes (and the end of the
+	// temporary showing after a spacing change) are drawn.
+	[_grid removeObserver:self forKeyPath:SKTGridAnyKey];
 	[_grid release];
 	_grid = [grid retain];
+	[_grid addObserver:self forKeyPath:SKTGridAnyKey options:0 context:SKTGraphicViewGridObservationContext];
+	[self setNeedsDisplay:YES];
     }
 
 }
@@ -262,7 +268,12 @@ A person who assumes that a -set... method always succeeds, and always sets the 
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(NSObject *)observedObject change:(NSDictionary *)change context:(void *)context {
     
     // An SKTGraphicView observes several different kinds of objects, for several different reasons. Use the observation context value to distinguish between them. We can do a simple pointer comparison because KVO doesn't do anything at all with the context value, not even retain or copy it.
-    if (context==SKTGraphicViewGraphicsObservationContext) {
+    if (context==SKTGraphicViewGridObservationContext) {
+
+	// The grid changed: redraw everything.
+	[self setNeedsDisplay:YES];
+
+    } else if (context==SKTGraphicViewGraphicsObservationContext) {
 
 	// The "old value" or "new value" in a change dictionary will be NSNull, instead of just not existing, if the corresponding option was specified at KVO registration time and the value for some key in the key path is nil. In Sketch's case there are times in an SKTGraphicView's life cycle when it's bound to the graphics of a window controller's document, and the window controller's document is nil. Don't redraw the graphic view when we get notifications about that.
 

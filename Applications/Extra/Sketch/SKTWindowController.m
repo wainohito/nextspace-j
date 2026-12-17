@@ -16,6 +16,7 @@
 // A value that's used as a context by this class' invocation of a KVO observer registration method. See the comment near the top of SKTGraphicView.m for a discussion of this.
 static NSString *SKTWindowControllerCanvasSizeObservationContext = @"SKTWindowController.canvasSize";
 static NSString *SKTWindowControllerGraphicsChanged = @"SKTWindowControllerGraphicsChanged";
+NSString *SKTWindowControllerGridDidChangeNotification = @"SKTWindowControllerGridDidChange";
 
 @implementation SKTWindowController
 
@@ -130,6 +131,10 @@ static NSString *SKTWindowControllerGraphicsChanged = @"SKTWindowControllerGraph
     // Do the regular Cocoa thing.
     [super windowDidLoad];
 
+    // NEXTSPACE-J: the nib can't bind the view's grid (no bindings in the
+    // GNUstep nib), so give it to the view here.
+    [_graphicView setGrid:_grid];
+
     // Set up the graphic view and its enclosing scroll view.
     NSScrollView *enclosingScrollView = [_graphicView enclosingScrollView];
     [enclosingScrollView setHasHorizontalRuler:YES];
@@ -167,17 +172,29 @@ static NSString *SKTWindowControllerGraphicsChanged = @"SKTWindowControllerGraph
 }
 
 
+- (SKTGrid *)grid {
+    return _grid;
+}
+
+
+- (void)gridDidChange {
+    [_graphicView setNeedsDisplay:YES];
+    [[NSNotificationCenter defaultCenter] postNotificationName:SKTWindowControllerGridDidChangeNotification object:self];
+}
+
+
 - (IBAction)toggleGridConstraining:(id)sender {
 
     // Simple.
     [_grid setConstraining:![_grid isConstraining]];
+    [self gridDidChange];
 
 }
 
 
 - (IBAction)toggleGridShowing:(id)sender{
     [_grid setAlwaysShown:![_grid isAlwaysShown]];
-    [_graphicView setNeedsDisplay:YES];
+    [self gridDidChange];
 }
 
 - (IBAction)insertImage:(id)sender{

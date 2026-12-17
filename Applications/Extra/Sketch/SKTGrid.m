@@ -167,6 +167,21 @@ static NSTimeInterval SKTGridTemporaryShowingTime = 1.0;
 #pragma mark *** Public Methods ***
 
 
+// NEXTSPACE-J: accessors used by the grid panel (GNUstep has no bindings for it).
+- (NSColor *)color {
+    return _color;
+}
+- (void)setColor:(NSColor *)color {
+    if (color && color!=_color) {
+	[_color release];
+	_color = [color retain];
+    }
+}
+- (CGFloat)spacing {
+    return _spacing;
+}
+
+
 // Boilerplate.
 - (BOOL)isAlwaysShown {
     return _isAlwaysShown;

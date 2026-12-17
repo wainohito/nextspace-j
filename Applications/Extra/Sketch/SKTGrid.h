@@ -87,6 +87,10 @@ In Sketch various properties of the controls of the grid inspector are bound to 
 */
 
 // Simple accessors.
+- (NSColor *)color;
+- (void)setColor:(NSColor *)color;
+- (CGFloat)spacing;
+- (void)setSpacing:(CGFloat)spacing;
 - (BOOL)isAlwaysShown;
 - (BOOL)isConstraining;
 - (BOOL)isUsable;

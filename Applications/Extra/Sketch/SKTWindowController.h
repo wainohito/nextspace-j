@@ -49,6 +49,9 @@
 
 @class SKTGraphicView, SKTGrid, SKTZoomingScrollView;
 
+// NEXTSPACE-J: posted after the grid of a window controller (the object) was changed.
+extern NSString *SKTWindowControllerGridDidChangeNotification;
+
 @interface SKTWindowController : NSWindowController {
     @private
 
@@ -89,6 +92,11 @@ Grids and zoom factors are owned by window controllers instead of the views that
 
 // An action that will create a sibling window for the same document.
 - (IBAction)newDocumentWindow:(id)sender;
+
+// NEXTSPACE-J: the grid of this window (used by the grid panel) and a
+// notification after it was changed (SKTWindowControllerGridDidChangeNotification).
+- (SKTGrid *)grid;
+- (void)gridDidChange;
 
 // Actions in the Grid menu.
 - (IBAction)toggleGridConstraining:(id)sender;
