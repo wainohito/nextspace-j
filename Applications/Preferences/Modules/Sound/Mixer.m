@@ -350,16 +350,30 @@ static NSData *runSoundHelper(NSArray *args, int *status)
   [self updateProfileList];
 }
 
+- (BOOL)hasProfiles
+{
+  SNDDevice *device = [[devicePortBtn selectedItem] representedObject];
+
+  return [[device availableProfiles] count] > 0;
+}
+
 - (void)updateProfileList
 {
   SNDDevice *device = [[devicePortBtn selectedItem] representedObject];
   
   [deviceProfileBtn removeAllItems];
-  if (device) {
+  if ([self hasProfiles]) {
     for (NSDictionary *profile in [device availableProfiles]) {
       [deviceProfileBtn addItemWithTitle:profile[@"Description"]];
     }
     [deviceProfileBtn selectItemWithTitle:[device activeProfile]];
+    [deviceProfileBtn setEnabled:YES];
+  }
+  else {
+    // NEXTSPACE-J: a device without a card (made by a module: an equalizer,
+    // the MacBook8,1 outputs) has no profiles to choose
+    [deviceProfileBtn addItemWithTitle:M_(@"Default Value")];
+    [deviceProfileBtn setEnabled:NO];
   }
 }
 
@@ -416,7 +430,7 @@ static NSData *runSoundHelper(NSArray *args, int *status)
   else {
     [deviceMuteBtn setEnabled:YES];
     [devicePortBtn setEnabled:YES];
-    [deviceProfileBtn setEnabled:YES];
+    [deviceProfileBtn setEnabled:[self hasProfiles]];
     [deviceVolumeSlider setEnabled:YES];
     [deviceBalance setEnabled:YES];
     
