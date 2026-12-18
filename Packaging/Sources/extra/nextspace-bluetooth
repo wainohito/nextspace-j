@@ -22,7 +22,11 @@ import math
 import os
 import sys
 
-import gi
+# GTK (the pairing dialogs) warns on stderr when there is no accessibility
+# bus; Preferences shows the stderr of a command as its message
+os.environ.setdefault("NO_AT_BRIDGE", "1")
+
+import gi  # noqa: E402
 gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib  # noqa: E402
 
