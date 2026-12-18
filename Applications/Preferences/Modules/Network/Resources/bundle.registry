@@ -2,5 +2,5 @@
   type = Preferences;
   mode = Network;
   class = NetworkPrefs;
-  priority = 9;
+  priority = 10;
 }

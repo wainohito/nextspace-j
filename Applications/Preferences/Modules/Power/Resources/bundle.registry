@@ -2,5 +2,5 @@
   type = Preferences;
   mode = Power;
   class = Power;
-  priority = 12;
+  priority = 14;
 }
