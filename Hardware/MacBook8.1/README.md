@@ -9,6 +9,7 @@ NextSpace-J（Debian 13, カーネル 6.12）を MacBook8,1 で使うための�
 | EQ | スピーカー用の LADSPA プラグイン（`eq/mb81_eq.c`） |
 | ヘッドホン | ジャックの抜き差しで PulseAudio の出力を自動で切り替え |
 | スリープ | 復帰後もキーボード／トラックパッドとスピーカーが使えるようにする |
+| Bluetooth | UART 接続のチップ（BCM2E7C）を使えるようにする `../apple-bt-serdev`（DKMS）と BlueZ |
 
 ## 使い方
 
@@ -53,6 +54,11 @@ CS4208 コーデックの内蔵スピーカーは、通常のアナログ出力�
   `mem_sleep_default=s2idle` にします（`/etc/default/grub.d/mb81-s2idle.cfg`）
 - SPI の DMA がタイムアウトするので `dw_dmac_pci` を読み込まず PIO で動かします（`resume/mb81-lpss.conf`）
 - `resume/mb81-spi-sleep`（systemd の system-sleep フック）: スリープ前に applespi と SPI を外し、復帰後に付け直します
+
+### Bluetooth
+カーネルは Apple のダミーデバイス（SSDC）に UART を渡してしまい、Bluetooth のチップが現れません。
+`../apple-bt-serdev` のモジュールがチップをつなぎ直します（詳しくは `../apple-bt-serdev/README.md`）。
+カーネルを更新すると DKMS が作り直します。設定は 環境設定 > Bluetooth、状態は Dock のトレイに出ます。
 
 ## 出典
 - スピーカーの解析と変更内容:

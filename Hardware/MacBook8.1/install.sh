@@ -1,7 +1,8 @@
 #!/bin/bash
 # MacBook8,1 (12-inch, Early 2015) support for NextSpace-J on Debian 13:
 #   WiFi (BCM4350 firmware + polkitd for NetworkManager), built-in speaker
-#   (patched HDA drivers), speaker EQ, headphone auto-switch, suspend/resume.
+#   (patched HDA drivers), speaker EQ, headphone auto-switch, suspend/resume,
+#   Bluetooth (../apple-bt-serdev with DKMS, BlueZ).
 #
 # install.sh [kernel-release]      install everything (builds if needed)
 # install.sh --modules-only <K>    modules only (used by the kernel hook)
@@ -50,6 +51,7 @@ if [[ $action == remove ]]; then
     systemctl disable mb81-resume-audio.service mb81-audio-presleep.service 2>/dev/null || true
     systemctl --global disable mb81-jack-switch.service 2>/dev/null || true
     rm -rf $extras
+    "$here/../apple-bt-serdev/install.sh" -r || true
     systemctl daemon-reload; update-grub
     for k in /lib/modules/*; do depmod -a "$(basename "$k")"; done
     update-initramfs -u -k all
@@ -60,10 +62,12 @@ fi
 if [[ $action == install ]]; then
     # WiFi: BCM4350 firmware; polkitd lets NetworkManager accept the user.
     # Build: headers, compiler, curl (kernel source), ladspa.h (EQ).
-    # check.sh: hda-verb (alsa-tools).
+    # check.sh: hda-verb (alsa-tools).  Bluetooth: BlueZ, its PulseAudio
+    # module (headphones) and DKMS (apple-bt-serdev).
     DEBIAN_FRONTEND=noninteractive apt-get install -y \
         firmware-brcm80211 polkitd "linux-headers-$K" linux-headers-amd64 \
-        gcc make curl python3 ladspa-sdk alsa-tools alsa-utils
+        gcc make curl python3 ladspa-sdk alsa-tools alsa-utils \
+        bluez pulseaudio-module-bluetooth dkms
     [[ -f "$here/build-$K/snd-hda-intel.ko" ]] ||
         runuser -u "$real_user" -- "$here/build.sh" "$K"
 fi
@@ -96,6 +100,11 @@ install -m 0644 "$here/eq/mb81_eq.so" /usr/lib/ladspa/
 install -m 0755 "$here/conf/mb81-jack-switch" /usr/local/bin/
 install -m 0644 "$here/conf/mb81-jack-switch.service" /etc/systemd/user/
 systemctl --global enable mb81-jack-switch.service
+
+# Bluetooth: the UART chip (BCM2E7C) is hidden by Apple's SSDC device and
+# needs BT_WAKE high at power up: apple-bt-serdev (DKMS, loaded now)
+"$here/../apple-bt-serdev/install.sh"
+systemctl enable --now bluetooth.service || true
 
 # suspend/resume: keyboard/trackpad (SPI) detach/attach, DMA off
 # audio: the patched driver keeps 00:1b.0 + codec out of system-sleep PM

@@ -23,3 +23,9 @@ cat /proc/asound/pcm
 echo "== PulseAudio"
 pactl list short sinks
 echo "default sink: $(pactl get-default-sink)"
+echo "== Bluetooth"
+printf '  apple-bt-serdev: %s\n' "$(lsmod | grep -q '^apple_bt_serdev' && echo loaded || echo 'NOT loaded')"
+S dmesg | grep -E 'apple-bt-serdev|hci0|hci_uart_bcm' | tail -6
+if command -v bluetoothctl >/dev/null; then
+    bluetoothctl show 2>/dev/null | grep -E 'Controller|Powered|Discovering' || echo "  no controller"
+fi
