@@ -21,6 +21,7 @@ SUBPROJECTS = \
 	HelpViewer \
 	ImageViewer \
 	InnerSpace \
+	Kartei \
 	Librarian \
 	NetHood \
 	NotMon \

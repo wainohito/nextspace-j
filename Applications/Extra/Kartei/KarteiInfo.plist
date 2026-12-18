@@ -1,0 +1,19 @@
+{
+    ApplicationName = Kartei;
+    ApplicationDescription = "A database of cards: easy to lay out and to print";
+    ApplicationRelease = "0.1";
+    Authors = ("NEXTSPACE-J");
+    Copyright = "Copyright (C) 2026 NEXTSPACE-J";
+    CopyrightDescription = "GNU General Public License, version 2 or later";
+    NSIcon = "Kartei.tiff";
+    NSTypes = (
+	{
+	    NSName = "Kartei";
+	    NSHumanReadableName = "Kartei File";
+	    NSUnixExtensions = (kartei);
+	    NSRole = Editor;
+	    NSDocumentClass = KTDocument;
+	    NSIcon = "KarteiDoc.tiff";
+	}
+    );
+}

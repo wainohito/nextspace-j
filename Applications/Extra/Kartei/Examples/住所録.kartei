@@ -1,0 +1,572 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>application</key>
+    <string>Kartei</string>
+    <key>fields</key>
+    <array>
+	<dict>
+	    <key>id</key>
+	    <string>f1</string>
+	    <key>name</key>
+	    <string>氏名</string>
+	    <key>type</key>
+	    <string>text</string>
+	</dict>
+	<dict>
+	    <key>id</key>
+	    <string>f2</string>
+	    <key>name</key>
+	    <string>ふりがな</string>
+	    <key>type</key>
+	    <string>text</string>
+	</dict>
+	<dict>
+	    <key>id</key>
+	    <string>f3</string>
+	    <key>name</key>
+	    <string>郵便番号</string>
+	    <key>type</key>
+	    <string>text</string>
+	</dict>
+	<dict>
+	    <key>id</key>
+	    <string>f4</string>
+	    <key>name</key>
+	    <string>住所</string>
+	    <key>type</key>
+	    <string>text</string>
+	</dict>
+	<dict>
+	    <key>id</key>
+	    <string>f5</string>
+	    <key>name</key>
+	    <string>建物名</string>
+	    <key>type</key>
+	    <string>text</string>
+	</dict>
+	<dict>
+	    <key>id</key>
+	    <string>f6</string>
+	    <key>name</key>
+	    <string>電話</string>
+	    <key>type</key>
+	    <string>text</string>
+	</dict>
+	<dict>
+	    <key>id</key>
+	    <string>f7</string>
+	    <key>name</key>
+	    <string>メール</string>
+	    <key>type</key>
+	    <string>text</string>
+	</dict>
+	<dict>
+	    <key>choices</key>
+	    <array>
+		<string>家族</string>
+		<string>友人</string>
+		<string>仕事</string>
+		<string>その他</string>
+	    </array>
+	    <key>id</key>
+	    <string>f8</string>
+	    <key>name</key>
+	    <string>分類</string>
+	    <key>type</key>
+	    <string>choice</string>
+	</dict>
+	<dict>
+	    <key>id</key>
+	    <string>f9</string>
+	    <key>name</key>
+	    <string>年賀状</string>
+	    <key>type</key>
+	    <string>check</string>
+	</dict>
+	<dict>
+	    <key>id</key>
+	    <string>f10</string>
+	    <key>name</key>
+	    <string>メモ</string>
+	    <key>type</key>
+	    <string>multiline</string>
+	</dict>
+    </array>
+    <key>layouts</key>
+    <array>
+	<dict>
+	    <key>columns</key>
+	    <integer>2</integer>
+	    <key>gapX</key>
+	    <real>0</real>
+	    <key>gapY</key>
+	    <real>0</real>
+	    <key>items</key>
+	    <array>
+		<dict>
+		    <key>bold</key>
+		    <true/>
+		    <key>fontSize</key>
+		    <real>16</real>
+		    <key>frame</key>
+		    <string>{x = 16; y = 16; width = 448; height = 22}</string>
+		    <key>kind</key>
+		    <string>label</string>
+		    <key>text</key>
+		    <string>住所録</string>
+		</dict>
+		<dict>
+		    <key>fontSize</key>
+		    <real>12</real>
+		    <key>frame</key>
+		    <string>{x = 16; y = 48; width = 448; height = 1}</string>
+		    <key>kind</key>
+		    <string>line</string>
+		</dict>
+		<dict>
+		    <key>fontSize</key>
+		    <real>11</real>
+		    <key>frame</key>
+		    <string>{x = 16; y = 60; width = 80; height = 20}</string>
+		    <key>kind</key>
+		    <string>label</string>
+		    <key>text</key>
+		    <string>ふりがな</string>
+		</dict>
+		<dict>
+		    <key>field</key>
+		    <string>f2</string>
+		    <key>fontSize</key>
+		    <real>12</real>
+		    <key>frame</key>
+		    <string>{x = 100; y = 58; width = 360; height = 22}</string>
+		    <key>kind</key>
+		    <string>field</string>
+		</dict>
+		<dict>
+		    <key>fontSize</key>
+		    <real>11</real>
+		    <key>frame</key>
+		    <string>{x = 16; y = 86; width = 80; height = 20}</string>
+		    <key>kind</key>
+		    <string>label</string>
+		    <key>text</key>
+		    <string>氏名</string>
+		</dict>
+		<dict>
+		    <key>bold</key>
+		    <true/>
+		    <key>field</key>
+		    <string>f1</string>
+		    <key>fontSize</key>
+		    <real>14</real>
+		    <key>frame</key>
+		    <string>{x = 100; y = 84; width = 360; height = 22}</string>
+		    <key>kind</key>
+		    <string>field</string>
+		</dict>
+		<dict>
+		    <key>fontSize</key>
+		    <real>11</real>
+		    <key>frame</key>
+		    <string>{x = 16; y = 112; width = 80; height = 20}</string>
+		    <key>kind</key>
+		    <string>label</string>
+		    <key>text</key>
+		    <string>郵便番号</string>
+		</dict>
+		<dict>
+		    <key>field</key>
+		    <string>f3</string>
+		    <key>fontSize</key>
+		    <real>12</real>
+		    <key>frame</key>
+		    <string>{x = 100; y = 110; width = 120; height = 22}</string>
+		    <key>kind</key>
+		    <string>field</string>
+		</dict>
+		<dict>
+		    <key>fontSize</key>
+		    <real>11</real>
+		    <key>frame</key>
+		    <string>{x = 16; y = 138; width = 80; height = 20}</string>
+		    <key>kind</key>
+		    <string>label</string>
+		    <key>text</key>
+		    <string>住所</string>
+		</dict>
+		<dict>
+		    <key>field</key>
+		    <string>f4</string>
+		    <key>fontSize</key>
+		    <real>12</real>
+		    <key>frame</key>
+		    <string>{x = 100; y = 136; width = 360; height = 22}</string>
+		    <key>kind</key>
+		    <string>field</string>
+		</dict>
+		<dict>
+		    <key>fontSize</key>
+		    <real>11</real>
+		    <key>frame</key>
+		    <string>{x = 16; y = 164; width = 80; height = 20}</string>
+		    <key>kind</key>
+		    <string>label</string>
+		    <key>text</key>
+		    <string>建物名</string>
+		</dict>
+		<dict>
+		    <key>field</key>
+		    <string>f5</string>
+		    <key>fontSize</key>
+		    <real>12</real>
+		    <key>frame</key>
+		    <string>{x = 100; y = 162; width = 360; height = 22}</string>
+		    <key>kind</key>
+		    <string>field</string>
+		</dict>
+		<dict>
+		    <key>fontSize</key>
+		    <real>11</real>
+		    <key>frame</key>
+		    <string>{x = 16; y = 190; width = 80; height = 20}</string>
+		    <key>kind</key>
+		    <string>label</string>
+		    <key>text</key>
+		    <string>電話</string>
+		</dict>
+		<dict>
+		    <key>field</key>
+		    <string>f6</string>
+		    <key>fontSize</key>
+		    <real>12</real>
+		    <key>frame</key>
+		    <string>{x = 100; y = 188; width = 360; height = 22}</string>
+		    <key>kind</key>
+		    <string>field</string>
+		</dict>
+		<dict>
+		    <key>fontSize</key>
+		    <real>11</real>
+		    <key>frame</key>
+		    <string>{x = 16; y = 216; width = 80; height = 20}</string>
+		    <key>kind</key>
+		    <string>label</string>
+		    <key>text</key>
+		    <string>メール</string>
+		</dict>
+		<dict>
+		    <key>field</key>
+		    <string>f7</string>
+		    <key>fontSize</key>
+		    <real>12</real>
+		    <key>frame</key>
+		    <string>{x = 100; y = 214; width = 360; height = 22}</string>
+		    <key>kind</key>
+		    <string>field</string>
+		</dict>
+		<dict>
+		    <key>fontSize</key>
+		    <real>11</real>
+		    <key>frame</key>
+		    <string>{x = 16; y = 242; width = 80; height = 20}</string>
+		    <key>kind</key>
+		    <string>label</string>
+		    <key>text</key>
+		    <string>分類</string>
+		</dict>
+		<dict>
+		    <key>field</key>
+		    <string>f8</string>
+		    <key>fontSize</key>
+		    <real>12</real>
+		    <key>frame</key>
+		    <string>{x = 100; y = 240; width = 120; height = 22}</string>
+		    <key>kind</key>
+		    <string>field</string>
+		</dict>
+		<dict>
+		    <key>fontSize</key>
+		    <real>11</real>
+		    <key>frame</key>
+		    <string>{x = 16; y = 268; width = 80; height = 20}</string>
+		    <key>kind</key>
+		    <string>label</string>
+		    <key>text</key>
+		    <string>年賀状</string>
+		</dict>
+		<dict>
+		    <key>field</key>
+		    <string>f9</string>
+		    <key>fontSize</key>
+		    <real>12</real>
+		    <key>frame</key>
+		    <string>{x = 100; y = 266; width = 22; height = 22}</string>
+		    <key>kind</key>
+		    <string>field</string>
+		</dict>
+		<dict>
+		    <key>fontSize</key>
+		    <real>11</real>
+		    <key>frame</key>
+		    <string>{x = 16; y = 294; width = 80; height = 20}</string>
+		    <key>kind</key>
+		    <string>label</string>
+		    <key>text</key>
+		    <string>メモ</string>
+		</dict>
+		<dict>
+		    <key>field</key>
+		    <string>f10</string>
+		    <key>fontSize</key>
+		    <real>12</real>
+		    <key>frame</key>
+		    <string>{x = 100; y = 292; width = 360; height = 30}</string>
+		    <key>kind</key>
+		    <string>field</string>
+		</dict>
+	    </array>
+	    <key>kind</key>
+	    <string>card</string>
+	    <key>left</key>
+	    <real>32</real>
+	    <key>name</key>
+	    <string>カード</string>
+	    <key>rows</key>
+	    <integer>5</integer>
+	    <key>size</key>
+	    <string>{width = 480; height = 330}</string>
+	    <key>top</key>
+	    <real>42</real>
+	</dict>
+	<dict>
+	    <key>columns</key>
+	    <integer>2</integer>
+	    <key>gapX</key>
+	    <real>0</real>
+	    <key>gapY</key>
+	    <real>0</real>
+	    <key>items</key>
+	    <array>
+		<dict>
+		    <key>field</key>
+		    <string>f3</string>
+		    <key>fontSize</key>
+		    <real>10</real>
+		    <key>frame</key>
+		    <string>{x = 14; y = 10; width = 120; height = 16}</string>
+		    <key>kind</key>
+		    <string>field</string>
+		</dict>
+		<dict>
+		    <key>field</key>
+		    <string>f4</string>
+		    <key>fontSize</key>
+		    <real>11</real>
+		    <key>frame</key>
+		    <string>{x = 14; y = 30; width = 220; height = 18}</string>
+		    <key>kind</key>
+		    <string>field</string>
+		</dict>
+		<dict>
+		    <key>field</key>
+		    <string>f5</string>
+		    <key>fontSize</key>
+		    <real>11</real>
+		    <key>frame</key>
+		    <string>{x = 14; y = 48; width = 220; height = 18}</string>
+		    <key>kind</key>
+		    <string>field</string>
+		</dict>
+		<dict>
+		    <key>field</key>
+		    <string>f1</string>
+		    <key>fontSize</key>
+		    <real>15</real>
+		    <key>frame</key>
+		    <string>{x = 24; y = 76; width = 170; height = 24}</string>
+		    <key>kind</key>
+		    <string>field</string>
+		</dict>
+		<dict>
+		    <key>fontSize</key>
+		    <real>14</real>
+		    <key>frame</key>
+		    <string>{x = 196; y = 78; width = 36; height = 22}</string>
+		    <key>kind</key>
+		    <string>label</string>
+		    <key>text</key>
+		    <string>様</string>
+		</dict>
+	    </array>
+	    <key>kind</key>
+	    <string>labels</string>
+	    <key>left</key>
+	    <real>52</real>
+	    <key>name</key>
+	    <string>宛名ラベル (A4 12 面)</string>
+	    <key>rows</key>
+	    <integer>6</integer>
+	    <key>size</key>
+	    <string>{width = 245; height = 120}</string>
+	    <key>top</key>
+	    <real>61</real>
+	</dict>
+    </array>
+    <key>nextId</key>
+    <integer>19</integer>
+    <key>records</key>
+    <array>
+	<dict>
+	    <key>_id</key>
+	    <string>r11</string>
+	    <key>f1</key>
+	    <string>青木 健一</string>
+	    <key>f2</key>
+	    <string>あおき けんいち</string>
+	    <key>f3</key>
+	    <string>100-0001</string>
+	    <key>f4</key>
+	    <string>東京都千代田区千代田 1-1</string>
+	    <key>f6</key>
+	    <string>03-0000-0001</string>
+	    <key>f8</key>
+	    <string>仕事</string>
+	    <key>f9</key>
+	    <string>1</string>
+	</dict>
+	<dict>
+	    <key>_id</key>
+	    <string>r12</string>
+	    <key>f1</key>
+	    <string>石川 さくら</string>
+	    <key>f2</key>
+	    <string>いしかわ さくら</string>
+	    <key>f3</key>
+	    <string>060-0001</string>
+	    <key>f4</key>
+	    <string>北海道札幌市中央区北一条西 2-1</string>
+	    <key>f5</key>
+	    <string>見本マンション 101</string>
+	    <key>f6</key>
+	    <string>011-000-0002</string>
+	    <key>f8</key>
+	    <string>友人</string>
+	    <key>f9</key>
+	    <string>1</string>
+	</dict>
+	<dict>
+	    <key>_id</key>
+	    <string>r13</string>
+	    <key>f1</key>
+	    <string>上田 誠</string>
+	    <key>f2</key>
+	    <string>うえだ まこと</string>
+	    <key>f3</key>
+	    <string>530-0001</string>
+	    <key>f4</key>
+	    <string>大阪府大阪市北区梅田 3-3</string>
+	    <key>f6</key>
+	    <string>06-0000-0003</string>
+	    <key>f8</key>
+	    <string>仕事</string>
+	</dict>
+	<dict>
+	    <key>_id</key>
+	    <string>r14</string>
+	    <key>f1</key>
+	    <string>江藤 美咲</string>
+	    <key>f2</key>
+	    <string>えとう みさき</string>
+	    <key>f3</key>
+	    <string>812-0011</string>
+	    <key>f4</key>
+	    <string>福岡県福岡市博多区博多駅前 4-4</string>
+	    <key>f5</key>
+	    <string>サンプルビル 5F</string>
+	    <key>f6</key>
+	    <string>092-000-0004</string>
+	    <key>f8</key>
+	    <string>家族</string>
+	    <key>f9</key>
+	    <string>1</string>
+	</dict>
+	<dict>
+	    <key>_id</key>
+	    <string>r15</string>
+	    <key>f1</key>
+	    <string>大野 翔太</string>
+	    <key>f2</key>
+	    <string>おおの しょうた</string>
+	    <key>f3</key>
+	    <string>980-0021</string>
+	    <key>f4</key>
+	    <string>宮城県仙台市青葉区中央 5-5</string>
+	    <key>f6</key>
+	    <string>022-000-0005</string>
+	    <key>f8</key>
+	    <string>友人</string>
+	    <key>f9</key>
+	    <string>1</string>
+	</dict>
+	<dict>
+	    <key>_id</key>
+	    <string>r16</string>
+	    <key>f1</key>
+	    <string>加藤 由美</string>
+	    <key>f2</key>
+	    <string>かとう ゆみ</string>
+	    <key>f3</key>
+	    <string>460-0008</string>
+	    <key>f4</key>
+	    <string>愛知県名古屋市中区栄 6-6</string>
+	    <key>f6</key>
+	    <string>052-000-0006</string>
+	    <key>f8</key>
+	    <string>その他</string>
+	</dict>
+	<dict>
+	    <key>_id</key>
+	    <string>r17</string>
+	    <key>f1</key>
+	    <string>木村 大輔</string>
+	    <key>f2</key>
+	    <string>きむら だいすけ</string>
+	    <key>f3</key>
+	    <string>730-0011</string>
+	    <key>f4</key>
+	    <string>広島県広島市中区基町 7-7</string>
+	    <key>f6</key>
+	    <string>082-000-0007</string>
+	    <key>f8</key>
+	    <string>仕事</string>
+	    <key>f9</key>
+	    <string>1</string>
+	</dict>
+	<dict>
+	    <key>_id</key>
+	    <string>r18</string>
+	    <key>f1</key>
+	    <string>佐々木 葵</string>
+	    <key>f2</key>
+	    <string>ささき あおい</string>
+	    <key>f3</key>
+	    <string>900-0015</string>
+	    <key>f4</key>
+	    <string>沖縄県那覇市久茂地 8-8</string>
+	    <key>f5</key>
+	    <string>例文ハイツ 202</string>
+	    <key>f6</key>
+	    <string>098-000-0008</string>
+	    <key>f8</key>
+	    <string>家族</string>
+	    <key>f9</key>
+	    <string>1</string>
+	</dict>
+    </array>
+    <key>version</key>
+    <integer>1</integer>
+</dict>
+</plist>
