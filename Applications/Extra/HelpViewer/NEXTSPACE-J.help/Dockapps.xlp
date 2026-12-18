@@ -1,6 +1,6 @@
 <document>
 <section name="概要">
-Dock アプリ (Dockapps) は、Dock のタイルの中で動く小さなアプリケーションです。Window Maker 用に作られた「ドックアップ (dockapp)」を NEXTSPACE の Dock で使えるようにしたもので、時計、CPU やメモリの使用状況、ネットワークの通信量、音量ミキサーなど 45 種類が /Applications/Dockapps にあります。<br><br>
+Dock アプリ (Dockapps) は、Dock のタイルの中で動く小さなアプリケーションです。Window Maker 用に作られた「ドックアップ (dockapp)」を NEXTSPACE の Dock で使えるようにしたもので、時計、CPU やメモリの使用状況、ネットワークの通信量、音量ミキサーなど 46 種類が /Applications/Dockapps にあります。<br><br>
 各 .app は、ドックアップのプログラムを起動するだけの小さな包み (ラッパー) です。プログラム本体の多くは Debian のパッケージです。11 は NEXTSPACE-J がソースからビルドしたもので、5 つ (cputnik、wmbluecpu、wmnetload、wmwifi、wmamixer) は Debian にないもの、6 つ (bubblefishymon、wmcliphist、wmget、wmmisc、wmpinboard、wmusic) は Debian のソースを NEXTSPACE 向けに直したものです (/usr/local/bin。パッケージでは /Library/bin)。<br><br>
 ドックアップごとの説明は、次の章にあります。<br><br>
 出自: 各ドックアップの作者による Window Maker dockapps (ほとんどが GPL。作者とライセンスは各章の項にあります)。ラッパー、アイコン、NEXTSPACE-J での修正は NEXTSPACE-J (Applications/Extra/Dockapps) が作っています。
@@ -9,7 +9,7 @@ Dock アプリ (Dockapps) は、Dock のタイルの中で動く小さなアプ�
 <ul>
 <li><b>時計・カレンダー</b>: wmclock、wmtime、wmclockmon、wmcalclock、wmitime、wmmoonclock、wmsun</li>
 <li><b>CPU・メモリ・ディスク</b>: asmon、wmmon、wmcpuload、cputnik、wmbluecpu、wmcore、wmcube、wmbubble、bubblefishymon、wmmemload、wmsysmon、wmmisc、wmtop、wmdiskmon、wmfsm、wmgtemp、wmtemp</li>
-<li><b>ネットワーク</b>: wmifs、wmnd、wmnetload、wmifinfo、wmwave、wmwifi、wmget</li>
+<li><b>ネットワーク</b>: wmifs、wmnd、wmnetload、wmifinfo、wmwave、wmwifi、wmbtmon、wmget</li>
 <li><b>サウンド・電源・画面</b>: wmix、wmamixer、wmusic、wmressel、wmxres、wmbattery、wmshutdown</li>
 <li><b>ツール・その他</b>: wmbutton、wmcalc、wmcliphist、wmpinboard、wmstickynotes、wmpuzzle、wmwork</li>
 </ul>

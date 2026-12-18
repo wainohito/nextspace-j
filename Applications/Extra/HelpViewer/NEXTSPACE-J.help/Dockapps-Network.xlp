@@ -1,6 +1,6 @@
 <document>
 <section name="ネットワークのドックアップについて">
-この章では、ネットワークの通信量やインタフェースの情報、無線 LAN、ダウンロードの 7 つのドックアップを説明します。wmifs、wmnd、wmnetload、wmifinfo、wmwave、wmwifi、wmget です。<br><br>
+この章では、ネットワークの通信量やインタフェースの情報、無線 LAN、Bluetooth、ダウンロードの 8 つのドックアップを説明します。wmifs、wmnd、wmnetload、wmifinfo、wmwave、wmwifi、wmbtmon、wmget です。<br><br>
 インタフェースの名前は、今の Linux では enp1s0 や wlp2s0 のような長い名前です。表示の幅が足りないドックアップでは、名前の一部 (たとえば EN1S0) だけが出ます。<br><br>
 wmwave と wmwifi は無線 LAN のある機械でないと意味のある表示になりません。仮想マシンでは確かめられないので、動作は実機で確認してください。
 </section>
@@ -62,6 +62,13 @@ wmwave と wmwifi は無線 LAN のある機械でないと意味のある表示
 <b>設定</b>: 引数 <code>-bl</code> バックライト、<code>-lc</code>・<code>-fg</code>・<code>-bg 色</code> 色、<code>-tc</code>・<code>-tn</code>・<code>-ts</code> 配色の種類、<code>-i 秒</code> 更新の間隔。ラッパーは引数を付けません。<br><br>
 <b>注意</b>: 仮想マシンには無線 LAN がないので、インタフェースがないという表示しか確かめていません。<br><br>
 <b>出自</b>: Jess Mahan 作 (ソースから NEXTSPACE-J がビルド、/usr/local/bin/wmwifi、GPL-2)。
+</section>
+<section name="wmbtmon（Bluetooth の機器と通信量）">
+<b>表示</b>: Bluetooth の機器を 4 台まで、1 行に 1 台ずつ表示します。接続中の機器が先、その次にペアリング済みで接続していない機器 (名前が灰色) です。行の右に、電波の強さ (4 本のバー) と電池の残量 (電池の絵) が出ます。どちらも、青は良好、黄はやや弱い・やや少ない、赤は弱い・少ない (電池は 20% 以下) です。電池の残量を知らせない機器では、電池の絵は空のままです。<br><br>
+表示する機器が 3 台以下のときは、いちばん下に Bluetooth の通信量のゲージが出ます。▼ が受信 (青)、▲ が送信 (緑) で、目盛りは対数です (Bluetooth のヘッドホンで音楽を聞くと、受信か送信のゲージが半分以上になります)。Bluetooth がオフのときは「オフ」、アダプターがないときは「なし」と表示します。<br><br>
+<b>操作</b>: クリックすると、環境設定の Bluetooth を開きます。<br><br>
+<b>注意</b>: 電波の強さは、接続中の機器についてコントローラーが測った値 (RSSI) です。機器やコントローラーによって目安が違うので、おおよその目安として見てください。端末で <code>wmbtmon --demo</code> と打つと、架空の機器 4 台で見本を表示します (<code>--demo3</code> で 3 台とゲージ)。<br><br>
+<b>出自</b>: NEXTSPACE-J のために作ったドックアップ (Applications/Extra/Dockapps/src/wmbtmon、GPL-2.0-or-later)。
 </section>
 <section name="wmget（ダウンロードマネージャ）">
 <b>表示</b>: 4 本の進み具合のバーです。何もダウンロードしていないときは、いちばん上に「wmget」と出ます。ダウンロード中は、ファイル名の先頭 9 文字と進み具合が出ます。<br><br>

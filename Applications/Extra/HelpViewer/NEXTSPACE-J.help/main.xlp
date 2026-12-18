@@ -160,7 +160,7 @@ Window Maker 用に作られた 64×64 の小さな表示アプリ (ドックア
 <li><b>総論</b>: 起動と Dock への置き方、止め方、設定ファイル、共通の注意</li>
 <li><b>時計・カレンダー</b>: wmclock、wmtime、wmclockmon、wmcalclock、wmitime、wmmoonclock、wmsun</li>
 <li><b>CPU・メモリ・ディスク</b>: asmon、wmmon、wmcpuload、cputnik、wmbluecpu、wmcore、wmcube、wmbubble、bubblefishymon、wmmemload、wmsysmon、wmmisc、wmtop、wmdiskmon、wmfsm、wmgtemp、wmtemp</li>
-<li><b>ネットワーク</b>: wmifs、wmnd、wmnetload、wmifinfo、wmwave、wmwifi、wmget</li>
+<li><b>ネットワーク</b>: wmifs、wmnd、wmnetload、wmifinfo、wmwave、wmwifi、wmbtmon、wmget</li>
 <li><b>サウンド・電源・画面</b>: wmix、wmamixer、wmusic、wmressel、wmxres、wmbattery、wmshutdown</li>
 <li><b>ツール・その他</b>: wmbutton、wmcalc、wmcliphist、wmpinboard、wmstickynotes、wmpuzzle、wmwork</li>
 </ul>

@@ -46,6 +46,7 @@ build() {  # name: build a copy of src/<name> in $BUILD, print the binary path
       cputnik)   make CC=$CC ;;
       wmbluecpu) make CC=$CC ;;
       wmamixer)  $CC -O2 wmamixer.c -Wall -lm -lXpm -lXext -lX11 -lasound -o wmamixer ;;
+      wmbtmon)   make CC=$CC ;;   # NEXTSPACE-J's own (Bluetooth)
       # The generated autotools files are in src/ (its configure.in is too old
       # for today's automake); git does not keep file times, so make them
       # newer than their inputs or make tries to regenerate them.  Its

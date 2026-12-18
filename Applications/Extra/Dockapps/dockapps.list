@@ -22,6 +22,7 @@
 asmon          | asmon            | asmon.asmon                   | deb:asmon          | CPU・メモリ・スワップの使用状況
 bubblefishymon | bubblefishymon   | bubblefishymon.bubblefishymon | src                | 泳ぐアヒルと泡で見るシステム負荷
 wmbattery      | wmbattery        | wmbattery.wmbattery           | deb:wmbattery      | バッテリーの残量と充電状態
+wmbtmon        | wmbtmon          | wmbtmon.wmbtmon               | src                | Bluetooth の機器 (電波・電池) と通信量
 wmbubble       | wmbubble         | wmbubble.wmbubble             | deb:wmbubble       | アヒルの泡で見る CPU とメモリの負荷
 wmbutton       | wmbutton         | wmbutton.Wmbutton             | deb:wmbutton       | アプリを起動する 9 つのボタン (~/.wmbutton で設定)
 wmcalc         | wmcalc           | wmcalc.wmcalc                 | deb:wmcalc         | 小さな電卓
