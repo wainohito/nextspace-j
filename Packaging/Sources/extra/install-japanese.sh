@@ -258,8 +258,8 @@ install_inspectan() {
 # Rebuilt by --update when there is a new tag or another GNUstep ABI.
 install_olaireky() {
   local src=$OLAIREKY_SRC_DIR tag commit abi build
-  if dpkg -s olaireky-gnustep >/dev/null 2>&1; then
-    echo "Olaireky: the olaireky-gnustep package is installed (apt updates it)."
+  if dpkg -s olaireky-nextspace >/dev/null 2>&1 || dpkg -s olaireky-gnustep >/dev/null 2>&1; then
+    echo "Olaireky: the olaireky-nextspace package is installed (apt updates it)."
     return
   fi
   if [ -d /Applications/Olaireky.app ] && [ ! -f "$OLAIREKY_COMMIT_FILE" ]; then

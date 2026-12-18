@@ -70,11 +70,14 @@ grub-efi-arm64 を入れます)。
 ### Olaireky
 
 `OLAIREKY_SRC` に [Olaireky](https://github.com/wainohito/olaireky) の checkout を渡すと、
-`build-olaireky.sh` で `olaireky-gnustep` (版 `X+gsABI~debNN`、`/Applications/Olaireky.app`)
+`build-olaireky.sh` で `olaireky-nextspace` (版 `X+gsABI~debNN`、`/Applications/Olaireky.app`)
 を作ります。アプリごとの通信量を見るアプリで、記録は WhiteGate 0.3.0 以降の whitegated が
 取ります (`whitegate (>= 0.3.0~)` に依存)。Inspectan.app と同じく、インストールしてある
 NEXTSPACE-J の GNUstep でリンクするので、**GNUstep の ABI が変わったら作り直してください**。
-`nextspace-j-desktop` は `olaireky-gnustep` と `whitegate (>= 0.3.0~)` に依存します。
+上流の `debian/` ではパッケージ名が `olaireky-gnustep` ですが、NEXTSPACE-J の apt の設定
+(`*-gnustep*` を入れない) に当たるので、`olaireky-nextspace` に変えて作ります
+(20261219 の `olaireky-gnustep` を置き換えます)。
+`nextspace-j-desktop` は `olaireky-nextspace` と `whitegate (>= 0.3.0~)` に依存します。
 
 ### WhiteGate
 

@@ -26,7 +26,7 @@
 #                         Bluetooth of Intel Macs (MacBook8,1)
 #   nextspace-j-desktop   all of the above with Firefox, Chromium and WhiteGate
 #   whitegate             with WHITEGATE_SRC=DIR (a checkout of WhiteGate)
-#   olaireky-gnustep      with OLAIREKY_SRC=DIR (a checkout of Olaireky, how
+#   olaireky-nextspace    with OLAIREKY_SRC=DIR (a checkout of Olaireky, how
 #                         much each app sent and received; needs WhiteGate
 #                         0.3.0 or later): build-olaireky.sh
 #   inspectan, inspectan-gnustep
@@ -454,7 +454,7 @@ fi
 # inspectan-gnustep.  It reads what whitegated (WhiteGate 0.3.0 and later)
 # records.
 if [ -n "$OLAIREKY_SRC" ]; then
-  info "olaireky-gnustep ($OLAIREKY_SRC)"
+  info "olaireky-nextspace ($OLAIREKY_SRC)"
   GS_ABI=$GS_ABI \
   NSJ_GNUSTEP_DEPENDS="nextspace-j-core (>= $VERSION), nextspace-j-gnustep-base-$GS_ABI" \
     "$HERE/build-olaireky.sh" "$OLAIREKY_SRC" "$OUT" || die "olaireky failed"
@@ -549,7 +549,7 @@ if [ "$DEB" -ge 13 ]; then
   INSPECTAN_DESC=" and the Inspectan tamper detection"
 fi
 make_deb nextspace-j-desktop \
-  "nextspace-j $V, nextspace-j-ja $V, nextspace-j-extra $V, nextspace-j-dockapps $V, firefox-esr, chromium, whitegate (>= 0.3.0~), olaireky-gnustep$INSPECTAN_DEPS" \
+  "nextspace-j $V, nextspace-j-ja $V, nextspace-j-extra $V, nextspace-j-dockapps $V, firefox-esr, chromium, whitegate (>= 0.3.0~), olaireky-nextspace$INSPECTAN_DEPS" \
   "NEXTSPACE-J desktop (all packages)" \
   "Installs the whole NEXTSPACE-J desktop: NEXTSPACE with Japanese localization and input, extra applications, dockapps, Firefox and Chromium, the WhiteGate personal firewall with Olaireky (which app sent and received how much)$INSPECTAN_DESC."
 info "Done: $OUT"

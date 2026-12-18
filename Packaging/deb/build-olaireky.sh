@@ -8,7 +8,7 @@
 # SRC_DIR is the Olaireky source (a checkout or an unpacked release tag).
 # Makes in OUTPUT_DIR:
 #
-#   olaireky-gnustep   Olaireky.app in /Applications, linked against the
+#   olaireky-nextspace Olaireky.app in /Applications, linked against the
 #                      GNUstep of this system (NEXTSPACE-J's), version
 #                      X+gsABI~debNN like inspectan-gnustep: ABI is the
 #                      libgnustep-base soname version (e.g. 1.31), so a
@@ -48,9 +48,9 @@ mkdir "$W/olaireky"
 cp -a "$SRC/gnustep" "$W/olaireky/gnustep"
 cp -a "$SRC/LICENSE" "$W/olaireky/" 2>/dev/null || true
 
-info "olaireky-gnustep (GNUstep base $GS_ABI)"
+info "olaireky-nextspace (GNUstep base $GS_ABI)"
 cd "$W/olaireky/gnustep"
-rm -rf Olaireky.app obj debian/.debhelper debian/olaireky-gnustep debian/files \
+rm -rf Olaireky.app obj debian/.debhelper debian/olaireky-gnustep debian/olaireky-nextspace debian/files \
        debian/*.substvars debian/*.debhelper.log debian/debhelper-build-stamp
 # NAME (UPSTREAM) unstable; -> NAME (UPSTREAM+gsABI~debNN) CODENAME;
 sed -i "1s/(\([^)~+]*\)[^)]*) [a-z]*;/(\1+gs$GS_ABI~deb$DEB) $VERSION_CODENAME;/" debian/changelog
@@ -62,15 +62,26 @@ if [ -n "$NSJ_GNUSTEP_DEPENDS" ]; then
 else
   sed -i 's/\${gnustep:Depends}, //' debian/control
 fi
+# The binary package is named olaireky-nextspace here (upstream:
+# olaireky-gnustep): NEXTSPACE-J's apt preferences keep every "*-gnustep*"
+# package away (Debian's GNUstep), and the systems that have the old
+# preferences would not take an olaireky-gnustep.  It takes over the files
+# of the olaireky-gnustep of NEXTSPACE-J 20261219 (Replaces only: a
+# Conflicts would need a removal, which an upgrade without removals, as
+# System Update makes, holds back).
+sed -i 's/^Package: olaireky-gnustep$/Package: olaireky-nextspace\nReplaces: olaireky-gnustep/' debian/control
+sed -i 's|debian/olaireky-gnustep|debian/olaireky-nextspace|g' debian/rules
+grep -q '^Package: olaireky-nextspace$' debian/control || die "olaireky: package not renamed (debian/control changed upstream?)"
+grep -q 'debian/olaireky-nextspace' debian/rules || die "olaireky: install directory not renamed (debian/rules changed upstream?)"
 grep -q 'gnustep:Depends' debian/control && die "olaireky-gnustep: Depends not set (debian/control changed upstream?)"
 sudo apt-get install -y -q clang debhelper dpkg-dev pkgconf libglib2.0-dev >/dev/null ||
-  die "olaireky-gnustep: build deps"
+  die "olaireky: build deps"
 # -d: NEXTSPACE-J's GNUstep (Build-Depends) may not be a package here
-dpkg-buildpackage -d -us -uc -b > "$W/olaireky-gnustep.log" 2>&1 ||
-  { tail -30 "$W/olaireky-gnustep.log"; die "olaireky-gnustep failed"; }
+dpkg-buildpackage -d -us -uc -b > "$W/olaireky.log" 2>&1 ||
+  { tail -30 "$W/olaireky.log"; die "olaireky failed"; }
 # Linked against the GNUstep its version names?
-objdump -p debian/olaireky-gnustep/Applications/Olaireky.app/Olaireky |
+objdump -p debian/olaireky-nextspace/Applications/Olaireky.app/Olaireky |
   grep -q "NEEDED.*libgnustep-base\.so\.$GS_ABI\$" ||
-  die "olaireky-gnustep: not linked against libgnustep-base.so.$GS_ABI"
-cp "$W"/olaireky/olaireky-gnustep_*+gs${GS_ABI}~deb${DEB}_*.deb "$OUT/"
-echo "  $(ls "$OUT"/olaireky-gnustep_*+gs${GS_ABI}~deb${DEB}_*.deb)"
+  die "olaireky: not linked against libgnustep-base.so.$GS_ABI"
+cp "$W"/olaireky/olaireky-nextspace_*+gs${GS_ABI}~deb${DEB}_*.deb "$OUT/"
+echo "  $(ls "$OUT"/olaireky-nextspace_*+gs${GS_ABI}~deb${DEB}_*.deb)"

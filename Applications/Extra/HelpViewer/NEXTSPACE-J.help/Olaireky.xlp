@@ -3,7 +3,7 @@
 Olaireky (オーライレキ、「往来歴」から) は、<b>どのアプリが、どこと、どれだけ通信したか</b> を、あとから見返すためのアプリです。過去 1 時間から 30 日までの通信量を、アプリごと、または通信の相手ごとに一覧にします。<br><br>
 記録は WhiteGate のサービス (whitegated、WhiteGate 0.3.0 以降) が取っていて、Olaireky は開いているあいだにそれを読むだけです。通信を止めたり、記録を外へ送ったりはしません。気になる通信が見つかったら、同じアプリの名前と通信先を WhiteGate で選んで止められます。<br><br>
 WhiteGate を「記録だけ (何も止めない)」のモードにしておけば、通信を止めずに Olaireky だけを使えます。<br><br>
-出自: Olaireky (wainohito 作、MIT ライセンス) の GNUstep 版。NEXTSPACE-J のリポジトリからパッケージ olaireky-gnustep として入り、<code>/Applications/Olaireky.app</code> に置かれます。
+出自: Olaireky (wainohito 作、MIT ライセンス) の GNUstep 版。NEXTSPACE-J のリポジトリからパッケージ olaireky-nextspace として入り、<code>/Applications/Olaireky.app</code> に置かれます。
 </section>
 <section name="画面の見かた">
 <ul>

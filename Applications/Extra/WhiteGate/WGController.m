@@ -5,7 +5,7 @@
 #undef _
 #define _(s) NSLocalizedString(s, nil)
 #define WHITEGATE @"/usr/bin/whitegate"
-// Olaireky (package olaireky-gnustep): how much each app sent and received,
+// Olaireky (package olaireky-nextspace): how much each app sent and received,
 // from what whitegated records (WhiteGate 0.3.0 and later)
 #define OLAIREKY @"/Applications/Olaireky.app"
 
