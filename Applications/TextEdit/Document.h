@@ -36,6 +36,14 @@ extern void SetUpEncodingPopupButton(NSPopUpButton *popup, int selectedEncoding,
   BOOL	hasMultiplePages;
   BOOL	isRichText;
   int	encodingIfPlainText;
+
+  /* Markdown view (Format > Show Markdown): the formatted text is shown
+     from a text storage of its own; textStorage keeps the plain text (saved,
+     edited again when the view goes back to text) */
+  BOOL          showingMarkdown;
+  NSTextStorage *markdownStorage;
+  NSRange       textSelection;
+  NSUndoManager *undoManager, *markdownUndoManager;
 }
 
 // Don't call -init; call one of these methods... */
@@ -142,6 +150,10 @@ extern void SetUpEncodingPopupButton(NSPopUpButton *popup, int selectedEncoding,
 - (void) enterSelection: (id)sender;
 - (void) jumpToSelection: (id)sender;
 - (void) toggleRich: (id)sender;
+/* plain text and its Markdown view (Command-Shift-M) */
+- (void) toggleMarkdown: (id)sender;
+- (void) showMarkdown: (BOOL)flag;
+- (BOOL) showsMarkdown;
 - (void) togglePageBreaks: (id)sender;
 /*
   action cover for [self printDocumentUsingPrintPanel:YES]

@@ -130,3 +130,8 @@
 /* Choice (on a button) given to user which allows him/her to quit the application even though there are unsaved documents. */
 "Quit Anyway" = "Quit Anyway";
 
+
+/* Format > Show Markdown (Markdown view of plain text) */
+"Show Markdown" = "Show Markdown";
+"Show &Markdown" = "Show &Markdown";
+"Show &Text" = "Show &Text";

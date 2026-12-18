@@ -25,5 +25,11 @@
 	txt = {
 	    NSIcon = text.tiff;
 	};
+	md = {
+	    NSIcon = text.tiff;
+	};
+	markdown = {
+	    NSIcon = text.tiff;
+	};
     };
 }

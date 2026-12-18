@@ -38,6 +38,7 @@ TextEdit_HEADER_FILES= \
 	Controller.h \
 	Document.h \
 	DocumentReadWrite.h \
+	MarkdownRenderer.h \
 	MultiplePageView.h \
 	Preferences.h \
 	ScalingScrollView.h \
@@ -47,6 +48,7 @@ TextEdit_OBJC_FILES= \
 	Controller.m \
 	Document.m \
 	DocumentReadWrite.m \
+	MarkdownRenderer.m \
 	MultiplePageView.m \
 	Preferences.m \
 	ScalingScrollView.m \

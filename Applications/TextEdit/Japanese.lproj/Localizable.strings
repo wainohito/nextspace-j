@@ -44,3 +44,8 @@
 "Save RTFD" = "RTFD \U3067\U4FDD\U5B58";
 "UNTITLED" = "\U540D\U79F0\U672A\U8A2D\U5B9A";
 "You have unsaved documents." = "\U4FDD\U5B58\U3057\U3066\U3044\U306A\U3044\U66F8\U985E\U304C\U3042\U308A\U307E\U3059\U3002";
+
+/* Format > Show Markdown (Markdown view of plain text) */
+"Show Markdown" = "Markdown \U3092\U8868\U793A";
+"Show &Markdown" = "Markdown \U3092\U8868\U793A";
+"Show &Text" = "\U30C6\U30AD\U30B9\U30C8\U3092\U8868\U793A";

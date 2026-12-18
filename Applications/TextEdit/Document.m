@@ -40,6 +40,7 @@
 #import "MultiplePageView.h"
 #import "TextFinder.h"
 #import "Preferences.h"
+#import "MarkdownRenderer.h"
 
 @implementation Document
 
@@ -164,6 +165,13 @@
 
   [[self firstTextView] setSelectedRange:NSMakeRange(0, 0)];
   [self setDocumentName:filename];
+  /* Markdown files open in the Markdown view (the default
+     "MarkdownOpensFormatted" NO: as text) */
+  if (filename && ![self isRichText] && [MarkdownRenderer isMarkdownPath:filename]) {
+    id opens = [[NSUserDefaults standardUserDefaults] objectForKey:@"MarkdownOpensFormatted"];
+    if (opens == nil || [opens boolValue])
+      [self showMarkdown:YES];
+  }
   return self;
 }
 
@@ -219,6 +227,9 @@
 
   [[self firstTextView] setDelegate:nil];
   [[self window] setDelegate:nil];
+  [markdownStorage release];
+  [undoManager release];
+  [markdownUndoManager release];
   [documentName release];
   [textStorage release];
   [printInfo release];
@@ -361,7 +372,10 @@
 
 - (NSLayoutManager *)layoutManager
 {
-  return [[textStorage layoutManagers] objectAtIndex:0];
+  /* the Markdown view's text storage has it while the view is shown */
+  NSTextStorage *ts = (showingMarkdown && markdownStorage) ? markdownStorage : textStorage;
+  NSArray *lms = [ts layoutManagers];
+  return [lms count] ? [lms objectAtIndex:0] : nil;
 }
 
 - (void)setPrintInfo:(NSPrintInfo *)anObject
@@ -736,6 +750,147 @@ static BOOL hyphenationSupported(void)
   [self setDocumentName:nil];
 }
 
+/* The text views of the document (one, or one per page) */
+- (NSArray *) textViews
+{
+  NSMutableArray *views = [NSMutableArray array];
+  for (NSTextContainer *c in [[self layoutManager] textContainers])
+    if ([c textView])
+      [views addObject:[c textView]];
+  return views;
+}
+
+- (BOOL) showsMarkdown
+{
+  return showingMarkdown;
+}
+
+- (void) showMarkdown:(BOOL)flag
+{
+  NSTextView *view = [self firstTextView];
+
+  if (flag == showingMarkdown || (flag && isRichText))
+    return;
+
+  if (flag) {
+    NSString *dir = documentName ? [documentName stringByDeletingLastPathComponent] : nil;
+    NSAttributedString *md;
+
+    md = [MarkdownRenderer attributedStringFromMarkdown:[textStorage string]
+                                                   font:[Preferences objectForKey:RichTextFont]
+                                              directory:dir];
+    textSelection = [view selectedRange];
+    [markdownStorage release];
+    markdownStorage = [[NSTextStorage alloc] initWithAttributedString:md];
+    for (NSTextView *v in [self textViews]) {
+      [v setEditable:NO];
+      [v setRichText:YES];
+    }
+    [[self layoutManager] replaceTextStorage:markdownStorage];
+    showingMarkdown = YES;
+    view = [self firstTextView];
+    [view setSelectedRange:NSMakeRange(0, 0)];
+    [view scrollRangeToVisible:NSMakeRange(0, 0)];
+  } else {
+    NSDictionary *plain = [NSDictionary dictionaryWithObjectsAndKeys:
+                                          [Preferences objectForKey:PlainTextFont], NSFontAttributeName,
+                                          [NSParagraphStyle defaultParagraphStyle], NSParagraphStyleAttributeName, nil];
+    [[self layoutManager] replaceTextStorage:textStorage];
+    showingMarkdown = NO;
+    [markdownStorage release];
+    markdownStorage = nil;
+    for (NSTextView *v in [self textViews]) {
+      [v setTypingAttributes:plain];
+      [v setRichText:NO];
+      [v setUsesRuler:NO];
+      [v setImportsGraphics:NO];
+      [v setEditable:YES];
+    }
+    view = [self firstTextView];
+    if (NSMaxRange(textSelection) <= [textStorage length]) {
+      [view setSelectedRange:textSelection];
+      [view scrollRangeToVisible:textSelection];
+    }
+  }
+  [[self window] makeFirstResponder:view];
+  /* shown now (from a key equivalent no other event may follow soon) */
+  for (NSTextView *v in [self textViews])
+    [v setNeedsDisplay:YES];
+  [[scrollView documentView] setNeedsDisplay:YES];
+  [scrollView setNeedsDisplay:YES];
+  [[self window] displayIfNeeded];
+}
+
+- (void) toggleMarkdown:(id)sender
+{
+  [self showMarkdown:!showingMarkdown];
+}
+
+/* The undo of the text: not while the Markdown view is shown */
+- (NSUndoManager *) windowWillReturnUndoManager:(NSWindow *)window
+{
+  if (showingMarkdown) {
+    if (markdownUndoManager == nil)
+      markdownUndoManager = [[NSUndoManager alloc] init];
+    return markdownUndoManager;
+  }
+  if (undoManager == nil)
+    undoManager = [[NSUndoManager alloc] init];
+  return undoManager;
+}
+
+- (NSUndoManager *) undoManagerForTextView:(NSTextView *)view
+{
+  return [self windowWillReturnUndoManager:[self window]];
+}
+
+/* Links of the Markdown view: web pages and mail by their applications,
+   #heading inside the document, other files (relative to it) opened */
+- (BOOL) textView:(NSTextView *)view clickedOnLink:(id)link atIndex:(NSUInteger)index
+{
+  NSString *s = [link isKindOfClass:[NSURL class]] ? [link absoluteString] : [link description];
+
+  if ([s hasPrefix:@"#"]) {
+    NSString *anchor = [[[s substringFromIndex:1] stringByRemovingPercentEncoding] lowercaseString];
+    NSTextStorage *ts = [view textStorage];
+    NSUInteger i = 0, n = [ts length];
+    while (i < n) {
+      NSRange r;
+      id a = [ts attribute:MarkdownAnchorAttributeName atIndex:i effectiveRange:&r];
+      if (a && [a isEqual:anchor]) {
+        [view scrollRangeToVisible:r];
+        [view setSelectedRange:r];
+        return YES;
+      }
+      i = NSMaxRange(r);
+    }
+    NSBeep();
+    return YES;
+  }
+  if ([s rangeOfString:@"://"].location != NSNotFound || [s hasPrefix:@"mailto:"]) {
+    NSURL *url = [NSURL URLWithString:s];
+    if (!url || ![[NSWorkspace sharedWorkspace] openURL:url])
+      NSBeep();
+    return YES;
+  }
+  {
+    NSString *path = [[s componentsSeparatedByString:@"#"] objectAtIndex:0];
+    path = [path stringByRemovingPercentEncoding] ? [path stringByRemovingPercentEncoding] : path;
+    if ([path hasPrefix:@"file:"])
+      path = [path substringFromIndex:5];
+    if (![path isAbsolutePath] && documentName)
+      path = [[documentName stringByDeletingLastPathComponent] stringByAppendingPathComponent:path];
+    path = [path stringByStandardizingPath];
+    if ([MarkdownRenderer isMarkdownPath:path] || [[path pathExtension] isEqualToString:@"txt"]) {
+      if (![Document openDocumentWithPath:path encoding:UnknownStringEncoding])
+        NSBeep();
+    } else if (![[NSWorkspace sharedWorkspace] openFile:path]) {
+      NSBeep();
+    }
+  }
+  return YES;
+}
+
 - (void) togglePageBreaks:(id)sender
 {
   [self setHasMultiplePages:![self hasMultiplePages]];
@@ -769,6 +924,12 @@ static BOOL hyphenationSupported(void)
 
 - (void) revert:(id)sender
 {
+  if (showingMarkdown) {
+    [self showMarkdown:NO];
+    [self revert:sender];
+    [self showMarkdown:YES];
+    return;
+  }
   if (documentName) {
     NSString *fileName = [documentName lastPathComponent];
     int choice = NXTRunAlertPanel(_(@"Revert"), 
@@ -1108,6 +1269,8 @@ static BOOL hyphenationSupported(void)
 //============================================================================
 - (void) textDidChange:(NSNotification *)textObject
 {
+  if (showingMarkdown)
+    return;
   if (!isDocumentEdited) {
     [self setDocumentEdited: YES];
   }
@@ -1420,7 +1583,12 @@ validateToggleItem (NSMenuItem *aCell, BOOL useFirst,
 #ifdef GNUSTEP
   const char	*sel_name = sel_getName (action);
 
-  if (!strcmp (sel_name, sel_getName (@selector (toggleRich:)))) {
+  if (!strcmp (sel_name, sel_getName (@selector (toggleMarkdown:)))) {
+    validateToggleItem (aCell, showingMarkdown, _(@"Show &Text"), _(@"Show &Markdown"));
+    return ![self isRichText];
+  } else if (!strcmp (sel_name, sel_getName (@selector (toggleRich:)))) {
+    if (showingMarkdown)
+      return NO;
     validateToggleItem (aCell, [self isRichText], _(@"&Make Plain Text"), _(@"&Make Rich Text"));
   } else if (!strcmp (sel_name, sel_getName (@selector (togglePageBreaks:)))) {
     validateToggleItem (aCell, [self hasMultiplePages], _(@"&Wrap to Window"), _(@"&Wrap to Page"));

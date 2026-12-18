@@ -207,6 +207,19 @@
    */
   NSMenu *f =[[[[[NSApp mainMenu] itemWithTitle:_(@"Format")] submenu] itemWithTitle:_(@"Font")] submenu];
   [[NSFontManager sharedFontManager] setFontMenu:f];
+
+  /* Format > Show Markdown (Command-Shift-M): after Make Rich Text */
+  {
+    NSMenu *format = [[[NSApp mainMenu] itemWithTitle:_(@"Format")] submenu];
+    NSInteger i, n = [format numberOfItems];
+    for (i = 0; i < n; i++)
+      if ([[format itemAtIndex:i] action] == @selector(toggleRich:))
+        break;
+    NSMenuItem *item = [[[NSMenuItem alloc] initWithTitle:_(@"Show Markdown")
+                                                   action:@selector(toggleMarkdown:)
+                                            keyEquivalent:@"M"] autorelease];
+    [format insertItem:item atIndex:(i < n) ? i + 1 : n];
+  }
 }
 
 @end

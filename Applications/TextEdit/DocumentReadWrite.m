@@ -14,6 +14,7 @@
 #import <AppKit/AppKit.h>
 #import "Document.h"
 #import "Preferences.h"
+#import "MarkdownRenderer.h"
 #import <sys/stat.h>
 
 #define IgnoreRichText NO
@@ -375,7 +376,15 @@ guessEncodings (NSData *data, int preferred)
   }
 
   case NSUTF8StringEncoding: {
-    NSMutableData	*bom = [NSMutableData dataWithBytes: &utf8Marker length: sizeof (utf8Marker)];
+    NSMutableData	*bom;
+
+    /* Markdown and other files read by programs: no byte order mark */
+    if ([MarkdownRenderer isMarkdownPath:fileName]) {
+      NSData *data = [[textStorage string] dataUsingEncoding:encoding];
+      success = data && [data writeToFile:actualFileNameToSave atomically:YES];
+      break;
+    }
+    bom = [NSMutableData dataWithBytes: &utf8Marker length: sizeof (utf8Marker)];
     NSData			*data = [[textStorage string] dataUsingEncoding: encoding];
 
     if (!data)
