@@ -16,8 +16,9 @@
   環境設定の「言語」で Japanese を選べます。
 - **日本語のインライン入力**: fcitx5 + Mozc で、変換中の文字を入力欄の中に表示します
   (GNUstep アプリ、Terminal とも)。変換候補も入力位置に出ます。
-- **Dock の入力モード・音量表示**: wmsystemtray + pasystray。クリックで入力モードを
-  切り替えられます。
+- **Dock の入力モード・音量・ネットワーク・Bluetooth の表示**: wmsystemtray のトレイ。
+  クリックで入力モードを切り替え、音量のパネル (音量・消音・出力先) やネットワーク・
+  Bluetooth の設定を開けます。
 - **追加アプリ** (`Applications/Extra`): [GNUstep Desktop](https://github.com/onflapp/gs-desktop)
   のアプリを移植し、日本語化しました。住所録、付箋、電卓、辞書、PDF ビューア、
   音楽・動画プレーヤー、スクリーンショット、ドローなどです。

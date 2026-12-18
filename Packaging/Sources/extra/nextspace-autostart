@@ -103,7 +103,8 @@ fi
   sleep 6
   pgrep -x wmsystemtray >/dev/null || wmsystemtray &
   sleep 1
-  pgrep -x pasystray >/dev/null || pasystray &
+  # the volume (a panel with the volume, mute and the outputs; one per display)
+  /usr/NextSpace/bin/nextspace-sound-output tray &
   # a USB or Bluetooth output in use when it is connected, the previous one
   # back when it is disconnected (one per user: it checks itself)
   /usr/NextSpace/bin/nextspace-sound-output watch &

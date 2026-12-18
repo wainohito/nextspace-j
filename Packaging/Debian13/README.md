@@ -48,7 +48,7 @@ cd nextspace/Packaging/Debian13
 | nextspace | Frameworks と NEXTSPACE のアプリ (Login, Workspace, Preferences など) |
 | extra | Applications/Extra: gs-desktop 由来のアプリ、WebBrowser、Firefox/Chromium の .app、Dock アプリ (`/Applications/Dockapps`) |
 | system | WhiteGate (入っていなければ [WhiteGate](https://github.com/wainohito/whitegate) の最新のリリースをソースからビルドして入れる。`~/src/whitegate` に clone)、Inspectan (入っていなければ [Inspectan](https://github.com/wainohito/inspectan) の最新のリリースから `Packaging/deb/build-inspectan.sh` で deb を作り、ClamAV と一緒に入れる。`~/src/inspectan` に clone)、root 用の NEXTSPACE 初期設定 (Login.app 用)、フォントの自動登録 (nextspace-fonts と apt フック)、環境設定からのタイムゾーン変更 (sudoers)、systemd の停止待ち時間 15 秒、fcitx5 用の環境変数 |
-| user | 実行したユーザーのホーム: NEXTSPACE の初期設定、日本語 UI・フォント (スムージング、ウインドウタイトルなど WM の日本語フォント)、Dock に Firefox・Chromium・WebBrowser・トレイ、インライン入力、fcitx5 の XIM 設定、トレイ (wmsystemtray/pasystray) の自動起動 |
+| user | 実行したユーザーのホーム: NEXTSPACE の初期設定、日本語 UI・フォント (スムージング、ウインドウタイトルなど WM の日本語フォント)、Dock に Firefox・Chromium・WebBrowser・トレイ、インライン入力、fcitx5 の XIM 設定、トレイ (wmsystemtray、音量・ネットワーク・Bluetooth) の自動起動 |
 | userfiles | user のうち、セッション用スクリプト (nextspace-autostart, nextspace-logout, nextspace-wm-setup) の入れ替えとフォントの登録だけ (設定は変えない。`--update` で使う) |
 
 core と nextspace は `Packaging/Sources` の各スクリプト (0〜9) を順番に呼び出す
@@ -88,7 +88,7 @@ Inspectan も同じで、新しいリリースが出たときと、NEXTSPACE-J �
   TextEdit, Review, OpenUp, TimeMon, GNUstep 本体, Applications/Extra のアプリ
   (訳語は `Localization/Japanese/*.json`)
 - fcitx5 + Mozc のインライン入力 (GNUstep アプリでも変換中の文字を入力欄に表示)
-- Dock の入力モード・音量表示 (wmsystemtray + pasystray)
+- Dock の入力モード・音量・ネットワーク・Bluetooth の表示 (wmsystemtray のトレイ)
 - 不具合修正: libwraster の TIFF 読み込み (Workspace が落ちる), Terminal の全角文字幅,
   スクロールバーの描画跡, 全画面ウインドウの上にメニューが残る, dockapp 起動時の
   Workspace クラッシュ ほか

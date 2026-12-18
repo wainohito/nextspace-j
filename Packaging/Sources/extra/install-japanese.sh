@@ -19,7 +19,7 @@
 #             time zone changes, input method environment
 #   user      home directory for the user running this script: NEXTSPACE
 #             profile, Japanese UI and fonts, inline input, fcitx5 XIM,
-#             tray (wmsystemtray/pasystray) autostart
+#             tray (wmsystemtray, volume, network, Bluetooth) autostart
 #
 #   userfiles the user's session scripts only (nextspace-autostart,
 #             nextspace-logout, nextspace-wm-setup) and the fonts; preferences
@@ -427,7 +427,7 @@ stage_user() {
   mkdir -p "$HOME/.config/fcitx5/conf"
   cp "$EXTRA_DIR/fcitx5-xim.conf" "$HOME/.config/fcitx5/conf/xim.conf"
 
-  info "Session: fcitx5, tray icons (wmsystemtray, pasystray)"
+  info "Session: fcitx5, tray icons (wmsystemtray, volume, network, Bluetooth)"
   local login="$HOME/Library/Preferences/.NextSpace/Login"
   mkdir -p "$(dirname "$login")"
   [ -f "$login" ] && cp -p "$login" "$login.before-install"

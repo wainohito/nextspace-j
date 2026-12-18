@@ -192,13 +192,13 @@ JAPANESE_DEPS="
     fcitx5-config-qt
     im-config
 "
-# Input mode / volume in the Dock (Window Maker dockapp + tray icons)
+# Input mode / volume in the Dock (Window Maker dockapp + tray icons: the
+# volume is nextspace-sound-output, with pulseaudio-utils)
 # and the network (NetworkManager with Wi-Fi: its Recommends are not on
 # the ISO, and polkitd lets the user control it), Bluetooth (BlueZ; the
 # PulseAudio module for headphones and speakers)
 TRAY_DEPS="
     wmsystemtray
-    pasystray
     pulseaudio-utils
     fontconfig
     network-manager

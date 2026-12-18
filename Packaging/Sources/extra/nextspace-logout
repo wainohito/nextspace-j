@@ -5,6 +5,8 @@
 pkill -x wmsystemtray
 pkill -x pasystray
 pkill -u "$(id -u)" -f '^/usr/bin/python3 -I /usr/NextSpace/bin/nextspace-network-tray'
+pkill -u "$(id -u)" -f '^/usr/bin/python3 -I /usr/NextSpace/bin/nextspace-bluetooth tray'
+pkill -u "$(id -u)" -f '^/usr/bin/python3 -I /usr/NextSpace/bin/nextspace-sound-output (tray|watch)'
 # Dockapps of /Applications/Dockapps: each wrapper names its program in
 # Resources/dockapp.  (The Dock autolaunches the program itself, not the
 # wrapper, so the processes are found by name.)
