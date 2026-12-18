@@ -216,7 +216,14 @@
            selector:@selector(deviceDidUpdate:)
                name:SNDDeviceDidChangeNotification
              object:nil];
-    [self _updateControls];    
+    [self _updateControls];
+    // NEXTSPACE-J: these controls are for the device in use, which changes
+    // (USB or Bluetooth connected, chosen in Advanced... or the tray):
+    // follow it.  Advanced... sets each device.
+    // (on the main thread: this notification comes from the SoundKit thread)
+    [self performSelectorOnMainThread:@selector(startFollowing)
+                           withObject:nil
+                        waitUntilDone:NO];
   }
   else if (soundServer.status == SNDServerFailedState ||
            soundServer.status == SNDServerTerminatedState) {
@@ -227,6 +234,40 @@
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     soundServer = nil;
   }
+}
+
+- (void)startFollowing
+{
+  if (followTimer == nil)
+    followTimer = [NSTimer scheduledTimerWithTimeInterval:1.0
+                                                   target:self
+                                                 selector:@selector(followDefaultDevices:)
+                                                 userInfo:nil
+                                                  repeats:YES];
+}
+
+// NEXTSPACE-J: the output and input in use now
+- (BOOL)followDefaultDevices:(NSTimer *)t
+{
+  SNDOut *o;
+  SNDIn *i;
+  BOOL changed = NO;
+
+  if (soundServer == nil || soundServer.status != SNDServerReadyState)
+    return NO;
+  o = [soundServer defaultOutput];
+  i = [soundServer defaultInput];
+  if (o.sink != nil && o.sink != soundOut.sink) {
+    ASSIGN(soundOut, o);
+    changed = YES;
+  }
+  if (i.source != nil && i.source != soundIn.source) {
+    ASSIGN(soundIn, i);
+    changed = YES;
+  }
+  if (changed)
+    [self _updateControls];
+  return changed;
 }
 
 // --- Device notifications
@@ -283,20 +324,33 @@
 
 - (void)setMute:(id)sender
 {
-  SNDDevice *device = (sender == muteButton) ? soundOut : soundIn;
-  [device setMute:[sender state]];
+  SNDDevice *device;
+  NSInteger state = [sender state];  // (following resets the button)
+
+  [self followDefaultDevices:nil];
+  device = (sender == muteButton) ? soundOut : soundIn;
+  [sender setState:state];
+  [device setMute:state];
 }
 - (void)setVolume:(id)sender
 {
-  SNDDevice *device = (sender == volumeLevel) ? soundOut : soundIn;
+  SNDDevice *device;
+  int value = [sender intValue];
 
-  [device setVolume:[sender intValue]];
+  [self followDefaultDevices:nil];
+  device = (sender == volumeLevel) ? soundOut : soundIn;
+  [sender setIntValue:value];
+  [device setVolume:value];
 }
 - (void)setBalance:(id)sender
 {
-  SNDDevice *device = (sender == volumeBalance) ? soundOut : soundIn;
-  
-  [device setBalance:[sender intValue]];
+  SNDDevice *device;
+  int value = [sender intValue];
+
+  [self followDefaultDevices:nil];
+  device = (sender == volumeBalance) ? soundOut : soundIn;
+  [sender setIntValue:value];
+  [device setBalance:value];
 }
 
 - (void)setBeep:(id)sender

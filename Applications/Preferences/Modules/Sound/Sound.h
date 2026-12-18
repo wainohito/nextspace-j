@@ -53,6 +53,7 @@
   id soundInfo;
 
   id mixer;
+  NSTimer *followTimer;  // NEXTSPACE-J: the device in use
 }
 
 - (NSDictionary *)loadSoundList;
