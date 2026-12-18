@@ -1,0 +1,3 @@
+# -*- mode: makefile-gmake -*-
+
+ADDITIONAL_INCLUDE_DIRS += -I../..

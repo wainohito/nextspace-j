@@ -20,6 +20,7 @@ SUBPROJECTS = \
 	Modules/Display \
 	Modules/Scale \
 	Modules/Network \
+	Modules/Bluetooth \
 	Modules/Screen \
 	Modules/Power \
 	Modules/Keyboard \
@@ -40,6 +41,7 @@ $(APP_NAME)_RESOURCE_FILES = \
 	Modules/Display/Display.preferences \
 	Modules/Scale/Scale.preferences \
 	Modules/Network/Network.preferences \
+	Modules/Bluetooth/Bluetooth.preferences \
 	Modules/Screen/Screen.preferences \
 	Modules/Power/Power.preferences \
 	Modules/Keyboard/Keyboard.preferences \
