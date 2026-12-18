@@ -98,6 +98,9 @@ int main(int argc, char **argv)
   const char *lang = g_getenv("LANG");
   japanese = lang && g_str_has_prefix(lang, "ja");
   g_setenv("NO_AT_BRIDGE", "1", TRUE);  /* no accessibility bus here */
+  /* No OpenGL: GDK otherwise asks GLX for its visuals, and at login (Mesa's
+   * software renderer then) that loaded libLLVM: about 49 MB instead of 13 */
+  g_setenv("GDK_GL", "disable", TRUE);
 
   gtk_init(&argc, &argv);
   if (!only_one())
