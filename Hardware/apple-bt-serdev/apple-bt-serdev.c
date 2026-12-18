@@ -24,6 +24,14 @@
  *    pin to an input (the chip stays awake; the SMC handles host wakeup).
  *  - The UART is shared with a debug port of the SSD, selected with PCH
  *    GPIO 36 (high: Bluetooth).  It is set to Bluetooth.
+ *
+ * And one thing keeps BLE devices from being found: the firmware of the
+ * MacBook8,1 chip (BCM4350C0) sets bits 4 and 5 of the event type in many
+ * LE Advertising Reports (0x10, 0x13, 0x14, 0x20, 0x23, 0x24 for ADV_IND,
+ * ADV_NONCONN_IND, SCAN_RSP...).  The kernel drops those reports ("unknown
+ * advertising packet type"), so a mouse or keyboard in pairing mode is
+ * often not seen.  A kprobe on hci_recv_frame() clears the two bits in the
+ * reports of this chip only, before the kernel reads them.
  */
 #include <linux/module.h>
 #include <linux/acpi.h>
@@ -32,12 +40,72 @@
 #include <linux/io.h>
 #include <linux/serdev.h>
 #include <linux/workqueue.h>
+#include <linux/kprobes.h>
+#include <linux/skbuff.h>
+#include <net/bluetooth/bluetooth.h>
+#include <net/bluetooth/hci_core.h>
 
 static const char *const bt_hids[] = { "BCM2E7C" };
 
 static struct serdev_device *bt_serdev;
 static struct delayed_work probe_work;
 static int tries;
+
+/* ------------------------------------------------ LE advertising reports */
+
+static struct kprobe adv_kp;
+static bool adv_kp_on;
+static unsigned long adv_fixed;
+
+/* hci_recv_frame(hdev, skb): an event of the chip added by this module */
+static int adv_fix(struct kprobe *p, struct pt_regs *regs)
+{
+	struct hci_dev *hdev = (struct hci_dev *)regs_get_kernel_argument(regs, 0);
+	struct sk_buff *skb = (struct sk_buff *)regs_get_kernel_argument(regs, 1);
+	struct serdev_device *sd = READ_ONCE(bt_serdev);
+	u8 *d, n;
+	unsigned int len, i;
+
+	if (!sd || !hdev || !skb || hdev->dev.parent != &sd->dev ||
+	    hci_skb_pkt_type(skb) != HCI_EVENT_PKT || skb_is_nonlinear(skb))
+		return 0;
+	d = skb->data;
+	len = skb->len;
+	/* LE Meta event (0x3e), LE Advertising Report (0x02) */
+	if (len < 4 || d[0] != HCI_EV_LE_META || d[2] != HCI_EV_LE_ADVERTISING_REPORT)
+		return 0;
+	n = d[3];
+	i = 4;
+	while (n-- > 0) {
+		u8 t;
+
+		/* type, address type, address (6), data length, data, RSSI */
+		if (i + 9 > len || i + 10 + d[i + 8] > len)
+			break;
+		t = d[i];
+		if (t > LE_ADV_SCAN_RSP && !(t & 0xc8) && (t & 0x07) <= LE_ADV_SCAN_RSP) {
+			d[i] = t & 0x07;
+			if (adv_fixed++ == 0)
+				dev_info(&sd->dev, "apple-bt-serdev: fixing the type of LE advertising reports (0x%02x)\n", t);
+		}
+		i += 10 + d[i + 8];
+	}
+	return 0;
+}
+NOKPROBE_SYMBOL(adv_fix);
+
+static void adv_fix_start(void)
+{
+	int ret;
+
+	adv_kp.symbol_name = "hci_recv_frame";
+	adv_kp.pre_handler = adv_fix;
+	ret = register_kprobe(&adv_kp);
+	if (ret)
+		pr_info("apple-bt-serdev: no kprobe on hci_recv_frame (%d): some BLE devices may not be found\n", ret);
+	else
+		adv_kp_on = true;
+}
 
 /* BTLP(Arg0) { } : the AML of an SSDT with this one method */
 static int replace_btlp(struct acpi_device *bt)
@@ -230,6 +298,7 @@ static int __init apple_bt_serdev_init(void)
 	if (!dmi_match(DMI_SYS_VENDOR, "Apple Inc."))
 		return -ENODEV;
 	INIT_DELAYED_WORK(&probe_work, probe_fn);
+	adv_fix_start();
 	schedule_delayed_work(&probe_work, 0);
 	return 0;
 }
@@ -237,6 +306,10 @@ static int __init apple_bt_serdev_init(void)
 static void __exit apple_bt_serdev_exit(void)
 {
 	cancel_delayed_work_sync(&probe_work);
+	if (adv_kp_on) {
+		unregister_kprobe(&adv_kp);
+		adv_kp_on = false;
+	}
 	if (bt_serdev) {
 		struct acpi_device *adev = ACPI_COMPANION(&bt_serdev->dev);
 
@@ -253,5 +326,5 @@ module_exit(apple_bt_serdev_exit);
 MODULE_ALIAS("acpi*:BCM2E7C:*");
 MODULE_DESCRIPTION("Enumerate the UART Bluetooth of Intel Macs hidden by apple-uart-ssdc");
 MODULE_AUTHOR("NEXTSPACE-J");
-MODULE_VERSION("1.0");
+MODULE_VERSION("1.1");
 MODULE_LICENSE("GPL");
