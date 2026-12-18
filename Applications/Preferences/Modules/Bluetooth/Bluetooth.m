@@ -257,7 +257,7 @@ static NSColor *rgb(CGFloat r, CGFloat g, CGFloat b)
   NSScrollView *sv;
   NSTableColumn *col;
   struct { NSString *ident; NSString *title; CGFloat width; } cols[] = {
-    {@"connected", @"", 16},
+    {@"connected", @"", 18},
     {@"name", _(@"Device"), 120},
     {@"state", _(@"Status"), 86},
   };
@@ -277,6 +277,11 @@ static NSColor *rgb(CGFloat r, CGFloat g, CGFloat b)
                                  _(@"Disconnect"), _(@"Forget") ] font:font] + 24);
   bw = fmax(bw, [self widthOf:@[ _(@"Visible") ] font:font] + 22);
   tableW = cs.width - 2 * m - 8 - bw;
+  // the status column as wide as its longest text
+  cols[2].width = fmax([self widthOf:@[ _(@"Status"), _(@"Paired"),
+                                        [NSString stringWithFormat:@"%@ 100%%", _(@"Connected")] ]
+                                font:font] + 10,
+                       60);
 
   sv = [[[NSScrollView alloc] initWithFrame:NSMakeRect(m, m, tableW, cs.height - 2 * m)] autorelease];
   [sv setHasVerticalScroller:YES];
@@ -744,9 +749,12 @@ static NSColor *rgb(CGFloat r, CGFloat g, CGFloat b)
   if ([ident isEqualToString:@"connected"])
     return flag(d, @"connected") ? @"\u25CF" : @"";
   if ([ident isEqualToString:@"name"]) {
+    // the kind only for a device without a name (its address is shown):
+    // the name is enough for the others, and the column is narrow
     NSString *kind = [self kindOf:d];
-    return kind ? [NSString stringWithFormat:@"%@ (%@)", [d objectForKey:@"name"], kind]
-                : [d objectForKey:@"name"];
+    return (kind && !flag(d, @"named"))
+             ? [NSString stringWithFormat:@"%@ (%@)", [d objectForKey:@"name"], kind]
+             : [d objectForKey:@"name"];
   }
   if (flag(d, @"connected")) {
     id b = [d objectForKey:@"battery"];
