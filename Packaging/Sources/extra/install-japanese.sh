@@ -326,6 +326,10 @@ stage_system() {
 
   info "systemd-tmpfiles: GNUstep's directories in /tmp are not cleaned"
   sudo install -D -m 644 "$EXTRA_DIR/tmpfiles-nextspace-j.conf" /etc/tmpfiles.d/nextspace-j.conf
+  if [ "$NS_DEBIAN" -ge 13 ]; then
+    info "systemd-tmpfiles: /tmp and /var/tmp are not cleaned by age (as in Debian 12)"
+    sudo install -D -m 644 "$EXTRA_DIR/tmpfiles-tmp.conf" /etc/tmpfiles.d/tmp.conf
+  fi
 
   info "systemd: stop timeout 15 s (shutdown no longer waits 1 min 30 s)"
   for d in system user; do

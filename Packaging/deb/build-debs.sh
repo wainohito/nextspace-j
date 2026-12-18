@@ -278,8 +278,12 @@ install -D -m 440 "$EXTRA_DIR/nextspace-timezone.sudoers" "$P/etc/sudoers.d/next
 for d in system user; do
   install -D -m 644 "$EXTRA_DIR/systemd-timeout.conf" "$P/etc/systemd/$d.conf.d/nextspace-timeout.conf"
 done
-# GNUstep's directories in /tmp are not cleaned (see the file)
+# GNUstep's directories in /tmp are not cleaned (see the file); Debian 13
+# and later: nothing in /tmp and /var/tmp by its age (Debian 12 does not)
 install -D -m 644 "$EXTRA_DIR/tmpfiles-nextspace-j.conf" "$P/usr/lib/tmpfiles.d/nextspace-j.conf"
+if [ "$DEB" -ge 13 ]; then
+  install -D -m 644 "$EXTRA_DIR/tmpfiles-tmp.conf" "$P/etc/tmpfiles.d/tmp.conf"
+fi
 # ClamAV's database updates for Inspectan (Debian 13 and later): once at boot
 # and daily, not also the daemon (see the files)
 if [ "$DEB" -ge 13 ]; then
