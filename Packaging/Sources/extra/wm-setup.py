@@ -23,6 +23,13 @@ Wrapper_Firefox, Wrapper_Chromium: browser windows started from
 the Dock stands for them, so the browser's own appicon (which would appear
 at the bottom-left corner as a second icon) is not shown.
 
+Virt-manager, virt-manager, "virt-manager.": windows of virt-manager
+started from /Applications/VirtManager.app.  virt-manager ignores --class:
+its windows have the class Virt-manager, its group leader the instance
+virt-manager and no class ("virt-manager.").  The wrapper's appicon and
+menu stand for them, so neither virt-manager's own appicon nor the WM's
+application menu for it is shown.
+
 Also drops icon entries that older WebBrowser versions left behind for each
 embedded window ("text_html,_title_ASGGFD-webview-N__title.Chromium").
 """
@@ -44,6 +51,10 @@ ATTRS = {
     # WM's application menu for X11 apps would be a second one.
     "Wrapper_Firefox": {"NoAppIcon": "YES", "NoAppMenu": "YES"},
     "Wrapper_Chromium": {"NoAppIcon": "YES", "NoAppMenu": "YES"},
+    # virt-manager from /Applications/VirtManager.app (it ignores --class)
+    "Virt-manager": {"NoAppIcon": "YES", "NoAppMenu": "YES"},
+    "virt-manager": {"NoAppMenu": "YES"},
+    "virt-manager.": {"NoAppIcon": "YES"},
 }
 # Attributes set by earlier versions that must go.
 # ("Firefox"/"Chromium" also matched the wrappers' own instance names and hid

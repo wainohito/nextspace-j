@@ -1,0 +1,17 @@
+# Start virt-manager.  Its windows have the WM class "Virt-manager" (it
+# ignores --class): the wrapper (WrappedAppClassName in GSWrapper.plist)
+# tracks them, shows its menu for them and appears as running in the Dock;
+# WMWindowAttributes (nextspace-wm-setup) gives it no appicon or WM menu of
+# its own.
+trap "exit 0" 2 15
+
+# Not installed: System Update offers to install it (with libvirt and QEMU)
+if ! command -v virt-manager >/dev/null; then
+  /usr/NextSpace/bin/openapp SystemUpdate -InstallComponent virt-manager
+  exit 0
+fi
+
+unset FONTCONFIG_FILE
+export NO_AT_BRIDGE=1
+virt-manager --no-fork
+exit 0

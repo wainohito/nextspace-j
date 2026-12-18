@@ -1,0 +1,35 @@
+<document>
+<section name="概要">
+VirtManager.app は、Debian の仮想マシンマネージャー (virt-manager) を NEXTSPACE-J のアプリとして使えるようにする「ラッパー」です。/Applications や Dock から起動でき、仮想マシンマネージャーのウインドウが前にあるときは GNUstep のメインメニューが使えます。<br><br>
+仮想マシンマネージャーそのものの使い方は、そのウインドウのヘルプ メニューを見てください。<br><br>
+出自: NEXTSPACE-J で Firefox.app のラッパーを元に作ったものです。中身は Debian の virt-manager、libvirt、QEMU の各パッケージです。ラッパーの仕組みは WrapperFactory を見てください。
+</section>
+<section name="インストール">
+virt-manager が入っていないときに VirtManager.app を開くと、<b>システム更新</b> が「仮想マシンマネージャーのインストール」の画面で開きます。<b>インストール</b> を押すと、次のパッケージ (とそれに必要なもの) を Debian から入れます。
+<ul>
+<li><code>virt-manager</code>: 仮想マシンマネージャー</li>
+<li><code>libvirt-daemon-system</code>: 仮想マシンを管理する libvirt</li>
+<li><code>qemu-system-x86</code> (arm64 では <code>qemu-system-arm</code>): このコンピュータ用の QEMU</li>
+<li><code>qemu-utils</code>: ディスクイメージの道具</li>
+</ul>
+インストールできるのは管理者 (sudo グループ) だけです。インストールした人は libvirt グループに加わり、仮想マシンをパスワードなしで扱えるようになります。グループはログインし直したときから有効になるので、インストールのあとはログアウトしてログインし直してください。
+<note>仮想マシンを速く動かすには、CPU の仮想化支援 (Intel VT-x や AMD-V) が要ります。BIOS/UEFI の設定で切られていることがあります。</note>
+</section>
+<section name="メニュー">
+仮想マシンマネージャーのウインドウが前にあるとき、GNUstep のメインメニューが表示されます。
+<ul>
+<li><b>情報</b>: 情報パネル... (virt-manager の版を表示)、環境設定...、ヘルプ...。</li>
+<li><b>仮想マシン</b>: 新規仮想マシン... (仮想マシンを作る画面を開きます)。</li>
+<li><b>編集</b>: カット、コピー、ペースト、すべてを選択。ウインドウにキー操作 (Ctrl+X など) を送ります。</li>
+<li><b>ウインドウ</b>: ウインドウを最小化、ウインドウを閉じる、前面に整列。</li>
+<li><b>隠す</b>、<b>終了</b>。</li>
+</ul>
+</section>
+<section name="設定とファイル">
+<ul>
+<li>仮想マシンのディスクは、ふつう <code>/var/lib/libvirt/images</code> に置かれます。</li>
+<li>virt-manager は <code>--class</code> を受け付けないので、ウインドウは WM クラス <code>Virt-manager</code> のままです。virt-manager 自身のアプリアイコンと WM のアプリメニューは出ないように設定されています (WMWindowAttributes)。</li>
+<li>ラッパーのスクリプトは <code>/Applications/VirtManager.app/Resources</code> にあります (Start、Open、Activate、Launcher)。</li>
+</ul>
+</section>
+</document>

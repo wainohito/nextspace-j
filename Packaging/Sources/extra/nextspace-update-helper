@@ -5,6 +5,10 @@
 #   nextspace-update-helper refresh            apt-get update
 #   nextspace-update-helper upgrade-nextspace  newer NEXTSPACE-J packages only
 #   nextspace-update-helper upgrade-all        all updates (Debian's too)
+#   nextspace-update-helper install-virt-manager
+#                       virt-manager with libvirt and QEMU (VirtManager.app
+#                       offers it when it is missing); the person who ran
+#                       sudo joins the libvirt group
 #
 # Upgrades never remove packages and keep configuration files the person
 # changed.  Progress lines on stdout:  progress PERCENT TEXT
@@ -83,8 +87,34 @@ case "${1:-}" in
       echo done
     fi
     ;;
+  install-virt-manager)
+    # A fixed list: this command installs nothing else.  QEMU for this
+    # machine's own architecture (the virtual machines run with KVM).
+    case "$(dpkg --print-architecture)" in
+      arm64) qemu=qemu-system-arm ;;
+      *)     qemu=qemu-system-x86 ;;
+    esac
+    pkgs="virt-manager libvirt-daemon-system $qemu qemu-utils"
+    # shellcheck disable=SC2086
+    apt_progress install --no-remove $pkgs
+    # shellcheck disable=SC2086
+    if grep -q '^E: ' "$log" || ! dpkg-query -W -f '${Status}\n' $pkgs 2>/dev/null |
+         awk '$NF != "installed" {bad = 1} END {exit bad}'; then
+      failed "virt-manager was not installed"
+      exit 1
+    fi
+    # Manage the system's virtual machines (qemu:///system) without a
+    # password: the libvirt group (from the next login on)
+    user=${SUDO_USER:-}
+    if [ -n "$user" ] && [ "$user" != root ] && getent group libvirt >/dev/null; then
+      adduser "$user" libvirt >/dev/null 2>&1 || true
+    fi
+    virsh -q -c qemu:///system net-autostart default >/dev/null 2>&1 || true
+    virsh -q -c qemu:///system net-start default >/dev/null 2>&1 || true
+    echo done
+    ;;
   *)
-    echo "error usage: $0 refresh|upgrade-nextspace|upgrade-all"
+    echo "error usage: $0 refresh|upgrade-nextspace|upgrade-all|install-virt-manager"
     exit 1
     ;;
 esac

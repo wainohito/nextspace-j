@@ -530,7 +530,7 @@ make_deb nextspace-j-ja \
 make_deb nextspace-j-extra \
   "nextspace-j $V, $( (shlib_deps "$STAGE/nextspace-j-extra"; echo $EXTRA_APPS_RUN_DEPS) | deplist)" \
   "NEXTSPACE-J extra applications" \
-  "Applications ported from GNUstep Desktop (gs-desktop) with Japanese localization, WebBrowser, and the Firefox.app and Chromium.app wrappers."
+  "Applications ported from GNUstep Desktop (gs-desktop) with Japanese localization, WebBrowser, and the Firefox.app, Chromium.app and VirtManager.app wrappers."
 make_deb nextspace-j-dockapps \
   "nextspace-j $V, $( (shlib_deps "$STAGE/nextspace-j-dockapps"; echo $DOCKAPP_PKGS) | deplist)" \
   "NEXTSPACE-J dockapps" \

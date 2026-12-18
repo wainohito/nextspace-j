@@ -27,6 +27,13 @@ make Firefox and Chromium launchable from /Applications and the Dock, with a
 GNUstep menu and an "Open URL" service. They are plain bundles that run
 `/Library/bin/GSWrapper_Launcher` (WrapperFactory); build.sh copies them.
 
+`Wrappers/VirtManager.app` (NEXTSPACE-J, made from Firefox.app) does the same
+for virt-manager.  virt-manager ignores --class, so the wrapper follows its
+real class (Virt-manager); nextspace-wm-setup hides virt-manager's own
+appicon and WM menu.  When virt-manager is missing it opens
+`SystemUpdate -InstallComponent virt-manager`, which installs a fixed package
+list with `nextspace-update-helper install-virt-manager`.
+
 Dock: put the .app (not the browser window's own icon) into the Dock; an
 icon docked from a running Chromium window records Debian's internal
 command line and fails to launch. The browsers' own appicons (a second icon

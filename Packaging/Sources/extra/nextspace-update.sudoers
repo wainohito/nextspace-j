@@ -1,4 +1,5 @@
 # NEXTSPACE-J System Update (Workspace > Info > System Update): the sudo
 # group may refresh apt's lists and install updates without a password.
-# The helper only runs apt-get update / install --only-upgrade / upgrade.
-%sudo ALL=(root) NOPASSWD: /usr/NextSpace/bin/nextspace-update-helper refresh, /usr/NextSpace/bin/nextspace-update-helper upgrade-nextspace, /usr/NextSpace/bin/nextspace-update-helper upgrade-all
+# The helper only runs apt-get update / install --only-upgrade / upgrade,
+# and installs virt-manager (a fixed list) when VirtManager.app asks for it.
+%sudo ALL=(root) NOPASSWD: /usr/NextSpace/bin/nextspace-update-helper refresh, /usr/NextSpace/bin/nextspace-update-helper upgrade-nextspace, /usr/NextSpace/bin/nextspace-update-helper upgrade-all, /usr/NextSpace/bin/nextspace-update-helper install-virt-manager

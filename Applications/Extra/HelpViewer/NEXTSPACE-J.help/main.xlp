@@ -106,6 +106,7 @@ NeXTSTEP のワークスペースのヘルプを元に、今の NEXTSPACE-J に�
 <li><b>WebBrowser</b>: Chromium を使う NeXT 風のウェブブラウザ</li>
 <li><b>Firefox</b>: Debian の Firefox を起動するラッパー</li>
 <li><b>Chromium</b>: Debian の Chromium を起動するラッパー</li>
+<li><b>VirtManager</b>: Debian の仮想マシンマネージャー (virt-manager) を起動するラッパー (入っていなければインストールできます)</li>
 <li><b>FTP</b>: FTP クライアント</li>
 <li><b>NetHood</b>: ローカルネットワークの機器とサービスの一覧</li>
 <li><b>RemoteView</b>: VNC／RDP によるリモートデスクトップ</li>
@@ -114,6 +115,7 @@ NeXTSTEP のワークスペースのヘルプを元に、今の NEXTSPACE-J に�
 <chapter src="WebBrowser.xlp" name="WebBrowser（ウェブブラウザ）"></chapter>
 <chapter src="Firefox.xlp" name="Firefox"></chapter>
 <chapter src="Chromium.xlp" name="Chromium"></chapter>
+<chapter src="VirtManager.xlp" name="VirtManager"></chapter>
 <chapter src="FTP.xlp" name="FTP"></chapter>
 <chapter src="NetHood.xlp" name="NetHood（ネットワーク）"></chapter>
 <chapter src="RemoteView.xlp" name="RemoteView（リモート画面）"></chapter>

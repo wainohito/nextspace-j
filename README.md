@@ -28,6 +28,9 @@
   終了はメニューの「終了」か、リサイクラーへのドラッグ (Dock からも外れます) です。
 - **WebBrowser.app**: NeXT 風のウインドウで Chromium を使うブラウザ。
   Firefox.app と Chromium.app も `/Applications` から起動できます。
+- **VirtManager.app**: Debian の仮想マシンマネージャー (virt-manager) を
+  `/Applications` や Dock から使うラッパー。入っていなければ、開いたときに
+  システム更新がインストールを提案します (libvirt・QEMU も一緒に入ります)。
 - **システム更新**: Workspace の「情報」→「システム更新...」で、NEXTSPACE-J だけ、
   または Debian も含めてすべてを、パスワードなしで更新できます (sudo グループの
   ユーザー)。更新があると、Dock の一番上 (Workspace のアイコン) に赤い数字が出ます。

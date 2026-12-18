@@ -1,0 +1,1 @@
+{NSExecutable = VirtManager; ApplicationDescription = "\U4EEE\U60F3\U30DE\U30B7\U30F3\U30DE\U30CD\U30FC\U30B8\U30E3\U30FC (Debian \U306E virt-manager \U30D1\U30C3\U30B1\U30FC\U30B8)"; ApplicationName = "VirtManager.app"; ApplicationRelease = "1.0"; ApplicationURL = ""; FullVersionID = "1.0/1.0"; NSIcon = "AppIcon.tiff"; NSPrincipalClass = NSApplication; NSRole = None; }

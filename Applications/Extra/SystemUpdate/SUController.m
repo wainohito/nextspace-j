@@ -89,10 +89,18 @@
 
 - (void)applicationDidFinishLaunching:(NSNotification *)n
 {
+  NSString *c = [[NSUserDefaults standardUserDefaults] stringForKey:@"InstallComponent"];
+
   [self makePanel];
   [panel center];
   [panel makeKeyAndOrderFront:nil];
-  [self refresh];
+  // The helper installs only what it knows (a fixed package list each)
+  if ([c isEqualToString:@"virt-manager"]) {
+    ASSIGN(component, c);
+    [self offerInstall];
+  } else {
+    [self refresh];
+  }
 }
 
 // Closing the window quits the application (its menu and icon go too)
@@ -351,6 +359,65 @@ static NSString *installedNextSpaceVersion(void)
                                           (unsigned long)n, (unsigned long)m]];
   }
   [[NSDistributedNotificationCenter defaultCenter] postNotificationName:CHANGED object:nil];
+}
+
+//---------------------------------------------------------------- install
+
+// VirtManager.app found no virt-manager: offer to install it
+- (void)offerInstall
+{
+  [panel setTitle:_(@"Install Virtual Machine Manager")];
+  [summary setStringValue:_(@"Virtual Machine Manager (virt-manager) is not installed. Install it?")];
+  [details setString:_(@"These packages and what they need are installed from Debian:\n\n"
+                       @"  virt-manager           Virtual Machine Manager\n"
+                       @"  libvirt-daemon-system  libvirt (manages the virtual machines)\n"
+                       @"  qemu-system-*          QEMU for this computer (KVM)\n"
+                       @"  qemu-utils             disk image tools\n\n"
+                       @"You join the libvirt group, so you can manage the virtual machines "
+                       @"without a password. This takes effect when you log in again.")];
+  [scope setHidden:YES];
+  [updateButton setTitle:_(@"Install")];
+  [updateButton setFrame:NSMakeRect(344, 12, 120, 26)];
+  [closeButton setFrame:NSMakeRect(240, 12, 96, 26)];
+  [updateButton setAction:@selector(install:)];
+  [updateButton setEnabled:YES];
+}
+
+- (void)install:(id)sender
+{
+  [summary setStringValue:_(@"Installing...")];
+  [self runHelper:@"refresh" then:@selector(installRefreshed)];
+}
+
+- (void)installRefreshed
+{
+  if (taskError) {
+    [self installFailed];
+    return;
+  }
+  [self runHelper:@"install-virt-manager" then:@selector(installed)];
+}
+
+- (void)installFailed
+{
+  [summary setStringValue:_(@"Virtual Machine Manager was not installed.")];
+  [details setString:taskError];
+  [updateButton setEnabled:YES];
+}
+
+- (void)installed
+{
+  if (taskError) {
+    [self installFailed];
+    return;
+  }
+  [summary setStringValue:_(@"Virtual Machine Manager is installed.")];
+  [details setString:@""];
+  [updateButton setEnabled:NO];
+  NSRunAlertPanel(_(@"Install Virtual Machine Manager"),
+                  _(@"Virtual Machine Manager is installed. Log out and log in again, "
+                    @"then open VirtManager in Applications."),
+                  _(@"OK"), nil, nil);
 }
 
 //---------------------------------------------------------------- update

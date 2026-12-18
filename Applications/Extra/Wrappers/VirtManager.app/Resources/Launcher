@@ -1,0 +1,20 @@
+# Menu actions of the VirtManager.app wrapper menu (Launcher.gorm, ShellUIProxy):
+# $1 = action, $2 = X window id (hex, without 0x) for window actions.
+CLASS="Virt-manager"
+
+key() {  # send a key to the window $2 (or the last active one)
+  w="${2:+0x$2}"
+  [ -z "$w" ] && w=$(xdotool search --onlyvisible | tail -1)
+  [ -n "$w" ] && xdotool windowactivate --sync "$w" key --clearmodifiers "$1"
+}
+
+case "$1" in
+  donewpage)        virt-manager --show-domain-creator ;;
+  dowindowminimize) xdotool windowminimize "0x$2" ;;
+  dowindowactivate) xdotool windowactivate "0x$2" ;;
+  dowindowclose)    xdotool windowclose "0x$2" ;;
+  docut)            key ctrl+x "$2" ;;
+  docopy)           key ctrl+c "$2" ;;
+  dopaste)          key ctrl+v "$2" ;;
+  doselectall)      key ctrl+a "$2" ;;
+esac
