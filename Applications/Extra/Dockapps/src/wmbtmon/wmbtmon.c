@@ -40,6 +40,7 @@
 #include <X11/Xresource.h>
 #include <X11/Xutil.h>
 #include <X11/Xft/Xft.h>
+#include <X11/extensions/shape.h>
 #include <gio/gio.h>
 
 #define MAXDEV 4
@@ -523,8 +524,8 @@ static void paint(const BTState *st, double rx, double tx)
   }
 }
 
-/* only the panel: around it the tile shows through (ParentRelative), as
-   with the other dockapps */
+/* the windows are shaped to the panel (see main): around it is the Dock's
+   tile itself, as with the other dockapps */
 static void show(void)
 {
   XCopyArea(dpy, buf, iconwin, gc, 3 * S, 3 * S, 58 * S, 58 * S, 3 * S, 3 * S);
@@ -625,8 +626,13 @@ int main(int argc, char **argv)
   sh.width = sh.height = sh.min_width = sh.min_height = sh.max_width = sh.max_height = W;
   win = XCreateSimpleWindow(dpy, RootWindow(dpy, scr), 0, 0, W, W, 0, 0, 0);
   iconwin = XCreateSimpleWindow(dpy, win, 0, 0, W, W, 0, 0, 0);
-  XSetWindowBackgroundPixmap(dpy, win, ParentRelative);
-  XSetWindowBackgroundPixmap(dpy, iconwin, ParentRelative);
+  /* only the panel: the tile shows around it (a ParentRelative background
+     would repeat the tile's picture when the Dock enlarges or shrinks it) */
+  {
+    XRectangle r = {3 * S, 3 * S, 58 * S, 58 * S};
+    XShapeCombineRectangles(dpy, win, ShapeBounding, 0, 0, &r, 1, ShapeSet, Unsorted);
+    XShapeCombineRectangles(dpy, iconwin, ShapeBounding, 0, 0, &r, 1, ShapeSet, Unsorted);
+  }
   XSetWMNormalHints(dpy, win, &sh);
   XSetClassHint(dpy, win, &ch);
   XStoreName(dpy, win, "wmbtmon");
@@ -684,10 +690,8 @@ int main(int argc, char **argv)
       XNextEvent(dpy, &ev);
       switch (ev.type) {
         case Expose:
-          if (ev.xexpose.count == 0) {
-            XClearWindow(dpy, ev.xexpose.window);
+          if (ev.xexpose.count == 0)
             show();
-          }
           break;
         case ButtonPress:
           if (ev.xbutton.button == Button1)

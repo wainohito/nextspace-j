@@ -14,6 +14,6 @@ socket, which the kernel allows to any user for these.
   wmbtmon            the dockapp
   wmbtmon --demo     four made-up devices (to see the look); --demo3: three
 
-Build: make (x11, xft, gio-2.0).  On a scaled screen (Xft.dpi over 110) it
+Build: make (x11, xext, xft, gio-2.0).  On a scaled screen (Xft.dpi over 110) it
 draws itself at 128 pixels, which the Dock shrinks to its tile.
 License: GPL-2.0-or-later.
