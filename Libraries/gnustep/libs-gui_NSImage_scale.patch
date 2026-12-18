@@ -1,37 +1,44 @@
 --- a/Source/NSImage.m	2025-02-12 03:44:11.000000000 +0900
-+++ b/Source/NSImage.m	2026-12-09 01:42:27.087894511 +0900
-@@ -426,6 +426,20 @@
++++ b/Source/NSImage.m	2026-12-19 01:45:39.000000000 +0900
+@@ -426,6 +426,25 @@
  - (NSCachedImageRep*) _doImageCache: (NSImageRep *)rep;
  @end
  
-+/* NEXTSPACE-J: no drawing cache at a scale factor other than 1 */
-+static BOOL GSImageCacheAllowed(void)
++/* NEXTSPACE-J: the scale factor (GSScaleFactor) the drawing caches of
++   image representations are made at, so that they are as sharp as the
++   screen.  Without a cache every drawing of an image makes (and drops) a
++   window of its own (-[NSImageRep nativeDrawInRect:...]), which costs CPU
++   in the application and in the X server. */
++static CGFloat GSImageCacheScale(void)
 +{
-+  static int allowed = -1;
++  static CGFloat scale = -1;
 +
-+  if (allowed < 0)
++  if (scale < 0)
 +    {
-+      CGFloat scale = [[NSUserDefaults standardUserDefaults]
-+                        floatForKey: @"GSScaleFactor"];
-+      allowed = (scale == 0.0 || scale == 1.0) ? 1 : 0;
++      scale = [[NSUserDefaults standardUserDefaults]
++                floatForKey: @"GSScaleFactor"];
++      if (scale < 1.0)
++        scale = 1.0;
 +    }
-+  return allowed ? YES : NO;
++  return scale;
 +}
 +
  @implementation NSImage
  
  + (void) initialize
-@@ -1170,8 +1184,12 @@
-    * We only use caching on backends that can efficiently draw a rect from the cache
-    * onto the current graphics context respecting the CTM, which is currently cairo.
-    */
-+  /* NEXTSPACE-J: the cache is an unscaled window of the image size in
-+     points: at a scale factor (GSScaleFactor) it would be drawn enlarged
-+     (blurred) and would hide the hi-res representations. */
-   if (_cacheMode != NSImageCacheNever &&
--      [ctxt supportsDrawGState])
-+      [ctxt supportsDrawGState] &&
-+      GSImageCacheAllowed())
-     {
-       NSCachedImageRep *cache = [self _doImageCache: rep];
-       if (cache != nil)
+@@ -2503,6 +2522,15 @@
+ 		  pixelsWide = repSize.width; 
+ 		  pixelsHigh = repSize.height;
+ 		}
++	      /* NEXTSPACE-J: at a scale factor, as many pixels as the
++		 screen has for it (a hi-res representation keeps its own) */
++	      if (GSImageCacheScale() > 1.0)
++		{
++		  pixelsWide = MAX(pixelsWide,
++				   (NSInteger)ceil(repSize.width * GSImageCacheScale()));
++		  pixelsHigh = MAX(pixelsHigh,
++				   (NSInteger)ceil(repSize.height * GSImageCacheScale()));
++		}
+ 	    }
+ 	  else // e.g. when there are no representations at all
+ 	    {

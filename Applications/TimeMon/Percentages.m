@@ -25,6 +25,40 @@
 #define MINFACTOR	4
 #define MINLAGFACTOR	1
 
+// NEXTSPACE-J: the rings are drawn by a view in the app icon, over its tile.
+// Making a new icon image at each step (as before) made GNUstep make and
+// drop an off-screen window each time: a few % of the CPU, in TimeMon and
+// in the X server, all the time.
+@interface TMRingsView : NSView
+{
+  Percentages *owner;
+}
+- (id)initWithFrame:(NSRect)frame owner:(Percentages *)p;
+@end
+
+@implementation TMRingsView
+- (id)initWithFrame:(NSRect)frame owner:(Percentages *)p
+{
+  if ((self = [super initWithFrame:frame]) != nil) {
+    owner = p;
+  }
+  return self;
+}
+- (BOOL)isOpaque
+{
+  return NO;
+}
+// Clicks and drags go to the app icon itself
+- (NSView *)hitTest:(NSPoint)point
+{
+  return nil;
+}
+- (void)drawRect:(NSRect)rect
+{
+  [owner drawRings];
+}
+@end
+
 @implementation Percentages
 
 - (id)init
@@ -145,19 +179,35 @@ static void _fixRightsField(NSView *view)
 
 - (void)update
 {
-  NSImageRep *r;
-  NSImage    *stipple;
-  
-  stipple = [[NSImage alloc] initWithSize:NSMakeSize(48,48)];
-  r = [[NSCustomImageRep alloc]
-        initWithDrawSelector:@selector(drawImageRep)
-                    delegate:self];
-  [r setSize:NSMakeSize(48,48)];
-  [stipple addRepresentation:r];
-  [NSApp setApplicationIconImage:stipple];
+  if (ringsView == nil) {
+    NSView  *iconView = [[NSApp iconWindow] contentView];
+    NSRect  b = [iconView bounds];
+    NSImage *blank;
 
-  [r release];
-  [stipple release];  /* setApplicationIconImage does a retain, so we release */
+    // The icon image itself is left empty: the view draws on the tile
+    blank = [[NSImage alloc] initWithSize:NSMakeSize(48,48)];
+    [NSApp setApplicationIconImage:blank];
+    [blank release];
+
+    ringsView = [[TMRingsView alloc]
+                  initWithFrame:NSMakeRect(floor((b.size.width - 48) / 2),
+                                           floor((b.size.height - 48) / 2),
+                                           48, 48)
+                          owner:self];
+    [ringsView setAutoresizingMask:(NSViewMinXMargin | NSViewMaxXMargin |
+                                    NSViewMinYMargin | NSViewMaxYMargin)];
+    [iconView addSubview:ringsView];
+  }
+  [ringsView setNeedsDisplay:YES];
+}
+
+- (void)drawRings
+{
+  [self drawImageRep];
+  if (te == nil) {
+    [[NSImage imageNamed:@"TimeMonP"] compositeToPoint:NSZeroPoint
+                                             operation:NSCompositeSourceOver];
+  }
 }
 
 - (void)step
@@ -383,19 +433,11 @@ static void _fixRightsField(NSView *view)
 - (void)togglePause:(id)sender
 {
   if (te) {
-    NSImage *pausedImage = [NSImage imageNamed:@"TimeMonP"];
-    NSImage *pausedStipple = [NSApp applicationIconImage];
-      
     [pauseMenuCell setTitle:NSLocalizedString(@"Continue", @"")];
     [te invalidate];
     te = nil;
-      
-    [pausedStipple lockFocus];
-    [pausedImage compositeToPoint:NSZeroPoint 
-                        operation:NSCompositeSourceOver];
-    [pausedStipple unlockFocus];
-      
-    [NSApp setApplicationIconImage:pausedStipple];
+    // The rings stay as they are, with the paused mark over them
+    [ringsView setNeedsDisplay:YES];
   } 
   else {
     float f;

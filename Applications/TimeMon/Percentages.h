@@ -35,6 +35,7 @@ typedef unsigned long long CPUTime[CPUSTATES];
   id             pauseMenuCell;		// To change when we pause/unpause.
   id             colorFields;		// Fields that contain the color scheme.
   id             readmeText;		// the readme text...
+  NSView         *ringsView;		// NEXTSPACE-J: draws the rings in the app icon
 }
 
 // Action methods
@@ -52,5 +53,7 @@ typedef unsigned long long CPUTime[CPUSTATES];
     // Pull out timed entries and stuff.
 - (NSApplicationTerminateReply)applicationShouldTerminate:(id)sender;
 - (void)display;
+    // NEXTSPACE-J: draws the rings (and the paused mark) at 0,0 in 48x48
+- (void)drawRings;
 
 @end
