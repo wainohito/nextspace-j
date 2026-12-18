@@ -192,6 +192,15 @@ JAPANESE_DEPS="
 # and the network (NetworkManager with Wi-Fi: its Recommends are not on
 # the ISO, and polkitd lets the user control it), Bluetooth (BlueZ; the
 # PulseAudio module for headphones and speakers)
+# nextspace-tray (C: GTK 3, libnm, libpulse, json-glib)
+TRAY_BUILD_DEPS="
+    libgtk-3-dev
+    libnm-dev
+    libpulse-dev
+    libjson-glib-dev
+"
+# the tray and Preferences' Bluetooth and sound commands (Python: Gio, GTK
+# for the pairing dialogs of "nextspace-bluetooth pair")
 TRAY_DEPS="
     wmsystemtray
     pulseaudio-utils
@@ -200,11 +209,8 @@ TRAY_DEPS="
     polkitd
     wpasupplicant
     wireless-regdb
-    gir1.2-nm-1.0
     gir1.2-gtk-3.0
     python3-gi
-    python3-gi-cairo
-    python3-cairo
     bluez
     pulseaudio-module-bluetooth
 "

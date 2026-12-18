@@ -8,17 +8,13 @@
 #   nextspace-bluetooth pair ADDRESS        pair, trust and connect
 #   nextspace-bluetooth connect|disconnect|remove ADDRESS
 #   nextspace-bluetooth trust ADDRESS on|off
-#   nextspace-bluetooth tray                the icon in the tray (wmsystemtray)
 #
-# Preferences > Bluetooth runs the commands; their messages (stderr) are
-# shown there.  The tray shows the state (blue gauge: on and connected,
-# gray: on, red: off), opens Preferences > Bluetooth on a click and is the
-# default pairing agent: PIN codes, passkeys and confirmations are asked in
-# dialogs (pair registers its own agent for the device it pairs).  Without
-# an adapter the tray icon is hidden.
+# Preferences > Bluetooth and the tray's menu run the commands; their
+# messages (stderr) are shown there.  The tray icon and the default pairing
+# agent are nextspace-tray (C); pair registers its own agent for the device
+# it pairs (PIN codes, passkeys and confirmations are asked in dialogs).
 
 import json
-import math
 import os
 import sys
 
@@ -607,251 +603,6 @@ class Agent:
             inv.return_dbus_error("org.bluez.Error.Rejected", "unknown method")
 
 
-# ------------------------------------------------------------------ tray
-
-GREEN = (0.16, 0.70, 0.22)
-BLUE = (0.10, 0.40, 0.85)
-YELLOW = (0.93, 0.72, 0.10)
-RED = (0.86, 0.16, 0.14)
-GRAY = (0.55, 0.55, 0.55)
-DARK = (0.12, 0.12, 0.12)
-
-PREFS_APPS = ("/Applications/Preferences.app", "/usr/NextSpace/Apps/Preferences.app",
-              "/Library/Applications/Preferences.app")
-
-
-def open_preferences():
-    import subprocess
-    for app in PREFS_APPS:
-        module = os.path.join(app, "Resources", "Bluetooth.preferences")
-        if os.path.isdir(module):
-            break
-    else:
-        module = None
-    args = ["gopen", "-a", "Preferences"] + ([module] if module else [])
-    try:
-        subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except OSError:
-        subprocess.Popen(["openapp", "Preferences"], stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL)
-
-
-class Tray:
-    def __init__(self):
-        gi.require_version("Gtk", "3.0")
-        gi.require_version("GdkPixbuf", "2.0")
-        from gi.repository import Gtk
-        self.Gtk = Gtk
-        self.size = 24
-        self.shown = None
-        self.st = None
-        self.bus = None
-        self.agent = None
-        self.pending = 0
-        self.icon = Gtk.StatusIcon()
-        self.icon.set_title("Bluetooth")
-        self.icon.connect("size-changed", self.on_size)
-        self.icon.connect("activate", lambda *a: open_preferences())
-        self.icon.connect("popup-menu", self.on_menu)
-        self.icon.set_visible(False)
-        self.connect_bus()
-        GLib.timeout_add_seconds(15, self.tick)
-
-    def connect_bus(self):
-        try:
-            self.bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
-        except GLib.Error:
-            GLib.timeout_add_seconds(10, lambda: (self.connect_bus(), False)[1])
-            return
-        # any change of BlueZ's objects: read the state again (soon)
-        self.bus.signal_subscribe(BLUEZ, None, None, None, None,
-                                  Gio.DBusSignalFlags.NONE, lambda *a: self.later(), None)
-        Gio.bus_watch_name_on_connection(self.bus, BLUEZ, Gio.BusNameWatcherFlags.NONE,
-                                         self.on_appeared, self.on_vanished)
-        self.update()
-
-    def on_appeared(self, conn, name, owner):
-        # (again) the default agent once bluetoothd is there
-        if self.agent:
-            self.agent.unregister()
-        self.agent = Agent(self.bus, default=True)
-        self.later()
-
-    def on_vanished(self, conn, name):
-        if self.agent:
-            self.agent.close()
-            self.agent.unregister()
-            self.agent = None
-        self.later()
-
-    def later(self):
-        if not self.pending:
-            self.pending = GLib.timeout_add(150, self.update)
-
-    def tick(self):
-        self.update()  # (RSSI, rfkill: no signal for every change)
-        return True
-
-    def update(self):
-        self.pending = 0
-        self.st = state(self.bus) if self.bus else {"available": False}
-        st = self.st
-        if not st.get("available"):
-            self.icon.set_visible(False)
-            self.shown = None
-            return False
-        a = st["adapter"]
-        connected = [d for d in st["devices"] if d["connected"]]
-        rf = st.get("rfkill") or {}
-        if not a["powered"]:
-            color, level, sym = RED, 1.0, "off"
-            why = (_("turned off with a switch", "スイッチでオフ") if rf.get("hard")
-                   else _("off", "オフ"))
-            lines = ["Bluetooth: " + why]
-        elif connected:
-            color, level, sym = BLUE, 1.0, "on"
-            lines = ["Bluetooth: " + _("on", "オン")]
-            for d in connected:
-                b = d["battery"]
-                lines.append("%s%s" % (d["name"], (" — %d%%" % b) if b is not None else ""))
-        else:
-            color, level, sym = GRAY, 1.0, "on"
-            lines = ["Bluetooth: " + _("on, not connected", "オン (未接続)")]
-        if a["discovering"]:
-            color = YELLOW if not connected else color
-            lines.append(_("looking for devices...", "機器を探しています..."))
-        if a["discoverable"]:
-            lines.append(_("visible to other devices", "ほかの機器から見えます"))
-        tip = "\n".join(lines)
-        key = (sym, color, tip, self.size)
-        if key != self.shown:
-            self.shown = key
-            self.icon.set_from_pixbuf(self.draw(sym, level, color))
-            self.icon.set_tooltip_text(tip)
-            self.icon.set_visible(True)
-        return False
-
-    # --- drawing (as nextspace-network-tray: the symbol above a gauge)
-    def draw(self, sym, level, color):
-        import cairo
-        from gi.repository import GdkPixbuf
-        s = self.size
-        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, s, s)
-        cr = cairo.Context(surf)
-        u = s / 24.0
-        gx, gy, gw, gh = 2 * u, 17 * u, 20 * u, 5 * u
-        self.round_rect(cr, gx, gy, gw, gh, 1.5 * u)
-        cr.set_source_rgb(0.30, 0.30, 0.30)
-        cr.fill()
-        inner = 1.0 * u
-        fw = max(gh - 2 * inner, (gw - 2 * inner) * level)
-        self.round_rect(cr, gx + inner, gy + inner, fw, gh - 2 * inner, 1.0 * u)
-        cr.set_source_rgb(*color)
-        cr.fill()
-        # the Bluetooth rune
-        cr.set_source_rgb(*(DARK if sym == "on" else (0.35, 0.35, 0.35)))
-        cr.set_line_width(1.7 * u)
-        cr.set_line_join(cairo.LINE_JOIN_MITER)
-        cr.set_line_cap(cairo.LINE_CAP_ROUND)
-        top, bot = 1.2 * u, 14.8 * u
-        cx, rx, lx = 11.5 * u, 15.0 * u, 7.5 * u
-        cr.move_to(lx, 4.6 * u)
-        cr.line_to(rx, 11.4 * u)
-        cr.line_to(cx, bot)
-        cr.line_to(cx, top)
-        cr.line_to(rx, 4.6 * u)
-        cr.line_to(lx, 11.4 * u)
-        cr.stroke()
-        if sym == "off":
-            cr.set_source_rgb(*RED)
-            cr.set_line_width(2.0 * u)
-            cr.move_to(4 * u, 2 * u)
-            cr.line_to(20 * u, 14 * u)
-            cr.stroke()
-        surf.flush()
-        data = bytes(surf.get_data())
-        px = bytearray(len(data))
-        for i in range(0, len(data), 4):
-            b, g, r, a = data[i], data[i + 1], data[i + 2], data[i + 3]
-            if a:
-                r = min(255, r * 255 // a)
-                g = min(255, g * 255 // a)
-                b = min(255, b * 255 // a)
-            px[i:i + 4] = bytes((r, g, b, a))
-        return GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(bytes(px)),
-                                               GdkPixbuf.Colorspace.RGB, True, 8,
-                                               s, s, surf.get_stride())
-
-    @staticmethod
-    def round_rect(cr, x, y, w, h, r):
-        r = min(r, h / 2, w / 2)
-        cr.new_sub_path()
-        cr.arc(x + w - r, y + r, r, -math.pi / 2, 0)
-        cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
-        cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
-        cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
-        cr.close_path()
-
-    def on_size(self, icon, size):
-        if size > 0 and size != self.size:
-            self.size = size
-            self.shown = None
-            self.update()
-        return True
-
-    # --- menu
-    def on_menu(self, icon, button, time):
-        Gtk = self.Gtk
-        st = self.st or {}
-        menu = Gtk.Menu()
-        item = Gtk.MenuItem(label=_("Bluetooth Preferences...", "Bluetooth の設定..."))
-        item.connect("activate", lambda *a: open_preferences())
-        menu.append(item)
-        a = st.get("adapter")
-        if a:
-            w = Gtk.CheckMenuItem(label="Bluetooth")
-            w.set_active(a["powered"])
-            w.connect("toggled", lambda m: self.run(["power", "on" if m.get_active() else "off"]))
-            menu.append(w)
-            paired = [d for d in st["devices"] if d["paired"]]
-            if paired and a["powered"]:
-                menu.append(Gtk.SeparatorMenuItem())
-                for d in paired:
-                    label = d["name"]
-                    if d["battery"] is not None and d["connected"]:
-                        label += " (%d%%)" % d["battery"]
-                    m = Gtk.CheckMenuItem(label=label)
-                    m.set_active(d["connected"])
-                    m.connect("toggled", lambda m, addr=d["address"]:
-                              self.run(["connect" if m.get_active() else "disconnect", addr]))
-                    menu.append(m)
-        menu.show_all()
-        menu.popup(None, None, Gtk.StatusIcon.position_menu, icon, button, time)
-
-    def run(self, args):
-        # the commands in a process of their own (a connection takes seconds)
-        import subprocess
-        subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__)] + args,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-
-def run_tray():
-    import fcntl
-    rundir = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
-    disp = os.environ.get("DISPLAY", ":0").replace("/", "_")
-    lock = open(os.path.join(rundir, "nextspace-bluetooth-tray%s.lock" % disp), "w")
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        return 0
-    import warnings
-    warnings.filterwarnings("ignore", category=DeprecationWarning)
-    Tray()
-    from gi.repository import Gtk
-    Gtk.main()
-    return 0
-
-
 # ------------------------------------------------------------------ main
 
 USAGE = """usage: nextspace-bluetooth status
@@ -859,7 +610,6 @@ USAGE = """usage: nextspace-bluetooth status
        nextspace-bluetooth scan [SECONDS]
        nextspace-bluetooth pair|connect|disconnect|remove ADDRESS
        nextspace-bluetooth trust ADDRESS on|off
-       nextspace-bluetooth tray
 """
 
 
@@ -874,8 +624,6 @@ def main(argv):
         sys.stderr.write(USAGE)
         return 2
     cmd, args = argv[0], argv[1:]
-    if cmd == "tray":
-        return run_tray()
     if cmd == "status":
         print(json.dumps(state(), ensure_ascii=False))
         return 0

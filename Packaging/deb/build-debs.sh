@@ -259,12 +259,18 @@ install -D -m 755 "$EXTRA_DIR/nextspace-fonts" "$B/nextspace-fonts"
 # The network: NetworkManager takes the interfaces of the Debian installer
 # (/etc/network/interfaces); its state in the tray; settings in Preferences
 install -D -m 755 "$EXTRA_DIR/nextspace-network-migrate" "$B/nextspace-network-migrate"
-install -D -m 755 "$EXTRA_DIR/nextspace-network-tray" "$B/nextspace-network-tray"
-# Bluetooth (BlueZ): the tray icon and pairing agent, the commands of
-# Preferences > Bluetooth
+# The tray icons (volume, network, Bluetooth with its pairing agent) and the
+# switching of the sound output: one small C process (nextspace-tray)
+pkg-config --exists gtk+-3.0 libnm libpulse-mainloop-glib json-glib-1.0 ||
+  sudo apt-get install -y -q $TRAY_BUILD_DEPS >/dev/null ||
+  die "nextspace-tray: $TRAY_BUILD_DEPS"
+make -s -C "$EXTRA_DIR/tray" clean
+make -s -C "$EXTRA_DIR/tray" CFLAGS="-O2 -g0" || die "nextspace-tray failed"
+install -D -m 755 "$EXTRA_DIR/tray/nextspace-tray" "$B/nextspace-tray"
+make -s -C "$EXTRA_DIR/tray" clean
+# Bluetooth (BlueZ): the commands of Preferences > Bluetooth
 install -D -m 755 "$EXTRA_DIR/nextspace-bluetooth" "$B/nextspace-bluetooth"
-# the sound output: Preferences > Sound > Advanced... chooses it, the login
-# switches to USB and Bluetooth outputs when they are connected
+# the sound output: the commands of Preferences > Sound > Advanced...
 install -D -m 755 "$EXTRA_DIR/nextspace-sound-output" "$B/nextspace-sound-output"
 # System Update (Workspace > Info > System Update, SystemUpdate.app)
 install -D -m 755 "$EXTRA_DIR/nextspace-update-helper" "$B/nextspace-update-helper"

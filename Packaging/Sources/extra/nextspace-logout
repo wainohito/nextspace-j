@@ -4,6 +4,8 @@
 # next login.
 pkill -x wmsystemtray
 pkill -x pasystray
+pkill -u "$(id -u)" -x nextspace-tray
+# (the Python trays of NEXTSPACE-J 20261219 and older)
 pkill -u "$(id -u)" -f '^/usr/bin/python3 -I /usr/NextSpace/bin/nextspace-network-tray'
 pkill -u "$(id -u)" -f '^/usr/bin/python3 -I /usr/NextSpace/bin/nextspace-bluetooth tray'
 pkill -u "$(id -u)" -f '^/usr/bin/python3 -I /usr/NextSpace/bin/nextspace-sound-output (tray|watch)'

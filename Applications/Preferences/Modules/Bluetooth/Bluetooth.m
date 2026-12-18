@@ -8,7 +8,7 @@
 // state of the adapter and its devices (status, JSON), turning Bluetooth
 // on and off, looking for devices, pairing (its dialogs ask for PIN codes
 // and passkeys), connecting, disconnecting and forgetting a device.  The
-// tray icon (nextspace-bluetooth tray) opens this module.
+// tray icon (nextspace-tray) opens this module.
 //
 // This application is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public

@@ -7,7 +7,7 @@
 // NetworkManager does the work (nmcli): the state of the wired and wireless
 // devices, the addresses of a wired connection (automatic or manual), the
 // wireless networks around (connect with a password, disconnect, forget).
-// The tray icon (nextspace-network-tray) opens this module.
+// The tray icon (nextspace-tray) opens this module.
 //
 // This application is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public

@@ -103,17 +103,11 @@ fi
   sleep 6
   pgrep -x wmsystemtray >/dev/null || wmsystemtray &
   sleep 1
-  # the volume (a panel with the volume, mute and the outputs; one per display)
-  /usr/NextSpace/bin/nextspace-sound-output tray &
-  # a USB or Bluetooth output in use when it is connected, the previous one
-  # back when it is disconnected (one per user: it checks itself)
-  /usr/NextSpace/bin/nextspace-sound-output watch &
-  # the network (one per display: it checks itself)
-  sleep 1
-  /usr/NextSpace/bin/nextspace-network-tray &
-  # Bluetooth (its icon only when there is an adapter; one per display)
-  sleep 1
-  /usr/NextSpace/bin/nextspace-bluetooth tray &
+  # the volume (a panel with the volume, mute and the outputs), the network
+  # and Bluetooth (its icon only with an adapter; the pairing agent) in the
+  # tray, and a USB or Bluetooth output in use when it is connected (the
+  # previous one back when it goes): one process, one per display
+  /usr/NextSpace/bin/nextspace-tray &
 
   # WhiteGate: the first login after installing it opens its window once
   if [ -x /usr/bin/whitegate ]; then
