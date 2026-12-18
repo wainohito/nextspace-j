@@ -257,7 +257,7 @@ static NSColor *rgb(CGFloat r, CGFloat g, CGFloat b)
   NSScrollView *sv;
   NSTableColumn *col;
   struct { NSString *ident; NSString *title; CGFloat width; } cols[] = {
-    {@"connected", @"", 18},
+    {@"connected", @"", 22},
     {@"name", _(@"Device"), 120},
     {@"state", _(@"Status"), 86},
   };
@@ -293,6 +293,10 @@ static NSColor *rgb(CGFloat r, CGFloat g, CGFloat b)
     [col setWidth:cols[i].width];
     [col setEditable:NO];
     [col setResizable:(i == 1)];
+    // the mark of a connected device in the middle (left aligned, the
+    // glyph of the Japanese font is cut at its left edge)
+    if (i == 0)
+      [[col dataCell] setAlignment:NSCenterTextAlignment];
     [table addTableColumn:col];
   }
   [table setDataSource:self];
