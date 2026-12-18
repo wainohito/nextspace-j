@@ -85,6 +85,7 @@ NeXTSTEP のワークスペースのヘルプを元に、今の NEXTSPACE-J に�
 <li><b>Player</b>: 音楽と動画の再生</li>
 <li><b>InnerSpace</b>: 画面の保護</li>
 <li><b>Librarian</b>: 文書の全文検索</li>
+<li><b>Facets</b>: カテゴリと項目の名前で組み立てる多次元の表計算</li>
 </ul>
 <chapter src="Addresses.xlp" name="Addresses（アドレス帳）"></chapter>
 <chapter src="Affiche.xlp" name="Affiche（付箋）"></chapter>
@@ -98,6 +99,7 @@ NeXTSTEP のワークスペースのヘルプを元に、今の NEXTSPACE-J に�
 <chapter src="Player.xlp" name="Player（プレーヤー）"></chapter>
 <chapter src="InnerSpace.xlp" name="InnerSpace（スクリーンセーバー）"></chapter>
 <chapter src="Librarian.xlp" name="Librarian（ライブラリアン）"></chapter>
+<chapter src="Facets.xlp" name="Facets（多次元表計算）"></chapter>
 </part>
 
 <part name="インターネットとネットワーク">

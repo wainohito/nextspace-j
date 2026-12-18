@@ -1,0 +1,19 @@
+{
+    ApplicationName = Facets;
+    ApplicationDescription = "Worksheets of several dimensions: categories, items, formulas with names";
+    ApplicationRelease = "0.1";
+    Authors = ("NEXTSPACE-J");
+    Copyright = "Copyright (C) 2026 NEXTSPACE-J";
+    CopyrightDescription = "GNU General Public License, version 2 or later";
+    NSIcon = "Facets.tiff";
+    NSTypes = (
+	{
+	    NSName = "Facets";
+	    NSHumanReadableName = "Facets Worksheet";
+	    NSUnixExtensions = (facets);
+	    NSRole = Editor;
+	    NSDocumentClass = FCDocument;
+	    NSIcon = "FacetsDoc.tiff";
+	}
+    );
+}

@@ -15,6 +15,7 @@ SUBPROJECTS = \
 	DefaultsManager \
 	DictionaryReader \
 	DocumentViewer \
+	Facets \
 	FTP \
 	FontManager \
 	HelpViewer \
