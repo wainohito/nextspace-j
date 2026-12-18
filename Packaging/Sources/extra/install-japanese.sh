@@ -324,6 +324,9 @@ stage_system() {
        /etc/sudoers.d/nextspace-login-setting
   sudo visudo -c -f /etc/sudoers.d/nextspace-login-setting
 
+  info "systemd-tmpfiles: GNUstep's directories in /tmp are not cleaned"
+  sudo install -D -m 644 "$EXTRA_DIR/tmpfiles-nextspace-j.conf" /etc/tmpfiles.d/nextspace-j.conf
+
   info "systemd: stop timeout 15 s (shutdown no longer waits 1 min 30 s)"
   for d in system user; do
     sudo install -D -m 644 "$EXTRA_DIR/systemd-timeout.conf" \

@@ -18,6 +18,11 @@ for p in $dockapps; do pkill -u "$(id -u)" -x "$p"; done
 # WhiteGate's desktop parts (its question agent and windows, Qt): started
 # by nextspace-autostart, they would outlive the session
 pkill -u "$(id -u)" -x whitegate
+# GNUstep applications still running after Workspace has quit (WhiteGate.app,
+# autolaunched by the Dock, stayed on the screen and the login window did not
+# show): asked to end, killed below if they are still there
+apps='^(/Applications|/usr/NextSpace/Apps|/Library/Applications|'"$HOME"'/Applications)/[^ ]*\.app/'
+pkill -u "$(id -u)" -f "$apps"
 # Input method: fcitx5 is started by the session (SessionScript).
 # mozc_server ignores SIGTERM (systemd then waited for the stop timeout at
 # every shutdown), so it is killed; Mozc saves its learning data regularly.
@@ -26,6 +31,7 @@ pkill -x fcitx5
 sleep 2
 pkill -KILL -x mozc_server
 pkill -KILL -x fcitx5
+pkill -KILL -u "$(id -u)" -f "$apps"
 # Some dockapps ignore SIGTERM (wmbluecpu)
 for p in $dockapps; do pkill -KILL -u "$(id -u)" -x "$p"; done
 exit 0
