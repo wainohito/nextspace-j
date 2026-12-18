@@ -23,6 +23,10 @@
 
 // how long a search lasts (Scan: the button stops it earlier)
 static const int kScanSeconds = 30;
+// The state is read again at every tick while finding devices (so that a
+// device appears as soon as it is heard), at every kIdleTicks-th otherwise
+static const NSTimeInterval kTickSeconds = 0.75;
+static const int kIdleTicks = 3;
 
 static NSString *helperPath(void)
 {
@@ -363,7 +367,7 @@ static NSColor *rgb(CGFloat r, CGFloat g, CGFloat b)
 
   [self showState];
   [self refresh];
-  timer = [NSTimer scheduledTimerWithTimeInterval:2.0
+  timer = [NSTimer scheduledTimerWithTimeInterval:kTickSeconds
                                            target:self
                                          selector:@selector(tick:)
                                          userInfo:nil
@@ -379,13 +383,17 @@ static NSColor *rgb(CGFloat r, CGFloat g, CGFloat b)
 
 #pragma mark - State
 
-// the devices shown: paired ones, and the others that have a name
+// the devices shown: paired ones, and the others that have a name or say
+// what they are (a mouse or a keyboard that sends no name in its
+// advertising is shown as its kind, with its address)
 - (NSArray *)shownDevices:(NSArray *)all
 {
   NSMutableArray *list = [NSMutableArray array];
 
   for (NSDictionary *d in all) {
-    if (flag(d, @"paired") || flag(d, @"connected") || flag(d, @"named"))
+    id icon = [d objectForKey:@"icon"];
+    if (flag(d, @"paired") || flag(d, @"connected") || flag(d, @"named") ||
+        ([icon isKindOfClass:[NSString class]] && [icon length] > 0))
       [list addObject:d];
   }
   return list;
@@ -545,9 +553,14 @@ static NSColor *rgb(CGFloat r, CGFloat g, CGFloat b)
   if (scanTask && ![scanTask isRunning]) {
     [scanTask release];
     scanTask = nil;
+    idleTicks = kIdleTicks;  // the state at once when it ends
   }
-  if (!busy)
+  if (busy)
+    return;
+  if (scanTask || ++idleTicks >= kIdleTicks) {
+    idleTicks = 0;
     [self refresh];
+  }
 }
 
 - (void)setMessage:(NSString *)msg

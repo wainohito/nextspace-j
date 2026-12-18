@@ -40,6 +40,7 @@
 
   NSTask *scanTask;
   NSTimer *timer;
+  int idleTicks;
   BOOL busy;                  // an action runs
   BOOL reading;               // a status read runs
   BOOL reloading;             // the table is reloaded: selection changes are ours
