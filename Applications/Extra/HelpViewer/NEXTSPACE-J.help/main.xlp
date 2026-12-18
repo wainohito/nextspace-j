@@ -128,6 +128,7 @@ NeXTSTEP のワークスペースのヘルプを元に、今の NEXTSPACE-J に�
 <li><b>DefaultsManager</b>: アプリケーションの設定値（defaults）の閲覧と編集</li>
 <li><b>Inspectan</b>: インストールされたファイルの検査</li>
 <li><b>WhiteGate</b>: パーソナルファイアウォール</li>
+<li><b>Olaireky</b>: どのアプリが、どこと、どれだけ通信したか</li>
 <li><b>WrapperFactory</b>: 他のアプリケーションを Dock から起動するためのラッパー作り</li>
 <li><b>ScanImage</b>: スキャナからの画像の取り込み</li>
 </ul>
@@ -136,6 +137,7 @@ NeXTSTEP のワークスペースのヘルプを元に、今の NEXTSPACE-J に�
 <chapter src="DefaultsManager.xlp" name="DefaultsManager（デフォルト）"></chapter>
 <chapter src="Inspectan.xlp" name="Inspectan（改竄検知）"></chapter>
 <chapter src="WhiteGate.xlp" name="WhiteGate（ファイアウォール）"></chapter>
+<chapter src="Olaireky.xlp" name="Olaireky（通信量）"></chapter>
 <chapter src="WrapperFactory.xlp" name="WrapperFactory（ラッパー作成）"></chapter>
 <chapter src="ScanImage.xlp" name="ScanImage（スキャナ）"></chapter>
 </part>

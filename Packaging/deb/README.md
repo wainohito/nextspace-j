@@ -17,11 +17,11 @@ Packaging/deb/build-debs.sh --clean ~/debs-out
 バージョンはコミットの日時とハッシュに `~deb12` / `~deb13` を付けたものです。
 途中で止まったときは `--clean` なしで実行すると、終わった部分を飛ばして続けます。
 
-WhiteGate と Inspectan は別のリポジトリなので、その checkout を渡したときだけ作ります
-(`nextspace-j-desktop` はどちらにも依存するので、リポジトリに無ければ作ってください):
+WhiteGate・Olaireky・Inspectan は別のリポジトリなので、その checkout を渡したときだけ作ります
+(`nextspace-j-desktop` はどれにも依存するので、リポジトリに無ければ作ってください):
 
 ```
-WHITEGATE_SRC=~/src/whitegate INSPECTAN_SRC=~/src/inspectan \
+WHITEGATE_SRC=~/src/whitegate OLAIREKY_SRC=~/src/olaireky INSPECTAN_SRC=~/src/inspectan \
   Packaging/deb/build-debs.sh --clean ~/debs-out
 ```
 
@@ -66,6 +66,15 @@ ISO_ARCH=arm64 Packaging/iso/build-iso.sh trixie DEB13_ARM64_DIR ~/nextspace-iso
 
 arm64 版は UEFI だけで起動します (x86 用の grub-pc・syslinux などの代わりに
 grub-efi-arm64 を入れます)。
+
+### Olaireky
+
+`OLAIREKY_SRC` に [Olaireky](https://github.com/wainohito/olaireky) の checkout を渡すと、
+`build-olaireky.sh` で `olaireky-gnustep` (版 `X+gsABI~debNN`、`/Applications/Olaireky.app`)
+を作ります。アプリごとの通信量を見るアプリで、記録は WhiteGate 0.3.0 以降の whitegated が
+取ります (`whitegate (>= 0.3.0~)` に依存)。Inspectan.app と同じく、インストールしてある
+NEXTSPACE-J の GNUstep でリンクするので、**GNUstep の ABI が変わったら作り直してください**。
+`nextspace-j-desktop` は `olaireky-gnustep` と `whitegate (>= 0.3.0~)` に依存します。
 
 ### WhiteGate
 

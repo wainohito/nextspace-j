@@ -40,6 +40,7 @@ mkdir -p "$WORK/local"
 rm -f "$WORK/local"/*.deb
 n=0
 for deb in "$DEBS"/nextspace-j*_*~deb${DEBVER}_${ARCH}.deb "$DEBS"/whitegate_*~deb${DEBVER}_${ARCH}.deb \
+           "$DEBS"/olaireky-gnustep_*~deb${DEBVER}_${ARCH}.deb \
            "$DEBS"/inspectan_*~deb${DEBVER}_${ARCH}.deb "$DEBS"/inspectan-gnustep_*~deb${DEBVER}_${ARCH}.deb; do
   [ -e "$deb" ] || continue
   cp "$deb" "$WORK/local/"; n=$((n + 1))

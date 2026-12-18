@@ -5,6 +5,9 @@
 #undef _
 #define _(s) NSLocalizedString(s, nil)
 #define WHITEGATE @"/usr/bin/whitegate"
+// Olaireky (package olaireky-gnustep): how much each app sent and received,
+// from what whitegated records (WhiteGate 0.3.0 and later)
+#define OLAIREKY @"/Applications/Olaireky.app"
 
 // The modes, in the Mode submenu's order (tags 0..2)
 static NSString *const MODES[] = { @"log", @"normal", @"hard" };
@@ -55,6 +58,7 @@ static NSString *const MODES[] = { @"log", @"normal", @"hard" };
   [self add:_(@"Blocked...") action:@selector(showBlocked:) key:nil to:show];
   [self add:_(@"Allowed and Blocked Lists...") action:@selector(showRules:) key:nil to:show];
   [self add:_(@"Ads and Tracking...") action:@selector(showAdblock:) key:nil to:show];
+  [self add:_(@"Traffic by App (Olaireky)...") action:@selector(showTraffic:) key:@"t" to:show];
 
   [[menu addItemWithTitle:_(@"Hide") action:@selector(hide:) keyEquivalent:@"h"] setTarget:NSApp];
   [[menu addItemWithTitle:_(@"Quit") action:@selector(terminate:) keyEquivalent:@"q"] setTarget:NSApp];
@@ -146,6 +150,9 @@ static NSString *const MODES[] = { @"log", @"normal", @"hard" };
     [item setTitle:on || status == nil ? _(@"Turn WhiteGate Off") : _(@"Turn WhiteGate On")];
     return status != nil;
   }
+  if (a == @selector(showTraffic:)) {
+    return [[NSFileManager defaultManager] fileExistsAtPath:OLAIREKY];
+  }
   if (a == @selector(pause:)) {
     return on && ([item tag] == 0 ? [self paused] : ![mode isEqualToString:@"log"]);
   }
@@ -228,5 +235,11 @@ static NSString *const MODES[] = { @"log", @"normal", @"hard" };
 - (void)showBlocked:(id)sender { [self show:@"blocked" from:sender]; }
 - (void)showRules:(id)sender { [self show:@"rules" from:sender]; }
 - (void)showAdblock:(id)sender { [self show:@"adblock" from:sender]; }
+
+- (void)showTraffic:(id)sender
+{
+  [self closeMenuOf:sender];
+  [[NSWorkspace sharedWorkspace] launchApplication:OLAIREKY];
+}
 
 @end

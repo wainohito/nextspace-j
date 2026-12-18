@@ -255,10 +255,12 @@ WHITEGATE_BUILD_DEPS="
     libglib2.0-dev
     libjson-glib-dev
     libmnl-dev
+    libnetfilter-conntrack-dev
     libnetfilter-log-dev
     libnetfilter-queue-dev
     libpsl-dev
     libsoup-3.0-dev
+    libsqlite3-dev
     qt6-base-dev
 "
 WHITEGATE_RUN_DEPS="

@@ -52,6 +52,12 @@ WHITEGATE_COMMIT_FILE=/var/lib/nextspace-j/whitegate-commit
 # Inspectan (tamper detection), likewise (Debian 13 and later; INSPECTAN_SRC:
 # a checkout to use instead of ~/src/inspectan)
 INSPECTAN_REPO=https://github.com/wainohito/inspectan.git
+# Olaireky (which app sent and received how much; reads what WhiteGate 0.3.0
+# and later records): Olaireky.app from its newest release tag
+# (OLAIREKY_SRC: a checkout to use instead of ~/src/olaireky)
+OLAIREKY_REPO=https://github.com/wainohito/olaireky.git
+OLAIREKY_SRC_DIR=${OLAIREKY_SRC:-$HOME/src/olaireky}
+OLAIREKY_COMMIT_FILE=/var/lib/nextspace-j/olaireky-commit
 INSPECTAN_SRC_DIR=${INSPECTAN_SRC:-$HOME/src/inspectan}
 INSPECTAN_COMMIT_FILE=/var/lib/nextspace-j/inspectan-commit
 # Sources of the core stage
@@ -247,6 +253,48 @@ install_inspectan() {
   echo "Inspectan $tag installed (the first scan is offered at the next login)."
 }
 
+# Olaireky.app from its newest release tag, when no package has it: built
+# with the GNUstep of this NEXTSPACE-J and installed in /Applications.
+# Rebuilt by --update when there is a new tag or another GNUstep ABI.
+install_olaireky() {
+  local src=$OLAIREKY_SRC_DIR tag commit abi build
+  if dpkg -s olaireky-gnustep >/dev/null 2>&1; then
+    echo "Olaireky: the olaireky-gnustep package is installed (apt updates it)."
+    return
+  fi
+  if [ -d /Applications/Olaireky.app ] && [ ! -f "$OLAIREKY_COMMIT_FILE" ]; then
+    echo "Olaireky: installed in another way (left as it is)."
+    return
+  fi
+  info "Olaireky: which app sent and received how much ($OLAIREKY_REPO)"
+  if [ -d "$src/.git" ]; then
+    git -C "$src" fetch -q --tags || echo "Olaireky: no new tags (fetch failed)"
+  else
+    mkdir -p "$(dirname "$src")"
+    git clone -q "$OLAIREKY_REPO" "$src"
+  fi
+  tag=$(git -C "$src" tag -l 'v*' --sort=-v:refname | head -1)
+  [ -n "$tag" ] || die "Olaireky: no release tag in $src"
+  commit=$(git -C "$src" rev-parse "$tag^{commit}")
+  abi=$(/sbin/ldconfig -p | sed -n 's/^[[:space:]]*libgnustep-base\.so\.\([0-9][0-9.]*\) .*/\1/p' | head -1)
+  if [ -d /Applications/Olaireky.app ] &&
+     [ "$(cat "$OLAIREKY_COMMIT_FILE" 2>/dev/null)" = "$commit $abi" ]; then
+    echo "Olaireky $tag: up to date."
+    return
+  fi
+  # Built from the tag's files (the checkout itself is left as it is)
+  build=$(mktemp -d)
+  git -C "$src" archive "$tag" gnustep | tar -x -C "$build"
+  (cd "$build/gnustep" && . /Developer/Makefiles/GNUstep.sh &&
+     make CC=clang OBJC=clang GNUSTEP_INSTALLATION_DOMAIN=LOCAL >/dev/null &&
+     sudo -E sh -c '. /Developer/Makefiles/GNUstep.sh && make install CC=clang OBJC=clang GNUSTEP_INSTALLATION_DOMAIN=LOCAL >/dev/null') ||
+    die "Olaireky: build failed"
+  rm -rf "$build"
+  sudo mkdir -p "$(dirname "$OLAIREKY_COMMIT_FILE")"
+  echo "$commit $abi" | sudo tee "$OLAIREKY_COMMIT_FILE" >/dev/null
+  echo "Olaireky $tag installed (/Applications/Olaireky.app)."
+}
+
 # System time zone.  The NEXTSPACE-J installer (ISO) sets Asia/Tokyo with its
 # preseed; a Debian installed otherwise (a cloud or VM image, debootstrap,
 # the installer without the preseed) can be left on UTC.  Then GNUstep
@@ -305,6 +353,7 @@ setup_timezone() {
 
 stage_system() {
   install_whitegate
+  install_olaireky
   install_inspectan
 
   info "NEXTSPACE profile for root (Login.app runs as root)"
