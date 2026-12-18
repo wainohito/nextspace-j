@@ -194,7 +194,8 @@ JAPANESE_DEPS="
 "
 # Input mode / volume in the Dock (Window Maker dockapp + tray icons)
 # and the network (NetworkManager with Wi-Fi: its Recommends are not on
-# the ISO, and polkitd lets the user control it)
+# the ISO, and polkitd lets the user control it), Bluetooth (BlueZ; the
+# PulseAudio module for headphones and speakers)
 TRAY_DEPS="
     wmsystemtray
     pasystray
@@ -209,6 +210,8 @@ TRAY_DEPS="
     python3-gi
     python3-gi-cairo
     python3-cairo
+    bluez
+    pulseaudio-module-bluetooth
 "
 # Applications/Extra (gs-desktop apps, PDFKit, TerminalKit, WebBrowser)
 EXTRA_APPS_BUILD_DEPS="

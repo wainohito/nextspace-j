@@ -98,10 +98,15 @@ fi
 # installs their packages.  The packages must be in simple-cdd's mirror.
 FIRMWARE="firmware-iwlwifi firmware-realtek firmware-atheros firmware-brcm80211
           firmware-libertas firmware-misc-nonfree firmware-amd-graphics
-          firmware-sof-signed"
+          firmware-sof-signed bluez-firmware"
 # Debian 13 split these out of firmware-misc-nonfree
 [ "$DIST" = trixie ] && FIRMWARE="$FIRMWARE firmware-mediatek firmware-intel-misc firmware-intel-graphics"
 printf '%s\n' $FIRMWARE >> "$WORK/profiles/default.downloads"
+# Bluetooth of Intel Macs with a UART chip (MacBook8,1): the postinst
+# installs nextspace-j-apple-bt-dkms there, built with DKMS (and the headers)
+if [ "$ARCH" = amd64 ] && ls "$WORK"/local/nextspace-j-apple-bt-dkms_*.deb >/dev/null 2>&1; then
+  printf 'nextspace-j-apple-bt-dkms\ndkms\nlinux-headers-amd64\n' >> "$WORK/profiles/default.downloads"
+fi
 # Inspectan scans the files outside the packages with ClamAV (a Recommends
 # of inspectan: installed and on the image for sure)
 if ls "$WORK"/local/inspectan_*.deb >/dev/null 2>&1; then

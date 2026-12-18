@@ -21,6 +21,9 @@
 #                         settings, fcitx5, fonts, system settings
 #   nextspace-j-extra     Applications/Extra and the browser wrappers
 #   nextspace-j-dockapps  /Applications/Dockapps
+#   nextspace-j-apple-bt-dkms
+#                         amd64: Hardware/apple-bt-serdev (DKMS), the UART
+#                         Bluetooth of Intel Macs (MacBook8,1)
 #   nextspace-j-desktop   all of the above with Firefox, Chromium and WhiteGate
 #   whitegate             with WHITEGATE_SRC=DIR (a checkout of WhiteGate)
 #   inspectan, inspectan-gnustep
@@ -254,6 +257,9 @@ install -D -m 755 "$EXTRA_DIR/nextspace-fonts" "$B/nextspace-fonts"
 # (/etc/network/interfaces); its state in the tray; settings in Preferences
 install -D -m 755 "$EXTRA_DIR/nextspace-network-migrate" "$B/nextspace-network-migrate"
 install -D -m 755 "$EXTRA_DIR/nextspace-network-tray" "$B/nextspace-network-tray"
+# Bluetooth (BlueZ): the tray icon and pairing agent, the commands of
+# Preferences > Bluetooth
+install -D -m 755 "$EXTRA_DIR/nextspace-bluetooth" "$B/nextspace-bluetooth"
 # System Update (Workspace > Info > System Update, SystemUpdate.app)
 install -D -m 755 "$EXTRA_DIR/nextspace-update-helper" "$B/nextspace-update-helper"
 install -D -m 755 "$EXTRA_DIR/nextspace-update-check" "$B/nextspace-update-check"
@@ -429,6 +435,46 @@ if [ -n "$INSPECTAN_SRC" ]; then
     "$HERE/build-inspectan.sh" "$INSPECTAN_SRC" "$OUT" || die "inspectan failed"
 fi
 
+#================================================================ apple-bt-dkms
+# Intel Macs only (amd64): the DKMS source of Hardware/apple-bt-serdev.  The
+# ISO installs it on Apple machines with the ACPI device BCM2E7C.
+BT_SRC="$ROOT/Hardware/apple-bt-serdev"
+BT_VER=$(sed -n 's/^PACKAGE_VERSION="\(.*\)"/\1/p' "$BT_SRC/dkms.conf")
+if [ "$ARCH" = amd64 ]; then
+  info "nextspace-j-apple-bt-dkms"
+  P="$STAGE/nextspace-j-apple-bt-dkms"
+  rm -rf "$P" "$P.debian"
+  for f in apple-bt-serdev.c Makefile dkms.conf; do
+    install -D -m 644 "$BT_SRC/$f" "$P/usr/src/apple-bt-serdev-$BT_VER/$f"
+  done
+  install -D -m 644 "$BT_SRC/README.md" "$P/usr/share/doc/nextspace-j-apple-bt-dkms/README.md"
+  mkdir -p "$P.debian"
+  cat > "$P.debian/postinst" <<EOF
+#!/bin/sh
+set -e
+if [ "\$1" = configure ]; then
+  dkms remove -m apple-bt-serdev -v $BT_VER --all >/dev/null 2>&1 || true
+  dkms add -m apple-bt-serdev -v $BT_VER
+  # every kernel with headers (DKMS builds for the kernels installed later)
+  for k in /lib/modules/*; do
+    k=\${k##*/}
+    [ -e "/lib/modules/\$k/build" ] || continue
+    dkms install -m apple-bt-serdev -v $BT_VER -k "\$k" || true
+  done
+  # (does nothing but on Apple machines)
+  modprobe apple-bt-serdev 2>/dev/null || true
+fi
+EOF
+  cat > "$P.debian/prerm" <<EOF
+#!/bin/sh
+set -e
+if [ "\$1" = remove ] || [ "\$1" = upgrade ] || [ "\$1" = deconfigure ]; then
+  [ "\$1" = remove ] && modprobe -r apple-bt-serdev 2>/dev/null || true
+  dkms remove -m apple-bt-serdev -v $BT_VER --all >/dev/null 2>&1 || true
+fi
+EOF
+fi
+
 #================================================================ check
 info "Files in more than one package?"
 dups=$(for p in core "" ja extra dockapps; do
@@ -455,7 +501,7 @@ make_deb nextspace-j \
 make_deb nextspace-j-ja \
   "nextspace-j-core $V, python3, unattended-upgrades, $( (shlib_deps "$STAGE/nextspace-j-ja"; echo $JAPANESE_DEPS $TRAY_DEPS) | deplist)" \
   "NEXTSPACE-J Japanese environment" \
-  "Session scripts and the first login settings of NEXTSPACE-J: Japanese UI and fonts, fcitx5 + Mozc inline input, a Qt style in NEXTSPACE's look, input mode, volume and network in the Dock, NetworkManager for the network, fontconfig fonts for NEXTSPACE, time zone changes from Preferences, automatic security updates."
+  "Session scripts and the first login settings of NEXTSPACE-J: Japanese UI and fonts, fcitx5 + Mozc inline input, a Qt style in NEXTSPACE's look, input mode, volume, network and Bluetooth in the Dock, NetworkManager for the network, BlueZ for Bluetooth, fontconfig fonts for NEXTSPACE, time zone changes from Preferences, automatic security updates."
 make_deb nextspace-j-extra \
   "nextspace-j $V, $( (shlib_deps "$STAGE/nextspace-j-extra"; echo $EXTRA_APPS_RUN_DEPS) | deplist)" \
   "NEXTSPACE-J extra applications" \
@@ -464,6 +510,12 @@ make_deb nextspace-j-dockapps \
   "nextspace-j $V, $( (shlib_deps "$STAGE/nextspace-j-dockapps"; echo $DOCKAPP_PKGS) | deplist)" \
   "NEXTSPACE-J dockapps" \
   "Window Maker dockapps as /Applications/Dockapps/*.app for the NEXTSPACE Dock."
+if [ "$ARCH" = amd64 ]; then
+  make_deb nextspace-j-apple-bt-dkms \
+    "dkms, linux-headers-amd64" \
+    "NEXTSPACE-J: Bluetooth of Intel Macs with a UART chip (DKMS)" \
+    "apple-bt-serdev makes the Broadcom Bluetooth (ACPI BCM2E7C) of the MacBook8,1 and similar Intel Macs work: the kernel gives its UART to Apple's dummy SSDC device and powers the chip up with BT_WAKE low.  Built with DKMS for every kernel; it does nothing on other machines."
+fi
 rm -rf "$STAGE/nextspace-j-desktop"; mkdir -p "$STAGE/nextspace-j-desktop"
 # Inspectan (Debian 13 and later; see INSPECTAN_SRC above)
 INSPECTAN_DEPS="" INSPECTAN_DESC=""

@@ -11,4 +11,32 @@ if [ -f "$g" ] && grep -q '^GRUB_TIMEOUT=5$' "$g" &&
   sed -i 's/^GRUB_TIMEOUT=5$/GRUB_TIMEOUT=2/' "$g"
   $IN update-grub || true
 fi
+
+# Bluetooth.  The installer loads no Bluetooth driver, so it installs no
+# firmware for it: the package of the vendor of each USB Bluetooth adapter
+# (most are on the Wi-Fi card, whose firmware may already be there).
+# Vendors that sell adapters with chips of several makers get them all.
+bt_pkgs=
+for i in /sys/bus/usb/devices/*:1.0; do
+  [ -e "$i/bInterfaceClass" ] || continue
+  [ "$(cat "$i/bInterfaceClass")" = e0 ] && [ "$(cat "$i/bInterfaceSubClass")" = 01 ] &&
+    [ "$(cat "$i/bInterfaceProtocol")" = 01 ] || continue
+  case "$(cat "${i%:1.0}/idVendor" 2>/dev/null)" in
+    8087) bt_pkgs="$bt_pkgs firmware-iwlwifi" ;;               # Intel
+    0bda|2357|2550|7392) bt_pkgs="$bt_pkgs firmware-realtek" ;; # Realtek (and dongles)
+    0cf3) bt_pkgs="$bt_pkgs firmware-atheros" ;;               # Qualcomm Atheros
+    0e8d) bt_pkgs="$bt_pkgs firmware-mediatek" ;;              # MediaTek
+    0a5c|050d) bt_pkgs="$bt_pkgs bluez-firmware" ;;        # Broadcom (old)
+    04ca|13d3|0489|04c5|105b|0930|1690|0b05)                      # module makers
+      bt_pkgs="$bt_pkgs firmware-realtek firmware-atheros firmware-mediatek" ;;
+  esac
+done
+for p in $(printf '%s\n' $bt_pkgs | sort -u); do
+  $IN apt-get install -y "$p" || true
+done
+# Intel Macs with a UART Bluetooth chip (MacBook8,1): apple-bt-serdev
+if grep -qs '^Apple' /sys/class/dmi/id/sys_vendor &&
+   ls -d /sys/bus/acpi/devices/BCM2E7C:* >/dev/null 2>&1; then
+  $IN apt-get install -y nextspace-j-apple-bt-dkms || true
+fi
 exit 0

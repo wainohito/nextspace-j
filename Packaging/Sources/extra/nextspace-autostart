@@ -107,6 +107,9 @@ fi
   # the network (one per display: it checks itself)
   sleep 1
   /usr/NextSpace/bin/nextspace-network-tray &
+  # Bluetooth (its icon only when there is an adapter; one per display)
+  sleep 1
+  /usr/NextSpace/bin/nextspace-bluetooth tray &
 
   # WhiteGate: the first login after installing it opens its window once
   if [ -x /usr/bin/whitegate ]; then
