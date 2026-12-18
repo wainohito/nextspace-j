@@ -1,8 +1,8 @@
 <document>
 <section name="概要">
 InnerSpace はスクリーンセーバのアプリです。NeXTSTEP 時代の BackSpace と同じ仕組みの「モジュール」を読み込み、画面いっぱいにアニメーションを表示します。モジュールはデスクトップの背景として動かすこともできます。<br><br>
-付属のモジュール: <b>NickSpace</b> (色とりどりの線が伸びていく)、<b>Boxes</b> (半透明の四角が重なっていく)、<b>Black</b> (画面を黒くするだけ)。<br><br>
-出自: InnerSpace (Gregory Casamento 作、GNUstep)。NickSpace は BackSpace 用に Michael Koehrsen が 1995 年に作ったモジュールで、作者の許可を得て GPL で InnerSpace に同梱されたものです。Boxes と Black も BackSpace 時代のモジュールの移植です。
+付属のモジュール: <b>FlyingDocks</b> (既定。インストールされているアプリと Dock アプリのアイコンが、右上から左下へ飛んでいく。大きい手前のアイコンほど速い)、<b>NickSpace</b> (色とりどりの線が伸びていく)、<b>Boxes</b> (半透明の四角が重なっていく)、<b>Black</b> (画面を黒くするだけ)。<br><br><b>ふだんのスクリーンセーバ</b>: 待ち時間とモジュールは <b>環境設定 &gt; ログインウインドウ</b> で選びます。その時間だけ操作がないと Workspace が InnerSpace をスクリーンセーバとして起動し、操作すると InnerSpace は終わります (InnerSpace を開いておく必要はありません)。このとき画面の消灯 (X の画面消去と DPMS) は、スクリーンセーバの 10 分後になります。<br><br>
+出自: InnerSpace (Gregory Casamento 作、GNUstep)。FlyingDocks は NEXTSPACE-J で作ったモジュールです (X サーバの XRender で描くので CPU をあまり使いません)。NickSpace は BackSpace 用に Michael Koehrsen が 1995 年に作ったモジュールで、作者の許可を得て GPL で InnerSpace に同梱されたものです。Boxes と Black も BackSpace 時代のモジュールの移植です。
 </section>
 <section name="画面の見かた">
 <b>アプリアイコン</b><br>
@@ -22,7 +22,7 @@ InnerSpace はスクリーンセーバのアプリです。NeXTSTEP 時代の Ba
 <li>InnerSpace を起動し、<b>情報 &gt; 環境設定...</b> を開きます。</li>
 <li>一覧からモジュールをクリックして選びます。</li>
 <li><b>今すぐ有効化</b> を押すか、メニューの <b>有効化</b>、またはアイコンの <b>A</b> ボタンを押すと、スクリーンセーバが画面いっぱいに表示されます。</li>
-<li>マウスをクリックするかキーを押すと、スクリーンセーバが終わります。</li>
+<li>マウスを動かすかクリックするか、キーを押すと、スクリーンセーバが終わります。</li>
 </ol>
 </section>
 <section name="メニュー">
@@ -39,6 +39,7 @@ InnerSpace はスクリーンセーバのアプリです。NeXTSTEP 時代の Ba
 モジュール (拡張子 .InnerSpace のバンドル) は次の場所から読み込まれます。
 <ul>
 <li>/Applications/InnerSpace.app/Resources (付属のモジュール)</li>
+<li>/Library/Bundles、/Library/InnerSpace (全ユーザ用)</li>
 <li>~/GNUstep/Library/InnerSpace</li>
 <li>~/Library/InnerSpace</li>
 </ul>
@@ -46,9 +47,9 @@ InnerSpace はスクリーンセーバのアプリです。NeXTSTEP 時代の Ba
 </section>
 <section name="既知の問題と注意">
 <ul>
-<li>自動で始まるのは InnerSpace が起動しているあいだだけです。ログインのたびに使うときは、InnerSpace を自動起動に登録してください。</li>
+<li>InnerSpace 自体の <b>スクリーンセーバ</b> チェックボックスは、InnerSpace が起動しているあいだだけ働きます。ふだんは環境設定のログインウインドウで設定してください (InnerSpace が起動しているときは、そちらが優先されます)。</li>
 <li>画面のロック機能はありません (元の <b>画面をロック</b> のチェックボックスは隠してあります)。</li>
-<li>動画の全画面再生中など、操作がなくてもスクリーンセーバが始まってしまうことがあります。</li>
+<li>音のない動画の再生中など、操作がなくてもスクリーンセーバが始まってしまうことがあります (音を再生しているあいだは始まりません)。</li>
 </ul>
 </section>
 </document>

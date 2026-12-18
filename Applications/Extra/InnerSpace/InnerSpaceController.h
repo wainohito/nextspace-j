@@ -33,6 +33,7 @@
   BOOL isLocker;
   BOOL isInBackground;
   BOOL isSaverRunning;
+  BOOL runAsSaver;  // started by Workspace as the screen saver: quit after it
 }
 // methods called from interface
 - (void) selectSaver: (id)sender;

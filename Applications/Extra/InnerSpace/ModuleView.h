@@ -18,6 +18,7 @@
 - (BOOL) isBoringScreenSaver;
 - (BOOL) ignoreMouseMovement;
 - (NSString *) windowTitle;
+- (BOOL) flushesItself;  // NEXTSPACE-J: sends what changed to the screen in oneStep
 
 // notification methods..
 - (void) willEnterScreenSaverMode;

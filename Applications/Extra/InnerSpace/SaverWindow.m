@@ -3,6 +3,7 @@
 #include <AppKit/AppKit.h>
 #include "SaverWindow.h"
 #include <X11/Xlib.h>
+#include <math.h>
 #include <GNUstepGUI/GSDisplayServer.h>
 
 @implementation SaverWindow
@@ -93,6 +94,41 @@
 - (void) mouseUp: (NSEvent *)theEvent
 {
 
+}
+
+// NEXTSPACE-J: the other buttons, the wheel and moving the mouse also end
+// the screen saver (a move of a few pixels: not a shaking desk)
+- (void) rightMouseDown: (NSEvent *)theEvent
+{
+  [self mouseDown: theEvent];
+}
+
+- (void) otherMouseDown: (NSEvent *)theEvent
+{
+  [self mouseDown: theEvent];
+}
+
+- (void) scrollWheel: (NSEvent *)theEvent
+{
+  [self mouseDown: theEvent];
+}
+
+- (void) mouseMoved: (NSEvent *)theEvent
+{
+  NSPoint p = [theEvent locationInWindow];
+
+  if ([self level] != NSScreenSaverWindowLevel)
+    return;
+  if (!hasFirstPoint)
+    {
+      firstPoint = p;
+      hasFirstPoint = YES;
+      return;
+    }
+  if (fabs(p.x - firstPoint.x) + fabs(p.y - firstPoint.y) > 10)
+    {
+      [NSApp sendAction: action to: target from: self];
+    }
 }
 
 - (BOOL) canBecomeKeyWindow

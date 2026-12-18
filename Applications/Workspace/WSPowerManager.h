@@ -24,6 +24,13 @@
   BOOL lidPresent;
   BOOL lidWasClosed;
 
+  // NEXTSPACE-J: the screen saver (InnerSpace) after NXScreenSaverDelay
+  // minutes without input (Preferences > Login Window)
+  NSTask *saverTask;
+  BOOL saverStarted;          // started (or not wanted) in this idle period
+  NSDate *saverNextCheck;     // sound was playing: look again at this time
+  NSInteger appliedSaverMinutes;  // what the X blanking/DPMS were set for
+
   NSDate *lastTick;
   NSDate *lastWake;  // idle time counts from here after a sleep
   NSUInteger ticks;

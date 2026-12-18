@@ -6,6 +6,8 @@
 {
   id  target;
   SEL action;
+  NSPoint firstPoint;   // where the pointer was when it first moved
+  BOOL    hasFirstPoint;
 }
 - (void) setAction: (SEL)action forTarget: (id) target;
 - (void) makeOmnipresent;

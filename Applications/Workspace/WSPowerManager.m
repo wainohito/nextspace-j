@@ -9,6 +9,11 @@
  *   logind's default.
  * - The computer sleeps through logind's Suspend, which the user of the
  *   active session may call.
+ * - Screen saver (NEXTSPACE-J): after NXScreenSaverDelay minutes without
+ *   input (global user defaults, Preferences > Login Window), InnerSpace runs
+ *   the NXScreenSaverModule (FlyingDocks by default) and quits on input.  Not while sound is playing
+ *   or idle is blocked.  The X server's blanking and DPMS then come 10
+ *   minutes after the saver (by default both are at 10 minutes).
  */
 
 #import <AppKit/AppKit.h>
@@ -19,6 +24,7 @@
 
 #include <X11/Xlib.h>
 #include <X11/extensions/scrnsaver.h>
+#include <X11/extensions/dpms.h>
 
 #import "WSPowerManager.h"
 
@@ -42,6 +48,8 @@ static WSPowerManager *sharedManager = nil;
 {
   [self stop];
   [power release];
+  [saverTask release];
+  [saverNextCheck release];
   [lastTick release];
   [lastWake release];
   [super dealloc];
@@ -233,6 +241,114 @@ static WSPowerManager *sharedManager = nil;
   }
 }
 
+#pragma mark - Screen saver
+
+// X's own blanking and the monitor's power saving: after the saver
+- (void)_applyBlanking:(NSInteger)minutes
+{
+  Display *dpy = (Display *)xDisplay;
+  int timeout = (minutes > 0) ? (int)minutes * 60 + 600 : 600;
+  int dummy;
+
+  if (dpy == NULL || minutes == appliedSaverMinutes) {
+    return;
+  }
+  if (appliedSaverMinutes < 0 && minutes <= 0) {
+    appliedSaverMinutes = minutes;  // no saver: leave the server's settings
+    return;
+  }
+  XSetScreenSaver(dpy, timeout, 600, PreferBlanking, AllowExposures);
+  if (DPMSQueryExtension(dpy, &dummy, &dummy) && DPMSCapable(dpy)) {
+    DPMSSetTimeouts(dpy, timeout, timeout, timeout);
+  }
+  XFlush(dpy);
+  appliedSaverMinutes = minutes;
+}
+
+- (NSString *)_innerSpaceExecutable
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSArray *apps = @[ @"/Applications/InnerSpace.app", @"/usr/NextSpace/Apps/InnerSpace.app",
+                     [NSHomeDirectory() stringByAppendingPathComponent:@"Applications/InnerSpace.app"] ];
+
+  for (NSString *app in apps) {
+    NSString *exe = [app stringByAppendingPathComponent:@"InnerSpace"];
+    if ([fm isExecutableFileAtPath:exe]) {
+      return exe;
+    }
+  }
+  return nil;
+}
+
+- (void)_startScreenSaver:(NSString *)module
+{
+  NSString *exe = [self _innerSpaceExecutable];
+  NSString *running;
+  NSMutableArray *args;
+
+  if (exe == nil) {
+    return;
+  }
+  // InnerSpace is open (the user's own saver settings there): leave it
+  running = [self _outputOf:@"/usr/bin/pgrep" arguments:@[ @"-x", @"InnerSpace" ]];
+  if ([running length] > 0) {
+    return;
+  }
+  args = [NSMutableArray arrayWithObjects:@"-NXScreenSaverRun", @"YES", @"-GSSuppressAppIcon",
+                                          @"YES", nil];
+  if ([module length] > 0) {
+    [args addObject:@"-NXScreenSaverModule"];
+    [args addObject:module];
+  }
+  [saverTask release];
+  saverTask = [[NSTask alloc] init];
+  [saverTask setLaunchPath:exe];
+  [saverTask setArguments:args];
+  [saverTask setStandardOutput:[NSFileHandle fileHandleWithNullDevice]];
+  [saverTask setStandardError:[NSFileHandle fileHandleWithNullDevice]];
+  @try {
+    [saverTask launch];
+  } @catch (NSException *e) {
+    NSLog(@"Workspace: cannot start the screen saver: %@", e);
+    [saverTask release];
+    saverTask = nil;
+  }
+}
+
+- (void)_screenSaverTick:(NSDate *)now
+{
+  OSEDefaults *defs = [OSEDefaults globalUserDefaults];
+  NSInteger minutes = [defs objectForKey:@"NXScreenSaverDelay"] ? [defs integerForKey:@"NXScreenSaverDelay"] : 0;
+  long idle, sinceWake;
+
+  [self _applyBlanking:minutes];
+  if (minutes <= 0 || (saverTask && [saverTask isRunning])) {
+    return;
+  }
+  idle = [self _idleMilliseconds];
+  if (idle < 0) {
+    return;
+  }
+  sinceWake = (long)([now timeIntervalSinceDate:lastWake] * 1000);
+  if (idle > sinceWake) {
+    idle = sinceWake;
+  }
+  if (idle < minutes * 60 * 1000) {
+    saverStarted = NO;  // there was input: a new idle period
+    return;
+  }
+  if (saverStarted || (saverNextCheck && [now compare:saverNextCheck] == NSOrderedAscending)) {
+    return;
+  }
+  if ([self _isAudioPlaying] || [self _isSleepBlocked]) {
+    ASSIGN(saverNextCheck, [now dateByAddingTimeInterval:60]);
+    return;
+  }
+  saverStarted = YES;
+  [self _startScreenSaver:([defs objectForKey:@"NXScreenSaverModule"]
+                               ?: @"FlyingDocks")];
+}
+
 #pragma mark - Timer
 
 - (void)tick:(NSTimer *)t
@@ -262,6 +378,8 @@ static WSPowerManager *sharedManager = nil;
     }
     lidWasClosed = closed;
   }
+
+  [self _screenSaverTick:now];
 
   // Idle
   minutes = [self _sleepAfterMinutes];
@@ -310,6 +428,7 @@ static WSPowerManager *sharedManager = nil;
   }
 
   ASSIGN(lastWake, [NSDate date]);
+  appliedSaverMinutes = -1;
   timer = [NSTimer scheduledTimerWithTimeInterval:TICK_INTERVAL
                                            target:self
                                          selector:@selector(tick:)

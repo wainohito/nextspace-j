@@ -40,11 +40,22 @@
 #import <AppKit/NSImage.h>
 #import <AppKit/NSSlider.h>
 #import <AppKit/NSApplication.h>
+#import <AppKit/NSWorkspace.h>
 
 #import <DesktopKit/NXTAlert.h>
 #import <DesktopKit/NXTOpenPanel.h>
 
 #import "Login.h"
+
+#define M_(s) [[NSBundle bundleForClass:[Login class]] localizedStringForKey:(s) value:(s) table:nil]
+
+// NEXTSPACE-J: the screen saver, a setting of each user (the global user
+// defaults): Workspace starts InnerSpace with the module after the delay
+// without input.
+static NSString *SaverDelayKey = @"NXScreenSaverDelay";    // minutes, 0: off
+static NSString *SaverModuleKey = @"NXScreenSaverModule";  // InnerSpace module
+static const int saverMinutes[] = {0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60};
+#define SAVER_STEPS ((int)(sizeof(saverMinutes) / sizeof(saverMinutes[0])))
 
 @interface Login (Private)
 - (BOOL)_hookIsValid:(NSString *)hookPath;
@@ -157,14 +168,9 @@
   }
 
   isAdminUser = [self _isAdminUser];
+  // the screen saver is the user's own setting: for everyone
+  [self _setupScreenSaver];
   if (isAdminUser == NO) {
-    [screenSaverSlider setEnabled:NO];
-    [screenSaverField setEnabled:NO];
-    
-    [customSaverTitle setEnabled:NO];
-    [customSaverField setEnabled:NO];
-    [customSaverButton setEnabled:NO];
-    
     [customUITitle setEnabled:NO];
     [customUIField setEnabled:NO];
     [customUIButton setEnabled:NO];
@@ -200,17 +206,155 @@
 }
 
 //
-// Action methods
+// Screen saver (NEXTSPACE-J)
 //
-- (IBAction)setScreenSaver:(id)sender
+- (NSString *)_innerSpacePath
 {
-  if ([sender isKindOfClass:[NSSlider class]]) {
-    [screenSaverField setFloatValue:[sender floatValue]];
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSArray *paths = @[ @"/Applications/InnerSpace.app", @"/usr/NextSpace/Apps/InnerSpace.app",
+                      [NSHomeDirectory() stringByAppendingPathComponent:@"Applications/InnerSpace.app"] ];
+
+  for (NSString *p in paths) {
+    if ([fm fileExistsAtPath:p]) {
+      return p;
+    }
   }
-  else if ([sender isKindOfClass:[NSTextField class]]) {
-    [screenSaverSlider setFloatValue:[sender floatValue]];
+  return [[NSWorkspace sharedWorkspace] fullPathForApplication:@"InnerSpace"];
+}
+
+// The names of the InnerSpace modules (NAME.InnerSpace), where InnerSpace
+// looks for them
+- (NSArray *)_saverModules
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSMutableArray *dirs = [NSMutableArray array];
+  NSMutableSet *names = [NSMutableSet set];
+  NSString *app = [self _innerSpacePath];
+
+  if (app == nil) {
+    return @[];
+  }
+  [dirs addObject:[app stringByAppendingPathComponent:@"Resources"]];
+  [dirs addObject:@"/Library/Bundles"];
+  [dirs addObject:@"/Library/InnerSpace"];
+  [dirs addObject:[NSHomeDirectory() stringByAppendingPathComponent:@"GNUstep/Library/InnerSpace"]];
+  [dirs addObject:[NSHomeDirectory() stringByAppendingPathComponent:@"Library/InnerSpace"]];
+  for (NSString *dir in dirs) {
+    for (NSString *item in [fm directoryContentsAtPath:dir]) {
+      if ([[item pathExtension] isEqualToString:@"InnerSpace"]) {
+        [names addObject:[item stringByDeletingPathExtension]];
+      }
+    }
+  }
+  return [[names allObjects] sortedArrayUsingSelector:@selector(caseInsensitiveCompare:)];
+}
+
+- (void)_showSaverStep:(int)step
+{
+  if (saverMinutes[step] == 0) {
+    [screenSaverField setStringValue:M_(@"Off")];
+  } else {
+    [screenSaverField setStringValue:[NSString stringWithFormat:M_(@"%d min"), saverMinutes[step]]];
   }
 }
+
+- (void)_setupScreenSaver
+{
+  OSEDefaults *g = [OSEDefaults globalUserDefaults];
+  NSArray *names = [self _saverModules];
+  NSString *current = [g objectForKey:SaverModuleKey];
+  NSInteger minutes = [g objectForKey:SaverDelayKey] ? [g integerForKey:SaverDelayKey] : 0;
+  NSRect frame = [customSaverField frame];
+  int step = 0;
+
+  // the slider: steps of saverMinutes[] (the nearest one to the setting)
+  for (int i = 0; i < SAVER_STEPS; i++) {
+    if (abs(saverMinutes[i] - (int)minutes) < abs(saverMinutes[step] - (int)minutes)) {
+      step = i;
+    }
+  }
+  [screenSaverSlider setMinValue:0];
+  [screenSaverSlider setMaxValue:SAVER_STEPS - 1];
+  [screenSaverSlider setContinuous:YES];
+  [screenSaverSlider setTarget:self];
+  [screenSaverSlider setAction:@selector(setScreenSaver:)];
+  [screenSaverSlider setIntValue:step];
+  [screenSaverSlider setEnabled:YES];
+  [screenSaverField setEditable:NO];
+  [screenSaverField setSelectable:NO];
+  [screenSaverField setEnabled:YES];
+  [self _showSaverStep:step];
+
+  // the module: a pop-up list in place of the text field
+  frame.origin.y -= (22 - NSHeight(frame)) / 2;
+  frame.size.height = 22;
+  saverPopup = [[NSPopUpButton alloc] initWithFrame:frame pullsDown:NO];
+  [saverPopup setAutoresizingMask:[customSaverField autoresizingMask]];
+  [[customSaverField superview] addSubview:saverPopup];
+  [saverPopup release];
+  [customSaverField setHidden:YES];
+  [customSaverTitle setEnabled:YES];
+
+  if ([names count] == 0) {
+    [saverPopup addItemWithTitle:M_(@"None")];
+    [saverPopup setEnabled:NO];
+    [screenSaverSlider setEnabled:NO];
+  } else {
+    [saverPopup addItemsWithTitles:names];
+    if (current == nil || ![names containsObject:current]) {
+      // the default: FlyingDocks (NEXTSPACE-J), else Black
+      if ([names containsObject:@"FlyingDocks"])
+        current = @"FlyingDocks";
+      else
+        current = [names containsObject:@"Black"] ? @"Black" : [names objectAtIndex:0];
+      [g setObject:current forKey:SaverModuleKey];
+      [g synchronize];
+    }
+    [saverPopup selectItemWithTitle:current];
+    [saverPopup setTarget:self];
+    [saverPopup setAction:@selector(setSaverModule:)];
+  }
+
+  // "Set..." opens InnerSpace: the module's own settings and a preview
+  [customSaverButton setTarget:self];
+  [customSaverButton setAction:@selector(openInnerSpace:)];
+  [customSaverButton setEnabled:([self _innerSpacePath] != nil)];
+}
+
+- (IBAction)setScreenSaver:(id)sender
+{
+  OSEDefaults *g = [OSEDefaults globalUserDefaults];
+  int step = (int)lround([screenSaverSlider doubleValue]);
+
+  if (step < 0) step = 0;
+  if (step >= SAVER_STEPS) step = SAVER_STEPS - 1;
+  [self _showSaverStep:step];
+  if ([g objectForKey:SaverDelayKey] == nil || [g integerForKey:SaverDelayKey] != saverMinutes[step]) {
+    [g setInteger:saverMinutes[step] forKey:SaverDelayKey];
+    [g synchronize];
+  }
+}
+
+- (IBAction)setSaverModule:(id)sender
+{
+  OSEDefaults *g = [OSEDefaults globalUserDefaults];
+
+  [g setObject:[saverPopup titleOfSelectedItem] forKey:SaverModuleKey];
+  [g synchronize];
+}
+
+- (IBAction)openInnerSpace:(id)sender
+{
+  NSString *app = [self _innerSpacePath];
+
+  if (app != nil) {
+    [[NSWorkspace sharedWorkspace] launchApplication:app];
+  }
+}
+
+//
+// Action methods
+//
 - (IBAction)setLoginHook:(id)sender
 {
   NSString *hookPath = nil;

@@ -34,7 +34,8 @@ InnerSpace_APPLICATION_ICON = InnerSpace.tiff
 SUBPROJECTS = \
 Black.subproj \
 NickSpace.subproj \
-Boxes.subproj 
+Boxes.subproj \
+FlyingDocks.subproj
 
 #
 # Resource files
@@ -43,7 +44,8 @@ InnerSpace_RESOURCE_FILES = \
 Resources/InnerSpace.tiff \
 Black.subproj/Black.InnerSpace \
 Boxes.subproj/Boxes.InnerSpace \
-NickSpace.subproj/NickSpace.InnerSpace
+NickSpace.subproj/NickSpace.InnerSpace \
+FlyingDocks.subproj/FlyingDocks.InnerSpace
 
 InnerSpace_LANGUAGES = English Japanese
 InnerSpace_LOCALIZED_RESOURCE_FILES += Localizable.strings InnerSpace.gorm

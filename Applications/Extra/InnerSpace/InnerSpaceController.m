@@ -10,6 +10,11 @@
 
 #define TIME 0.10
 
+// in gnustep-gui's NSView, not in its header
+@interface NSView (InnerSpaceFlush)
+- (void) unlockFocusNeedsFlush: (BOOL)flush;
+@end
+
 @implementation InnerSpaceController
 
 // interface callbacks
@@ -127,6 +132,7 @@
     isSaverRunning = YES;
     [self createSaverWindow: NO];
     [saverWindow setLevel: NSScreenSaverWindowLevel];
+    [saverWindow setAcceptsMouseMovedEvents: YES];  // moving the mouse ends it
     [self startTimer];
     [NSCursor hide];
   }
@@ -154,7 +160,7 @@
 - (void) loadDefaults
 {
   NSMutableDictionary *appDefs = [NSMutableDictionary dictionaryWithObjectsAndKeys:
-						 @"Black",@"currentModule",
+						 @"FlyingDocks",@"currentModule",
 					       [NSNumber numberWithFloat: 0.10], @"runSpeed",
 					       [NSNumber numberWithInt: 600], @"saverDelay",
 					       nil];
@@ -174,6 +180,11 @@
   [saver setState: isSaver];
 
   currentModuleName = RETAIN([defaults stringForKey: @"currentModule"]);
+  // NEXTSPACE-J: FlyingDocks is the default; Black if it is missing
+  if ([modules objectForKey: currentModuleName] == nil)
+    {
+      ASSIGN(currentModuleName, @"Black");
+    }
   row = [[modules allKeys] indexOfObject: currentModuleName];  
   if(row < [[modules allKeys] count])
     {
@@ -216,6 +227,10 @@
 {
   [self findModulesInDirectory: [[[NSBundle mainBundle] bundlePath] stringByAppendingPathComponent: 
 								      @"Resources"]];
+  // NEXTSPACE-J: also the modules installed for everyone (the same places
+  // as Preferences > Login Window lists)
+  [self findModulesInDirectory: @"/Library/Bundles"];
+  [self findModulesInDirectory: @"/Library/InnerSpace"];
   [self findModulesInDirectory: [NSHomeDirectory() stringByAppendingPathComponent: 
 						  @"/GNUstep/Library/InnerSpace"]];
   [self findModulesInDirectory: [NSHomeDirectory() stringByAppendingPathComponent: 
@@ -230,6 +245,15 @@
   modules = RETAIN([NSMutableDictionary dictionary]);
   [self findModules];
   [self loadDefaults];
+
+  // NEXTSPACE-J: Workspace starts "InnerSpace -NXScreenSaverRun YES
+  // -NXScreenSaverModule NAME" when the user has been idle for the time set
+  // in Preferences > Login Window: show only the saver, quit on input.
+  runAsSaver = [[NSUserDefaults standardUserDefaults] boolForKey: @"NXScreenSaverRun"];
+  if (runAsSaver)
+    {
+      [window orderOut: self];
+    }
   RETAIN(emptyView); // hold on to this.
 
   // There is no screen locker: hide its check box (the disabled button
@@ -283,6 +307,28 @@
 
 - (void) applicationDidFinishLaunching: (NSNotification *)notification
 {
+  if (runAsSaver)
+    {
+      NSString *name = [[NSUserDefaults standardUserDefaults]
+                         stringForKey: @"NXScreenSaverModule"];
+
+      [window orderOut: self];
+      if (name != nil && [modules objectForKey: name] != nil)
+        {
+          ASSIGN(currentModuleName, name);
+        }
+      isInBackground = NO;
+      [self loadModule: currentModuleName];
+      if (currentModule == nil)
+        {
+          NSLog(@"InnerSpace: no screen saver module %@", currentModuleName);
+          [NSApp terminate: self];
+          return;
+        }
+      [self doSaver: self];
+      return;
+    }
+
   [[[NSApp iconWindow] contentView] addSubview:iconView];
   [iconView setFrame:NSMakeRect(8, 8, 48, 48)];
   [iconView setNeedsDisplay:YES];
@@ -411,6 +457,10 @@
   [NSCursor unhide];
   isSaverRunning = NO;
   [self stopSaver];
+  if (runAsSaver) {
+    [NSApp terminate: self];
+    return;
+  }
   if (isInBackground) {
     [self doSaverInBackground: self];
   }
@@ -493,8 +543,17 @@
 	    [currentModule didLockFocus];
 	  }
 	[currentModule oneStep];
-	[saverWindow flushWindow];
-	[currentModule unlockFocus];
+	// NEXTSPACE-J: a module may send only what changed to the screen
+	if ([currentModule respondsToSelector: @selector(flushesItself)]
+	    && [currentModule flushesItself])
+	  {
+	    [currentModule unlockFocusNeedsFlush: NO];
+	  }
+	else
+	  {
+	    [saverWindow flushWindow];
+	    [currentModule unlockFocus];
+	  }
       NS_HANDLER
 	NSLog(@"EXCEPTION while in running animation: %@",localException);
       NS_ENDHANDLER

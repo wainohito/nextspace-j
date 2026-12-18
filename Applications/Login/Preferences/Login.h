@@ -46,10 +46,12 @@
   IBOutlet NSButton	*customUIButton;
   IBOutlet NSButton	*displayHostname;
   IBOutlet NSButton	*saveLastLoggedIn;
+  NSPopUpButton		*saverPopup;  // NEXTSPACE-J: in place of customSaverField
 
   OSEDefaults           *defaults;
   OSEDefaults           *systemDefaults;
   BOOL                  isAdminUser;
 }
 
+- (void)_setupScreenSaver;
 @end
