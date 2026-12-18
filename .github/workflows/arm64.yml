@@ -3,8 +3,10 @@
 #
 # Like the amd64 and i386 builds (Packaging/deb/README.md), the packages are
 # built on a Debian where NEXTSPACE-J is installed: the arm64 packages of the
-# apt repository are installed first.  WhiteGate and Inspectan are taken
-# from the repository too, or Inspectan is built from the tag inspectan_ref.
+# apt repository are installed first.  WhiteGate (0.3 and later, which
+# Olaireky needs) and Olaireky are built from their newest release tags;
+# Inspectan is taken from the repository, or built from the tag
+# inspectan_ref.
 # The packages are kept as an artifact (the apt
 # repository is signed and published by hand from it).  The ISO goes to the
 # release named by release_tag (nextspace-j-YYYYMMDD-arm64.iso from the tag
@@ -69,6 +71,18 @@ jobs:
           pkgs=$(for v in $(compgen -v | grep -E '^(BUILD_TOOLS|[A-Z_]*_DEPS)$'); do echo "${!v}"; done)
           apt-get install -y -q build-essential $pkgs
 
+      - name: WhiteGate and Olaireky sources (newest release tags)
+        shell: bash
+        run: |
+          for r in whitegate olaireky; do
+            git clone -q https://github.com/wainohito/$r.git /home/builder/$r-git
+            tag=$(git -C /home/builder/$r-git tag -l 'v*' --sort=-v:refname | head -1)
+            echo "$r $tag"
+            mkdir -p /home/builder/$r
+            git -C /home/builder/$r-git archive "$tag" | tar -x -C /home/builder/$r
+          done
+          chown -R builder: /home/builder/whitegate /home/builder/olaireky
+
       - name: Inspectan source
         if: inputs.inspectan_ref != ''
         env:
@@ -82,14 +96,13 @@ jobs:
           INSPECTAN_REF: ${{ inputs.inspectan_ref }}
         run: |
           mkdir -p /home/builder/debs && chown builder: /home/builder/debs
+          SRCS="WHITEGATE_SRC=/home/builder/whitegate OLAIREKY_SRC=/home/builder/olaireky"
           if [ -n "$INSPECTAN_REF" ]; then
-            sudo -u builder -H env INSPECTAN_SRC=/home/builder/inspectan Packaging/deb/build-debs.sh --clean /home/builder/debs
-            cd /home/builder/debs
-            sudo -u builder apt-get download whitegate
+            sudo -u builder -H env $SRCS INSPECTAN_SRC=/home/builder/inspectan Packaging/deb/build-debs.sh --clean /home/builder/debs
           else
-            sudo -u builder -H Packaging/deb/build-debs.sh --clean /home/builder/debs
+            sudo -u builder -H env $SRCS Packaging/deb/build-debs.sh --clean /home/builder/debs
             cd /home/builder/debs
-            sudo -u builder apt-get download whitegate inspectan inspectan-gnustep
+            sudo -u builder apt-get download inspectan inspectan-gnustep
           fi
           ls -l
 
