@@ -1,0 +1,277 @@
+#!/usr/bin/python3 -I
+# nextspace-sound-output: the sound output (and input) of NEXTSPACE-J.
+#
+# Preferences > Sound > Advanced... lists the devices with it and chooses the
+# one to use; the login starts "watch", which switches to a USB or Bluetooth
+# output when it is connected (if the user wants it for that device) and
+# goes back to the previous output when it is disconnected.  Any PC with
+# PulseAudio (or PipeWire's pulse server): only pactl is used.
+#
+#   list out|in              JSON: the devices, by port when there are several
+#   set out|in NAME [PORT]   use it (default device, its port, the streams)
+#   auto KEY on|off          switch to the output KEY when it is connected
+#   watch                    the switching (one per user and display)
+#
+# Only the streams of applications are moved (protocol-native), never the
+# streams of PulseAudio's own modules (an equalizer or other filter sink
+# feeds its master with one: moving it breaks the filter).
+#
+# Settings: ~/Library/Preferences/.NextSpace/SoundOutput.json
+#   {"no_auto": [KEY, ...]}   KEY: "bluetooth:ADDRESS" or the sink name
+
+import fcntl
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+
+CONF = os.path.expanduser("~/Library/Preferences/.NextSpace/SoundOutput.json")
+HOTPLUG_BUSES = ("usb", "bluetooth")
+
+
+def log(*a):
+    print("nextspace-sound-output:", *a, file=sys.stderr, flush=True)
+
+
+def pactl(*args, check=False):
+    r = subprocess.run(["pactl"] + list(args), capture_output=True, text=True,
+                       env=dict(os.environ, LC_ALL="C"))
+    if check and r.returncode != 0:
+        raise RuntimeError(r.stderr.strip() or "pactl %s failed" % args[0])
+    return r
+
+
+def pjson(*args):
+    r = pactl("-f", "json", *args)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.strip() or "PulseAudio is not running")
+    try:
+        return json.loads(r.stdout or "[]")
+    except ValueError:
+        return []
+
+
+def load_conf():
+    try:
+        with open(CONF) as f:
+            c = json.load(f)
+        return c if isinstance(c, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_conf(c):
+    os.makedirs(os.path.dirname(CONF), exist_ok=True)
+    tmp = CONF + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(c, f, indent=1)
+    os.replace(tmp, CONF)
+
+
+def key_of(dev):
+    p = dev.get("properties", {})
+    if p.get("device.bus") == "bluetooth" and p.get("device.string"):
+        return "bluetooth:" + p["device.string"]
+    return dev["name"]
+
+
+def hotplug(dev):
+    return dev.get("properties", {}).get("device.bus") in HOTPLUG_BUSES
+
+
+def auto_on(dev, conf=None):
+    conf = load_conf() if conf is None else conf
+    return hotplug(dev) and key_of(dev) not in conf.get("no_auto", [])
+
+
+def kind(what):
+    return ("sinks", "sink") if what == "out" else ("sources", "source")
+
+
+def devices(what):
+    lst = pjson("list", kind(what)[0])
+    if what == "in":   # not the monitors of the outputs
+        lst = [d for d in lst if d.get("monitor_of_sink") in (None, "n/a", "")
+               and d.get("properties", {}).get("device.class") != "monitor"]
+    return lst
+
+
+def default_name(what):
+    r = pactl("get-default-" + kind(what)[1])
+    return r.stdout.strip()
+
+
+def cmd_list(what):
+    conf = load_conf()
+    dflt = default_name(what)
+    out = []
+    for d in devices(what):
+        desc = d.get("description") or d["name"]
+        ports = [p for p in d.get("ports", [])
+                 if p.get("availability") != "not available"]
+        base = {"name": d["name"], "description": desc,
+                "default": d["name"] == dflt, "key": key_of(d),
+                "hotplug": hotplug(d), "auto": auto_on(d, conf),
+                "bus": d.get("properties", {}).get("device.bus", "")}
+        if len(ports) > 1:
+            for p in ports:
+                e = dict(base, port=p["name"],
+                         title="%s: %s" % (desc, p.get("description") or p["name"]),
+                         active=p["name"] == d.get("active_port"))
+                out.append(e)
+        else:
+            out.append(dict(base, port="", title=desc, active=True))
+    print(json.dumps(out, ensure_ascii=False))
+
+
+def move_streams(what, name):
+    if what == "out":
+        lst, mv = pjson("list", "sink-inputs"), "move-sink-input"
+    else:
+        lst, mv = pjson("list", "source-outputs"), "move-source-output"
+    for s in lst:
+        if s.get("driver") == "protocol-native.c":
+            pactl(mv, str(s["index"]), name)
+
+
+def use(what, name, port=""):
+    k = kind(what)[1]
+    if port:
+        pactl("set-%s-port" % k, name, port)
+    pactl("set-default-" + k, name, check=True)
+    move_streams(what, name)
+
+
+def cmd_auto(key, on):
+    c = load_conf()
+    no = [k for k in c.get("no_auto", []) if k != key]
+    if not on:
+        no.append(key)
+    c["no_auto"] = no
+    save_conf(c)
+
+
+# ---------------------------------------------------------------- watch
+def die_with_parent():
+    import ctypes, signal
+    ctypes.CDLL(None).prctl(1, signal.SIGTERM)  # PR_SET_PDEATHSIG
+
+
+class Watcher:
+    def __init__(self):
+        self.sinks = {}       # index -> sink (JSON)
+        self.switched = None  # (name, key) of the output switched to
+        self.previous = None  # the output in use before it
+        self.lock = threading.Lock()
+        self.seen = set()     # sinks already there or handled
+
+    def refresh(self):
+        self.sinks = {d["index"]: d for d in devices("out")}
+
+    def on_new(self, idx):
+        time.sleep(0.5)  # its properties and ports settle
+        self.refresh()
+        dev = self.sinks.get(idx)
+        if dev is None or idx in self.seen:
+            return
+        self.seen.add(idx)
+        if not auto_on(dev):
+            return
+        cur = default_name("out")
+        if cur == dev["name"]:
+            return
+        key = key_of(dev)
+        # a Bluetooth device changing its profile: keep the first previous
+        if not (self.switched and self.switched[1] == key):
+            self.previous = cur
+        log("connected: %s -> use it (previous: %s)" % (dev["name"], self.previous))
+        try:
+            use("out", dev["name"])
+            self.switched = (dev["name"], key)
+        except RuntimeError as e:
+            log(e)
+
+    def on_remove(self, idx):
+        gone = self.sinks.pop(idx, None)
+        if gone is None or not self.switched or gone["name"] != self.switched[0]:
+            self.refresh()
+            return
+        key = self.switched[1]
+        time.sleep(1.5)  # the same device back with another profile?
+        self.refresh()
+        for d in self.sinks.values():
+            if key_of(d) == key:
+                return
+        names = {d["name"] for d in self.sinks.values()}
+        prev, self.switched = self.previous, None
+        if prev and prev in names:
+            log("disconnected: %s -> back to %s" % (gone["name"], prev))
+            use("out", prev)
+
+    def run(self):
+        while True:
+            try:
+                self.refresh()
+                self.seen = set(self.sinks)
+            except RuntimeError:
+                time.sleep(3)
+                continue
+            p = subprocess.Popen(["pactl", "subscribe"], stdout=subprocess.PIPE,
+                                 text=True, env=dict(os.environ, LC_ALL="C"),
+                                 preexec_fn=die_with_parent)
+            for line in p.stdout:
+                # Event 'new' on sink #12
+                w = line.split()
+                if len(w) != 5 or w[3] != "sink" or not w[4].startswith("#"):
+                    continue
+                ev, idx = w[1].strip("'"), int(w[4][1:])
+                if ev not in ("new", "remove"):
+                    continue
+                f = self.on_new if ev == "new" else self.on_remove
+                threading.Thread(target=self.locked, args=(f, idx), daemon=True).start()
+            p.wait()
+            time.sleep(3)  # PulseAudio restarted: subscribe again
+
+    def locked(self, f, idx):
+        with self.lock:
+            try:
+                f(idx)
+            except Exception as e:  # keep watching
+                log("error:", e)
+
+
+def cmd_watch():
+    lock = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp",
+                        "nextspace-sound-output-%d.lock" % os.getuid())
+    fd = os.open(lock, os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return 0  # already running
+    Watcher().run()
+
+
+def main(a):
+    try:
+        if len(a) == 2 and a[0] == "list" and a[1] in ("out", "in"):
+            cmd_list(a[1])
+        elif len(a) in (3, 4) and a[0] == "set" and a[1] in ("out", "in"):
+            use(a[1], a[2], a[3] if len(a) == 4 else "")
+        elif len(a) == 3 and a[0] == "auto" and a[2] in ("on", "off"):
+            cmd_auto(a[1], a[2] == "on")
+        elif a == ["watch"]:
+            return cmd_watch()
+        else:
+            print("usage: nextspace-sound-output list out|in | set out|in NAME [PORT]"
+                  " | auto KEY on|off | watch", file=sys.stderr)
+            return 2
+    except RuntimeError as e:
+        print(e, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]) or 0)

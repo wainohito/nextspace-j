@@ -36,6 +36,46 @@ enum {
 
 static NSLock *browserLock = nil;
 
+#define M_(s) [[NSBundle bundleForClass:[Mixer class]] localizedStringForKey:(s) value:(s) table:nil]
+
+// NEXTSPACE-J: nextspace-sound-output lists the devices and switches to one
+// (default device, port, the applications' streams).
+static NSString *soundHelper(void)
+{
+  NSString *p = @"/usr/NextSpace/bin/nextspace-sound-output";
+  return [[NSFileManager defaultManager] isExecutableFileAtPath:p] ? p : nil;
+}
+
+static NSData *runSoundHelper(NSArray *args, int *status)
+{
+  NSString *helper = soundHelper();
+  NSTask *task;
+  NSPipe *outPipe;
+  NSData *data;
+
+  if (status)
+    *status = 127;
+  if (helper == nil)
+    return nil;
+  task = [[NSTask new] autorelease];
+  outPipe = [NSPipe pipe];
+  [task setLaunchPath:helper];
+  [task setArguments:args];
+  [task setStandardOutput:outPipe];
+  [task setStandardError:[NSFileHandle fileHandleWithNullDevice]];
+  [task setStandardInput:[NSFileHandle fileHandleWithNullDevice]];
+  NS_DURING
+    [task launch];
+  NS_HANDLER
+    return nil;
+  NS_ENDHANDLER
+  data = [[outPipe fileHandleForReading] readDataToEndOfFile];
+  [task waitUntilExit];
+  if (status)
+    *status = [task terminationStatus];
+  return data;
+}
+
 @implementation Mixer (Private)
 - (NSImage *)imageNamed:(NSString *)name
 {
@@ -59,6 +99,8 @@ static NSLock *browserLock = nil;
   }
 
   [[NSNotificationCenter defaultCenter] removeObserver:self];  
+  [entries release];
+  [observed release];
   [super dealloc];
 }
 
@@ -93,6 +135,17 @@ static NSLock *browserLock = nil;
        selector:@selector(reloadAppBrowser)
            name:SNDDeviceDidRemoveNotification
          object:soundServer];
+  // a device connected or disconnected (USB, Bluetooth), or another device
+  // in use (chosen in the tray, switched by nextspace-sound-output): SoundKit
+  // tells neither for sure, so look while the window is on screen (a timer
+  // in the default mode does not fire while a popup is open)
+  [NSTimer scheduledTimerWithTimeInterval:2.0
+                                   target:self
+                                 selector:@selector(checkDevices:)
+                                 userInfo:nil
+                                  repeats:YES];
+  observed = [NSMutableSet new];
+  [self layoutDeviceBox];
 
   selectedApp = nil;
   browserLock = [NSLock new];
@@ -106,57 +159,195 @@ static NSLock *browserLock = nil;
   return window;
 }
 
-// Fills "Output/Input" group popups
+// NEXTSPACE-J: room for "Switch to this output when it is connected" under
+// the device controls, and labels that fit their text ("Profile:" was cut).
+- (void)layoutDeviceBox
+{
+  NSView *content = [deviceBox contentView];
+  NSRect wf = [window frame];
+  CGFloat extra = 24, labelW = 0, x;
+  NSRect r;
+
+  for (NSView *v in [content subviews]) {
+    if (![v isKindOfClass:[NSTextField class]] || [(NSTextField *)v isEditable])
+      continue;
+    if (NSMaxX([v frame]) <= NSMinX([devicePortBtn frame]) + 2 &&
+        fabs(NSMidY([v frame]) - NSMidY([devicePortBtn frame])) < 8)
+      portLabel = (NSTextField *)v;
+    else if (NSMaxX([v frame]) <= NSMinX([deviceProfileBtn frame]) + 2 &&
+             fabs(NSMidY([v frame]) - NSMidY([deviceProfileBtn frame])) < 8)
+      profileLabel = (NSTextField *)v;
+  }
+  [portLabel setStringValue:M_(@"Device:")];
+  [profileLabel setStringValue:M_(@"Profile:")];
+  for (NSTextField *l in @[ portLabel ?: [NSNull null], profileLabel ?: [NSNull null] ]) {
+    if ([l isKindOfClass:[NSTextField class]])
+      labelW = MAX(labelW, ceil([[l font] widthOfString:[l stringValue]]) + 6);
+  }
+  if (portLabel && profileLabel) {
+    x = NSMinX([portLabel frame]);
+    for (NSTextField *l in @[ portLabel, profileLabel ]) {
+      r = [l frame];
+      r.origin.x = x;
+      r.size.width = labelW;
+      [l setFrame:r];
+    }
+    for (NSView *b in @[ devicePortBtn, deviceProfileBtn ]) {
+      r = [b frame];
+      CGFloat right = NSMaxX(r);
+      r.origin.x = x + labelW + 4;
+      r.size.width = right - r.origin.x;
+      [b setFrame:r];
+    }
+  }
+
+  // grow the window downwards: everything moves up but the device box,
+  // which grows; in the box everything moves up
+  wf.origin.y -= extra;
+  wf.size.height += extra;
+  // (the views are moved here, not by their autoresizing)
+  [[window contentView] setAutoresizesSubviews:NO];
+  [content setAutoresizesSubviews:NO];
+  [window setFrame:wf display:NO];
+  for (NSView *v in [[window contentView] subviews]) {
+    r = [v frame];
+    if (v == deviceBox) {
+      r.size.height += extra;
+    }
+    else {
+      r.origin.y += extra;
+    }
+    [v setFrame:r];
+  }
+  for (NSView *v in [content subviews]) {
+    r = [v frame];
+    r.origin.y += extra;
+    [v setFrame:r];
+  }
+  [[window contentView] setAutoresizesSubviews:YES];
+  [content setAutoresizesSubviews:YES];
+  autoSwitchBtn = [[NSButton alloc]
+                    initWithFrame:NSMakeRect(NSMinX([deviceMuteBtn frame]), 2,
+                                             NSWidth([content frame]) - NSMinX([deviceMuteBtn frame]) - 4,
+                                             20)];
+  [autoSwitchBtn setButtonType:NSSwitchButton];
+  [autoSwitchBtn setTitle:M_(@"Switch to this output when it is connected")];
+  [autoSwitchBtn setFont:[NSFont systemFontOfSize:[NSFont smallSystemFontSize]]];
+  [autoSwitchBtn setTarget:self];
+  [autoSwitchBtn setAction:@selector(setAutoSwitch:)];
+  [autoSwitchBtn setRefusesFirstResponder:YES];
+  [content addSubview:autoSwitchBtn];
+  [autoSwitchBtn release];
+  [content setNeedsDisplay:YES];
+}
+
+- (BOOL)isPlayback
+{
+  return [[modeButton selectedItem] tag] == PlaybackMode;
+}
+
+- (NSDictionary *)selectedEntry
+{
+  NSInteger i = [devicePortBtn indexOfSelectedItem];
+
+  if (i < 0 || i >= (NSInteger)[entries count])
+    return nil;
+  return [entries objectAtIndex:i];
+}
+
+- (NSArray *)helperList
+{
+  NSData *data = runSoundHelper(@[ @"list", [self isPlayback] ? @"out" : @"in" ], NULL);
+  id list = nil;
+
+  if ([data length] > 0)
+    list = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
+  return [list isKindOfClass:[NSArray class]] ? list : nil;
+}
+
+- (void)checkDevices:(NSTimer *)t
+{
+  NSArray *list;
+
+  if (![window isVisible] || soundHelper() == nil)
+    return;
+  list = [self helperList];
+  if (list != nil && ![list isEqual:entries])
+    [self updateDeviceList];
+}
+
+- (void)devicesChanged:(NSNotification *)n
+{
+  // after PulseAudio has the device (and its properties) ready
+  [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                           selector:@selector(updateDeviceList)
+                                             object:nil];
+  [self performSelector:@selector(updateDeviceList) withObject:nil afterDelay:0.7];
+}
+
+// Fills "Output/Input" group popups: one item per device, or per port of a
+// device with several (NEXTSPACE-J: from nextspace-sound-output; SoundKit's
+// devices are still used for the volume, balance, mute and profile)
 - (void)updateDeviceList
 {
-  NSString  *title;
-  NSArray   *deviceList;
+  NSArray *deviceList;
+  NSArray *list;
+  NSInteger sel = -1, i = 0;
+  NSMutableArray *ents = [NSMutableArray array];
 
   [devicePortBtn removeAllItems];
-  
-  if ([[modeButton selectedItem] tag] == PlaybackMode) {
-    NSLog(@"Playback");
-    deviceList = [soundServer outputList];
+  deviceList = [self isPlayback] ? [soundServer outputList] : [soundServer inputList];
+
+  list = [self helperList];
+
+  if (list == nil) {
+    // no helper: SoundKit's devices, without choosing one
+    for (SNDDevice *device in deviceList)
+      [ents addObject:@{ @"title" : device.name ?: @"?", @"name" : @"" }];
   }
-  else {
-    NSLog(@"Recording");
-    deviceList = [soundServer inputList];
+  for (NSDictionary *e in list) {
+    [ents addObject:e];
   }
 
+  for (NSDictionary *e in ents) {
+    NSString *title = e[@"title"];
+    SNDDevice *device = nil;
+
+    // titles must differ (a popup keeps one item per title)
+    while ([devicePortBtn itemWithTitle:title] != nil)
+      title = [title stringByAppendingString:@" "];
+    for (SNDDevice *d in deviceList) {
+      NSString *n = [([self isPlayback] ? (id)((SNDOut *)d).sink : (id)((SNDIn *)d).source) valueForKey:@"name"];
+      if ([n isEqualToString:e[@"name"]] || (list == nil && [d.name isEqualToString:e[@"title"]]))
+        device = d;
+    }
+    [devicePortBtn addItemWithTitle:title];
+    [[devicePortBtn lastItem] setRepresentedObject:device];
+    if (sel < 0 && [e[@"default"] boolValue] && [e[@"active"] boolValue])
+      sel = i;
+    i++;
+  }
+  ASSIGN(entries, ents);
+  if (sel >= 0)
+    [devicePortBtn selectItemAtIndex:sel];
+  else if ([devicePortBtn numberOfItems] > 0)
+    [devicePortBtn selectItemAtIndex:0];
+
+  // KVO, once per device
   for (SNDDevice *device in deviceList) {
-    NSLog(@"Device: %@", device.description);
-    if ([[device availablePorts] count] == 0) {
-      [devicePortBtn addItemWithTitle:device.name];
-      [[devicePortBtn itemWithTitle:device.name] setRepresentedObject:device];
-    }
-    else {
-      for (NSDictionary *port in [device availablePorts]) {
-        title = [NSString stringWithFormat:@"%@",
-                        [port objectForKey:@"Description"]];
-        [devicePortBtn addItemWithTitle:title];
-        [[devicePortBtn itemWithTitle:title] setRepresentedObject:device];
-      }
-    }
-    // KVO for added output
-    if ([[modeButton selectedItem] tag] == PlaybackMode) {
+    id obj = [self isPlayback] ? (id)((SNDOut *)device).sink : (id)((SNDIn *)device).source;
+    NSValue *key = [NSValue valueWithNonretainedObject:obj];
+    if (obj == nil || [observed containsObject:key])
+      continue;
+    [observed addObject:key];
+    if ([self isPlayback])
       [self observeOutput:(SNDOut *)device];
-    }
-    else {
+    else
       [self observeInput:(SNDIn *)device];
-    }
-  }
-
-  if ([[modeButton selectedItem] tag] == PlaybackMode) {
-    [devicePortBtn selectItemWithTitle:[[soundServer defaultOutput] activePort]];
   }
 
   [self updateDeviceControls];
   [self updateProfileList];
-    
-  NSLog(@"Device port selected item: %@ - %@",
-        [[[[devicePortBtn selectedItem] representedObject] class] description],
-        [[devicePortBtn selectedItem] title]);
-
 }
 
 - (void)updateProfileList
@@ -172,9 +363,42 @@ static NSLock *browserLock = nil;
   }
 }
 
+- (void)updateAutoSwitch
+{
+  NSDictionary *e = [self selectedEntry];
+
+  [autoSwitchBtn setHidden:![self isPlayback]];
+  [autoSwitchBtn setEnabled:[e[@"hotplug"] boolValue]];
+  [autoSwitchBtn setState:[e[@"auto"] boolValue] ? NSOnState : NSOffState];
+}
+
+- (void)setAutoSwitch:(id)sender
+{
+  NSDictionary *e = [self selectedEntry];
+  NSMutableArray *ents = [[entries mutableCopy] autorelease];
+  BOOL on = ([sender state] == NSOnState);
+  int st;
+
+  if (e == nil || e[@"key"] == nil)
+    return;
+  runSoundHelper(@[ @"auto", e[@"key"], on ? @"on" : @"off" ], &st);
+  // the same device may be in several items (ports)
+  for (NSUInteger i = 0; i < [ents count]; i++) {
+    NSDictionary *x = ents[i];
+    if ([x[@"key"] isEqual:e[@"key"]]) {
+      NSMutableDictionary *m = [[x mutableCopy] autorelease];
+      m[@"auto"] = @(on);
+      ents[i] = m;
+    }
+  }
+  ASSIGN(entries, ents);
+}
+
 - (void)updateDeviceControls
 {
   SNDDevice *device = [[devicePortBtn selectedItem] representedObject];
+
+  [self updateAutoSwitch];
 
   if (device == nil) {
     [deviceMuteBtn setEnabled:NO];
@@ -196,7 +420,7 @@ static NSLock *browserLock = nil;
     [deviceVolumeSlider setEnabled:YES];
     [deviceBalance setEnabled:YES];
     
-    [cardDescription setStringValue:[device cardDescription]];
+    [cardDescription setStringValue:[device cardDescription] ?: @""];
     [deviceMuteBtn setState:[device isMute]];
     [deviceVolumeSlider setMaxValue:[device volumeSteps]-1];
     [deviceVolumeSlider setIntegerValue:[device volume]];
@@ -315,10 +539,7 @@ static NSLock *browserLock = nil;
         [deviceMuteBtn setState:[output isMute]];
       }
       else if ([keyPath isEqualToString:@"activePort"]) {
-        NSString *title = [[devicePortBtn selectedItem] title];
-        if ([output.activePort isEqualToString:title] == NO) {
-          [devicePortBtn selectItemWithTitle:output.activePort];
-        }
+        [self devicesChanged:nil];
       }
       else if ([keyPath isEqualToString:@"channelVolumes"]) {
         [deviceVolumeSlider setIntegerValue:[output volume]];
@@ -340,10 +561,7 @@ static NSLock *browserLock = nil;
         [deviceMuteBtn setState:[input isMute]];
       }
       else if ([keyPath isEqualToString:@"activePort"]) {
-        NSString *title = [[devicePortBtn selectedItem] title];
-        if ([input.activePort isEqualToString:title] == NO) {
-          [devicePortBtn selectItemWithTitle:input.activePort];
-        }
+        [self devicesChanged:nil];
       }
       else if ([keyPath isEqualToString:@"channelVolumes"]) {
         [deviceVolumeSlider setIntegerValue:[input volume]];
@@ -417,7 +635,7 @@ static NSLock *browserLock = nil;
     [deviceVolumeLoudImg setImage:[self imageNamed:@"volLoud"]];
  }
   else if ([[sender selectedItem] tag] == RecordingMode) {
-    [deviceBox setTitle:@"Input"];
+    [deviceBox setTitle:NSLocalizedString(@"Input", @"")];
     [appVolumeMuteImg setImage:[self imageNamed:@"micMute"]];
     [appVolumeLoudImg setImage:[self imageNamed:@"micLoud"]];
     [deviceVolumeMuteImg setImage:[self imageNamed:@"micMute"]];
@@ -550,7 +768,6 @@ static NSLock *browserLock = nil;
 - (void)browserClick:(id)sender
 {
   SNDStream *stream = [[sender selectedCellInColumn:0] representedObject];
-  NSString  *activePort;
 
   // NSLog(@"Browser received click: %@, cell - %@, repObject - %@, volume - %lu",
   //       [sender className], [[sender selectedCellInColumn:0] title],
@@ -571,7 +788,6 @@ static NSLock *browserLock = nil;
     [appVolumeSlider setEnabled:YES];
     [appVolumeSlider setIntegerValue:[stream volume]];
     [appMuteBtn setState:[stream isMute]];
-    activePort = [stream activePort];
   }
   else {
     [appVolumeMuteImg setEnabled:NO];
@@ -580,16 +796,8 @@ static NSLock *browserLock = nil;
     [appVolumeSlider setEnabled:NO];
     [appMuteBtn setState:NSOffState];
     [appMuteBtn setEnabled:NO];
-    
-    if ([[modeButton selectedItem] tag] == PlaybackMode)
-      activePort = [[soundServer defaultOutput] activePort];
-    else
-      activePort = [[soundServer defaultInput] activePort];
   }
-  
-  if (activePort != nil) {
-    [devicePortBtn selectItemWithTitle:activePort];
-  }
+  // (the device popup shows the device in use: the streams follow it)
   
   [self updateProfileList];
   [self updateDeviceControls];
@@ -616,10 +824,18 @@ static NSLock *browserLock = nil;
 // "Device" popup action
 - (void)setDevicePort:(id)sender
 {
-  SNDDevice *device = [[sender selectedItem] representedObject];
+  NSDictionary *e = [self selectedEntry];
+  NSString *name = e[@"name"];
 
-  if ([[device availablePorts] count] > 0) {
-    [device setActivePort:[[sender selectedItem] title]];
+  // NEXTSPACE-J: the chosen device (and port) becomes the one in use, and
+  // the applications' sound moves to it
+  if ([name length] > 0) {
+    NSMutableArray *args = [NSMutableArray arrayWithObjects:@"set",
+                                           [self isPlayback] ? @"out" : @"in",
+                                           name, nil];
+    if ([e[@"port"] length] > 0)
+      [args addObject:e[@"port"]];
+    runSoundHelper(args, NULL);
   }
   [self updateProfileList];
   [self updateDeviceControls];

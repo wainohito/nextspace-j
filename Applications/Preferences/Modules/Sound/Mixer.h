@@ -50,6 +50,14 @@
   id deviceBalanceRightImg;
 
   SNDStream *selectedApp;
+
+  // NEXTSPACE-J: the devices come from nextspace-sound-output (any PC):
+  // one item per device, or per port when it has several
+  NSArray *entries;
+  NSMutableSet *observed;
+  NSTextField *portLabel;
+  NSTextField *profileLabel;
+  NSButton *autoSwitchBtn;
 }
 
 - (id)initWithServer:(SNDServer *)server;
@@ -59,5 +67,6 @@
 - (void)updateDeviceList;
 - (void)updateProfileList;
 - (void)updateDeviceControls;
+- (void)setAutoSwitch:(id)sender;
 
 @end

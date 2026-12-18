@@ -260,6 +260,9 @@ install -D -m 755 "$EXTRA_DIR/nextspace-network-tray" "$B/nextspace-network-tray
 # Bluetooth (BlueZ): the tray icon and pairing agent, the commands of
 # Preferences > Bluetooth
 install -D -m 755 "$EXTRA_DIR/nextspace-bluetooth" "$B/nextspace-bluetooth"
+# the sound output: Preferences > Sound > Advanced... chooses it, the login
+# switches to USB and Bluetooth outputs when they are connected
+install -D -m 755 "$EXTRA_DIR/nextspace-sound-output" "$B/nextspace-sound-output"
 # System Update (Workspace > Info > System Update, SystemUpdate.app)
 install -D -m 755 "$EXTRA_DIR/nextspace-update-helper" "$B/nextspace-update-helper"
 install -D -m 755 "$EXTRA_DIR/nextspace-update-check" "$B/nextspace-update-check"

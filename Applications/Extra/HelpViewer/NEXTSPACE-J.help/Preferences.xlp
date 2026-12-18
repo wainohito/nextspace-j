@@ -16,7 +16,7 @@
 <li><b>ディスプレイ</b>: 解像度、回転・反転、明るさ、ガンマ、デスクトップの背景色など (RandR を使います)。</li>
 <li><b>スクリーン</b>: 複数のモニタの配置。モニタの絵をドラッグして並べ、「適用」で反映します。「メインに設定」で主画面を選びます。</li>
 <li><b>拡大率</b>: 文字・アイコン・ウインドウの表示倍率 (100%〜200%)。画面の大きさが分かれば推奨値も表示されます。新しい倍率は次にログインしたときに有効になります。</li>
-<li><b>サウンド</b>: 出力の音量と左右のバランス、入力ゲイン、消音、警告音の種類 (Basso、Bonk など) と鳴らし方 (音 / 画面)、「詳細...」。</li>
+<li><b>サウンド</b>: 出力の音量と左右のバランス、入力ゲイン、消音、警告音の種類 (Basso、Bonk など) と鳴らし方 (音 / 画面)、「詳細...」。<br><br>「詳細...」の<b>サウンドの詳細設定</b>では、上のポップアップで「再生」と「録音」を切り替えます。「アプリケーション」の一覧で選んだアプリケーションの音量と消音を変えられます。「出力」(録音のときは「入力」) の<b>機器</b>のポップアップには、このコンピュータで使える出力 (内蔵スピーカー、ヘッドホン端子、HDMI、USB や Bluetooth のスピーカー・ヘッドホンなど) が並びます。端子が複数ある機器は、端子ごとに並びます。選んだ機器が使われるようになり、再生中のアプリケーションの音もその機器に移ります。「プロファイル」は機器の動作の種類 (Bluetooth のヘッドホンなら高音質の再生用か、マイクも使う通話用か) を選びます。<br><br><b>接続したらこの出力に切り替える</b>: USB や Bluetooth の出力を選ぶと使えるチェックボックスです。オンの機器は、接続したときに自動でその機器の音に切り替わり、切断すると、その前に使っていた出力に戻ります。新しい機器は最初はオンです。内蔵の出力では選べません (灰色)。</li>
 <li><b>Bluetooth</b>: Bluetooth のオン・オフ、機器の検索、ペアリング、接続と切断 (BlueZ を使います)。くわしくは「Bluetooth」の節を見てください。</li>
 <li><b>ネットワーク</b>: 有線・無線の機器の選択、接続と切断、IP の設定 (自動 (DHCP) / 手動)、IP アドレス、ゲートウェイ、DNS。NetworkManager を使います。</li>
 <li><b>サービス</b>: サービスメニューに出す項目の一覧。項目を選んで「無効にする」/「有効にする」でメニューへの表示を切り替えます。</li>
@@ -53,7 +53,7 @@ Dock のトレイ (日本語入力、音量、ネットワークのアイコン�
 </ul>
 <br>Bluetooth のアダプターがないコンピュータでは、アイコンは出ません。アダプターを USB で挿すと、アイコンが現れます。ペアリングのダイアログを出すのもこのアイコンのプログラムなので、トレイのアイコンを消さないでください。<br><br>
 <b>音を Bluetooth のヘッドホン・スピーカーで聞く</b><br>
-ヘッドホンやスピーカーを接続すると、PulseAudio の出力の一覧にその機器が加わります。音の出力先は自動では切り替わらないので、トレイの音量のアイコンのメニューで、出力 (シンク) をその機器にしてください。機器を切断すると、出力は残っている機器 (内蔵スピーカーなど) に戻ります。<br><br>
+ヘッドホンやスピーカーを接続すると、音が自動でその機器に切り替わります。切断すると、接続する前の出力 (内蔵スピーカーなど) に戻ります。自動で切り替えたくない機器は、サウンドの「詳細...」で機器のポップアップからその機器を選び、「接続したらこの出力に切り替える」をオフにします。手で切り替えるときも、同じポップアップで出力を選びます (トレイの音量のアイコンのメニューでも選べます)。<br><br>
 <b>コマンド</b><br>
 同じ操作を端末からもできます: <code>/usr/NextSpace/bin/nextspace-bluetooth status</code> (状態)、<code>power on</code> / <code>power off</code>、<code>scan</code> (検索)、<code>pair アドレス</code>、<code>connect アドレス</code>、<code>disconnect アドレス</code>、<code>remove アドレス</code>。BlueZ の <code>bluetoothctl</code> も使えます。
 </section>
@@ -77,6 +77,7 @@ Dock のトレイ (日本語入力、音量、ネットワークのアイコン�
 <ul>
 <li>環境設定そのものの設定は defaults のドメイン <code>Preferences</code> に、多くのモジュールの設定は全アプリ共通の <code>NSGlobalDomain</code> などに保存されます (~/Library/Preferences/)。</li>
 <li>モジュールは <code>/Applications/Preferences.app/Resources/*.preferences</code> にあります。ログインウインドウのモジュールは <code>/usr/NextSpace/Apps/Login.app/Resources/Login.preferences</code> です。</li>
+<li>サウンドの「接続したらこの出力に切り替える」の設定は <code>~/Library/Preferences/.NextSpace/SoundOutput.json</code> に保存されます。切り替えは、ログイン時に起動する <code>nextspace-sound-output watch</code> が行います (PulseAudio の <code>pactl</code> を使います)。</li>
 <li>Bluetooth のペアリングの情報は BlueZ が <code>/var/lib/bluetooth</code> に保存します (ユーザーごとではなく、コンピュータ全体で共通です)。Bluetooth を使うには bluetoothd (<code>systemctl status bluetooth</code>) が動いている必要があります。</li>
 <li>ネットワークは NetworkManager、ディスプレイとスクリーンは X の RandR 拡張、サウンドは NEXTSPACE の SoundKit (サウンドサーバ経由)、日付と時刻のタイムゾーンは <code>/etc/localtime</code>、時刻の同期と時計の設定は systemd-timesyncd と <code>timedatectl</code> を使います。システムの設定を変える項目では管理者の認証を求められることがあります。</li>
 </ul>
