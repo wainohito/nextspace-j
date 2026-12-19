@@ -108,6 +108,8 @@
 				<integer>16</integer>
 				<key>name</key>
 				<string>Q1計</string>
+				<key>summary</key>
+				<true/>
 			    </dict>
 			</array>
 			<key>name</key>
@@ -141,6 +143,8 @@
 				<integer>17</integer>
 				<key>name</key>
 				<string>Q2計</string>
+				<key>summary</key>
+				<true/>
 			    </dict>
 			</array>
 			<key>name</key>
@@ -230,9 +234,9 @@
 	<key>formulas</key>
 	<array>
 	    <string>粗利 = 売上 - 原価</string>
-	    <string>Q1計 = groupsum(第1四半期)</string>
-	    <string>Q2計 = groupsum(第2四半期)</string>
-	    <string>上期計 = groupsum(月)</string>
+	    <string>Q1計 = groupsum(第1四半期) SKIP 粗利, 粗利率, 累計売上</string>
+	    <string>Q2計 = groupsum(第2四半期) SKIP 粗利, 粗利率, 累計売上</string>
+	    <string>上期計 = groupsum(月) SKIP 粗利, 粗利率, 累計売上</string>
 	    <string>粗利率 = 粗利 / 売上</string>
 	    <string>累計売上 = 累計売上:月[PREV] + 売上 SKIP Q1計, Q2計, 上期計</string>
 	    <string>累計売上:Q1計 = 累計売上:6月</string>

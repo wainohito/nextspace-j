@@ -16,8 +16,9 @@ int main(int argc, char **argv)
     NSArray *its = [t items];
     MXItem *q1 = [t groupItems:[its subarrayWithRange:NSMakeRange(0, 3)] named:@"第1四半期"];
     MXItem *q2 = [t groupItems:[its subarrayWithRange:NSMakeRange(3, 3)] named:@"第2四半期"];
-    [t addItemNamed:@"Q1計" after:[[q1 children] lastObject]];
-    [t addItemNamed:@"Q2計" after:[[q2 children] lastObject]];
+    /* the groups' summary items (Add Group Summary): Collapse Group shows them */
+    [[t addItemNamed:@"Q1計" after:[[q1 children] lastObject]] setSummary:YES];
+    [[t addItemNamed:@"Q2計" after:[[q2 children] lastObject]] setSummary:YES];
     [t addItemNamed:@"上期計" after:nil];
     MXCategory *r = [s addCategoryNamed:@"地域" itemName:@"東日本"];
     [r addItemNamed:@"西日本" after:nil];
@@ -36,9 +37,10 @@ int main(int argc, char **argv)
       ri++;
     }
     [s addFormula:@"粗利 = 売上 - 原価"];
-    [s addFormula:@"Q1計 = groupsum(第1四半期)"];
-    [s addFormula:@"Q2計 = groupsum(第2四半期)"];
-    [s addFormula:@"上期計 = groupsum(月)"];
+    /* no overlaps: the sums give way to the formulas of the rows */
+    [s addFormula:@"Q1計 = groupsum(第1四半期) SKIP 粗利, 粗利率, 累計売上"];
+    [s addFormula:@"Q2計 = groupsum(第2四半期) SKIP 粗利, 粗利率, 累計売上"];
+    [s addFormula:@"上期計 = groupsum(月) SKIP 粗利, 粗利率, 累計売上"];
     [s addFormula:@"粗利率 = 粗利 / 売上"];
     [s addFormula:@"累計売上 = 累計売上:月[PREV] + 売上 SKIP Q1計, Q2計, 上期計"];
     [s addFormula:@"累計売上:Q1計 = 累計売上:6月"];
@@ -54,7 +56,8 @@ int main(int argc, char **argv)
                                                           options:0 error:NULL];
     [d writeToFile:[NSString stringWithUTF8String:argv[1]] atomically:YES];
     for (MXFormula *f in [s formulas])
-      printf("%s %s\n", [[f text] UTF8String], [f error] ? [[f error] UTF8String] : "");
+      printf("%s %s overlaps=%lu\n", [[f text] UTF8String], [f error] ? [[f error] UTF8String] : "",
+             (unsigned long)[[s formulasOverlapping:f] count]);
     MXCell *c = @[[m itemNamed:@"累計売上"], [t itemNamed:@"上期計"], [r itemNamed:@"東日本"]];
     printf("累計売上 上期計 東日本 = %s\n", [[[s valueOfCell:c] description] UTF8String]);
   }

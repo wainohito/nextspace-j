@@ -129,6 +129,48 @@ int main(void)
     S = s2;
     expect(@"年計:売上 高:東", @2100);
     expect(@"累計:3月:東", @600);
+    /* group summary, overlaps resolved with SKIP (Improv's Resolve Overlaps) */
+    S = [[MXWorksheet alloc] init];
+    MXCategory *x = [S addCategoryNamed:@"指標" itemName:@"売上"];
+    [x addItemNamed:@"原価" after:nil];
+    [x addItemNamed:@"利益" after:nil];
+    MXCategory *mo = [S addCategoryNamed:@"月" itemName:@"1月"];
+    [mo addItemNamed:@"2月" after:nil];
+    MXItem *q1 = [mo groupItems:[mo items] named:@"Q1"];
+    MXItem *tot = [mo addItemNamed:@"合計" after:[[q1 children] lastObject]];
+    [tot setSummary:YES];
+    [S setData:@10 ofCell:cell(@"売上:1月")];
+    [S setData:@20 ofCell:cell(@"売上:2月")];
+    [S setData:@4 ofCell:cell(@"原価:1月")];
+    [S setData:@5 ofCell:cell(@"原価:2月")];
+    MXFormula *f1 = [S addFormula:@"利益 = 売上 - 原価"];
+    MXFormula *f2 = [S addFormula:@"合計 = groupsum(Q1)"];
+    expect(@"売上:合計", @30);
+    expect(@"利益:合計", @21);
+    NSArray *ov = [S formulasOverlapping:f1];
+    printf("%s overlap of formula 1: %lu (want 1), left side \"%s\"\n", [ov count] == 1 ? "ok  " : "FAIL",
+           (unsigned long)[ov count], [[f1 leftSideText] UTF8String]);
+    if ([ov count] != 1) fails++;
+    [S setText:[f1 textAddingSkip:@"利益:合計"] ofFormula:f1];
+    printf("skip: %s\n", [[f1 text] UTF8String]);
+    if ([[S formulasOverlapping:f2] count]) { fails++; printf("FAIL still overlapping\n"); }
+    expect(@"利益:合計", @21);
+    expect(@"利益:2月", @15);
+    [S setText:[f1 textAddingSkip:@"1月"] ofFormula:f1];
+    printf("skip: %s\n", [[f1 text] UTF8String]);
+    expect(@"利益:1月", @"(empty)");
+    /* a summary of a group of 指標 over a group sum of 月: not skipped (other category) */
+    [S setText:@"利益 = 売上 - 原価" ofFormula:f1];
+    MXItem *g = [x groupItems:@[[x itemNamed:@"原価"]] named:@"費用"];
+    MXItem *cs = [x addItemNamed:@"費用計" after:[[g children] lastObject]];
+    [cs setSummary:YES];
+    [S addFormula:@"費用計 = groupsum(費用)"];
+    expect(@"費用計:1月", @4);
+    expect(@"費用計:合計", @9);
+    MXWorksheet *s3 = [MXWorksheet worksheetWithPropertyList:[S propertyList]];
+    BOOL kept = [[[s3 categoryNamed:@"月"] itemNamed:@"合計"] isSummary];
+    printf("%s summary kept in the plist\n", kept ? "ok  " : "FAIL");
+    if (!kept) fails++;
     printf("%d failures, plist %lu bytes\n", fails, (unsigned long)[d length]);
   }
   return fails != 0;

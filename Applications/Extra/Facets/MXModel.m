@@ -52,6 +52,15 @@ NSString *MXNameKey(NSString *name)
 - (NSMutableArray *) mutableChildren { return children; }
 - (BOOL) isGroup { return children != nil; }
 - (NSUInteger) uid { return uid; }
+- (BOOL) isSummary { return summary; }
+- (void) setSummary: (BOOL)flag { summary = flag; }
+- (MXItem *) summaryItem
+{
+  for (MXItem *i in children)
+    if ([i isSummary])
+      return i;
+  return nil;
+}
 - (void) setUid: (NSUInteger)u { uid = u; }
 
 - (void) addLeavesTo: (NSMutableArray *)a
@@ -191,6 +200,7 @@ static MXItem *findNamed(MXItem *g, NSString *key)
   [[p mutableChildren] removeObjectAtIndex:i];
   for (MXItem *c in [[group children] reverseObjectEnumerator]) {
     [c setParent:p];
+    [c setSummary:NO];   /* a summary belongs to its group */
     [[p mutableChildren] insertObject:c atIndex:i];
   }
   [sheet invalidate];
@@ -344,6 +354,24 @@ static MXItem *findNamed(MXItem *g, NSString *key)
   return a;
 }
 
+- (NSArray *) formulasOverlapping: (MXFormula *)f
+{
+  NSMutableArray *a = [NSMutableArray array];
+  if ([f error])
+    return a;
+  NSArray *cells = [f targetCells];
+  for (MXFormula *g in formulas) {
+    if (g == f || [g error])
+      continue;
+    for (MXCell *c in cells)
+      if ([g targetsCell:c]) {
+        [a addObject:g];
+        break;
+      }
+  }
+  return a;
+}
+
 - (id) valueOfCell: (MXCell *)cell
 {
   NSString *k = [self keyOfCell:cell];
@@ -411,6 +439,8 @@ static id itemPlist(MXItem *i)
   NSMutableDictionary *d = [NSMutableDictionary dictionary];
   [d setObject:[i name] forKey:@"name"];
   [d setObject:[NSNumber numberWithUnsignedInteger:[i uid]] forKey:@"id"];
+  if ([i isSummary])
+    [d setObject:@YES forKey:@"summary"];
   if ([i isGroup]) {
     NSMutableArray *c = [NSMutableArray array];
     for (MXItem *k in [i children])
@@ -443,6 +473,7 @@ static void readItems(MXCategory *c, MXItem *parent, NSArray *plist, MXWorksheet
     BOOL group = [d objectForKey:@"items"] != nil;
     MXItem *i = [[MXItem alloc] initWithName:[d objectForKey:@"name"] category:c group:group];
     [i setUid:[[d objectForKey:@"id"] unsignedIntegerValue]];
+    [i setSummary:[[d objectForKey:@"summary"] boolValue]];
     [i setParent:parent];
     [[parent mutableChildren] addObject:i];
     if (group)

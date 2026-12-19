@@ -31,6 +31,7 @@
   id           lhs, rhs, inRef;
   NSArray      *skips;
   BOOL         usesGroupFunction;
+  NSSet        *groupCategories;  /* the categories its group functions sum over */
   NSArray      *targetSets;     /* per category: NSSet of uids, or NSNull (all) */
   NSArray      *inSets;
   NSArray      *skipSets;       /* of arrays like targetSets */
@@ -43,11 +44,19 @@
 /* why it cannot be used (nil: it can) */
 - (NSString *) error;
 - (BOOL) usesGroupFunction;
+/* the categories its group functions go over (groupsum(Q1): Q1's category) */
+- (NSSet *) groupCategories;
 
 /* does it compute the cell */
 - (BOOL) targetsCell: (MXCell *)cell;
 /* the number of cells it computes */
 - (NSUInteger) countOfTargets;
+/* the cells it computes (at most 20000) */
+- (NSArray *) targetCells;
+/* the left side as written (no In clause), e.g. "Sales:Q1" */
+- (NSString *) leftSideText;
+/* the text with "SKIP ref" added (", ref" to a SKIP it has) */
+- (NSString *) textAddingSkip: (NSString *)ref;
 /* its value for a cell (that it targets) */
 - (id) valueForCell: (MXCell *)cell;
 

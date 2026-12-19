@@ -40,3 +40,8 @@ example: MXModel.m MXFormula.m mkexample.m
 	mkdir -p obj Examples
 	$(CC) $(TOOL_FLAGS) mkexample.m MXModel.m MXFormula.m -o obj/mkexample $(TOOL_LIBS)
 	./obj/mkexample Examples/売上計画.facets
+
+# the icons (Facets.tiff, FacetsDoc.tiff), drawn in the manner of the
+# NeXTSpirit icons with Mail's helpers (Graphics/NeXTSpirit/README.md)
+icons:
+	python3 Icons/make-facets-icons.py .

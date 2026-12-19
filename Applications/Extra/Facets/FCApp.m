@@ -51,21 +51,6 @@ static NSMenu *submenu(NSMenu *m, NSString *title)
   add(m, @"Delete", @selector(deleteSelection:), nil);
   add(m, @"Select All", @selector(selectAll:), @"a");
 
-  m = submenu(main, @"Worksheet");
-  add(m, @"Add Item", @selector(addItem:), nil);
-  add(m, @"Add Item Before", @selector(addItemBefore:), nil);
-  add(m, @"Add Items in Series...", @selector(addSeries:), nil);
-  add(m, @"Add Category", @selector(addCategory:), nil);
-  add(m, @"Group Items", @selector(groupItems:), @"g");
-  add(m, @"Ungroup", @selector(ungroupItems:), @"G");
-  add(m, @"Sort Items by Name", @selector(sortItems:), nil);
-
-  m = submenu(main, @"Formula");
-  add(m, @"New Formula", @selector(newFormula:), @"=");
-  add(m, @"Delete Formula", @selector(deleteFormula:), nil);
-  [add(m, @"Move Formula Up", @selector(moveFormula:), nil) setTag:0];
-  [add(m, @"Move Formula Down", @selector(moveFormula:), nil) setTag:1];
-
   m = submenu(main, @"Format");
   NSMenu *nf = submenu(m, @"Number");
   [add(nf, @"Automatic", @selector(setNumberFormat:), nil) setTag:0];
@@ -75,6 +60,35 @@ static NSMenu *submenu(NSMenu *m, NSString *title)
   [add(nf, @"12.3%", @selector(setNumberFormat:), nil) setTag:4];
   [add(nf, @"1234.5 (no separators)", @selector(setNumberFormat:), nil) setTag:5];
   add(m, @"Page Layout...", @selector(runPageLayout:), @"P");
+
+  /* as Improv's Worksheet menu: items, groups, formulas */
+  m = submenu(main, @"Worksheet");
+  add(m, @"Add Item", @selector(addItem:), nil);
+  add(m, @"Add Item Before", @selector(addItemBefore:), nil);
+  add(m, @"Add Items in Series...", @selector(addSeries:), nil);
+  add(m, @"Add Category", @selector(addCategory:), nil);
+  add(m, @"Group Items", @selector(groupItems:), @"g");
+  add(m, @"Ungroup Items", @selector(ungroupItems:), @"G");
+  add(m, @"Add Group Summary...", @selector(addGroupSummary:), nil);
+  add(m, @"Data Fill...", @selector(dataFill:), nil);
+  add(m, @"Sort Items...", @selector(sortItems:), nil);
+  add(m, @"Sort Items by Name", @selector(sortItemsByName:), nil);
+  NSMenu *fm = submenu(m, @"Formula");
+  add(fm, @"New Formula", @selector(newFormula:), @"=");
+  add(fm, @"Delete Formula", @selector(deleteFormula:), nil);
+  [add(fm, @"Move Formula Up", @selector(moveFormula:), nil) setTag:0];
+  [add(fm, @"Move Formula Down", @selector(moveFormula:), nil) setTag:1];
+  add(m, @"Check Formulas", @selector(checkFormula:), @"k");
+  add(m, @"Resolve Overlaps...", @selector(resolveOverlaps:), nil);
+  add(m, @"Recalculate", @selector(recalculate:), @"r");
+
+  /* what this window shows (the worksheet stays as it is) */
+  m = submenu(main, @"View");
+  add(m, @"Hide Selection", @selector(hideSelection:), nil);
+  add(m, @"Show All", @selector(showAll:), nil);
+  add(m, @"Collapse Group", @selector(collapseGroup:), nil);
+  add(m, @"Expand Group", @selector(expandGroup:), nil);
+  add(m, @"Swap Rows/Columns", @selector(swapRowsAndColumns:), nil);
 
   m = submenu(main, @"Windows");
   add(m, @"Arrange in Front", @selector(arrangeInFront:), nil);

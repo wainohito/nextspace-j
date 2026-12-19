@@ -35,10 +35,10 @@ static NSArray *pathOf(MXItem *item)
   return p;
 }
 
-static NSUInteger levelsOf(MXCategory *c)
+static NSUInteger levelsOf(NSArray *items)
 {
   NSUInteger m = 1;
-  for (MXItem *i in [c items])
+  for (MXItem *i in items)
     m = MAX(m, [pathOf(i) count]);
   return m;
 }
@@ -54,13 +54,14 @@ static MXItem *labelAt(MXItem *item, NSUInteger level, NSUInteger levels)
   return nil;
 }
 
-static NSArray *product(NSArray *cats, NSMapTable *unused)
+static NSArray *product(NSArray *cats, FCDocument *doc)
 {
   NSMutableArray *out = [NSMutableArray arrayWithObject:[NSArray array]];
   for (MXCategory *c in cats) {
     NSMutableArray *next = [NSMutableArray array];
+    NSArray *items = [doc visibleItemsOf:c];
     for (NSArray *prefix in out)
-      for (MXItem *i in [c items])
+      for (MXItem *i in items)
         [next addObject:[prefix arrayByAddingObject:i]];
     out = next;
   }
@@ -114,21 +115,22 @@ static NSArray *product(NSArray *cats, NSMapTable *unused)
 - (void) rebuild
 {
   MXWorksheet *sheet = [doc sheet];
-  rows = product([doc rowCategories], nil);
-  cols = product([doc columnCategories], nil);
+  rows = product([doc rowCategories], doc);
+  cols = product([doc columnCategories], doc);
   /* header columns of the rows: each category, each of its levels */
   rowHeads = [NSMutableArray array];
   NSUInteger k = 0;
   for (MXCategory *c in [doc rowCategories]) {
-    NSUInteger lv = levelsOf(c), l;
+    NSArray *items = [doc visibleItemsOf:c];
+    NSUInteger lv = levelsOf(items), l;
     for (l = 0; l < lv; l++) {
       FCHead *h = [[FCHead alloc] init];
       h->cat = c, h->index = k, h->level = l, h->levels = lv;
       CGFloat w = (l == 0) ? [self tileWidth:c] : 30;
-      for (MXItem *i in [c items]) {
+      for (MXItem *i in items) {
         MXItem *lab = labelAt(i, l, lv);
         if (lab)
-          w = MAX(w, [self textWidth:[lab name] font:[lab isGroup] ? boldFont : font] + 2 * PAD);
+          w = MAX(w, [self textWidth:[self labelOf:lab] font:[lab isGroup] || [lab isSummary] ? boldFont : font] + 2 * PAD);
       }
       h->size = MIN(ceil(w), 240);
       [rowHeads addObject:h];
@@ -146,7 +148,7 @@ static NSArray *product(NSArray *cats, NSMapTable *unused)
   colHeads = [NSMutableArray array];
   k = 0;
   for (MXCategory *c in [doc columnCategories]) {
-    NSUInteger lv = levelsOf(c), l;
+    NSUInteger lv = levelsOf([doc visibleItemsOf:c]), l;
     for (l = 0; l < lv; l++) {
       FCHead *h = [[FCHead alloc] init];
       h->cat = c, h->index = k, h->level = l, h->levels = lv;
@@ -157,11 +159,27 @@ static NSArray *product(NSArray *cats, NSMapTable *unused)
   headHeight = MAX(1, [colHeads count]) * rowHeight;
   /* column widths: the names and the values */
   colWidths = [NSMutableArray array];
+  NSHashTable *visible = [NSHashTable hashTableWithOptions:NSPointerFunctionsObjectPointerPersonality];
+  for (MXCategory *vc in [doc columnCategories])
+    for (MXItem *i in [doc visibleItemsOf:vc])
+      [visible addObject:i];
   NSUInteger c;
   for (c = 0; c < [cols count]; c++) {
     CGFloat w = 70;
-    for (MXItem *i in [cols objectAtIndex:c])
-      w = MAX(w, [self textWidth:[i name] font:font] + 2 * PAD);
+    for (MXItem *i in [cols objectAtIndex:c]) {
+      w = MAX(w, [self textWidth:[i name] font:[i isSummary] ? boldFont : font] + 2 * PAD);
+      /* a group over this one column only (collapsed): its name fits */
+      for (MXItem *g in pathOf(i)) {
+        if (g == i || ![g isGroup])
+          continue;
+        NSUInteger shown = 0;
+        for (MXItem *l in [g leaves])
+          if ([visible containsObject:l])
+            shown++;
+        if (shown == 1)
+          w = MAX(w, [self textWidth:[g name] font:boldFont] + 2 * PAD + ([doc isCollapsed:g] ? 14 : 0));
+      }
+    }
     NSUInteger r, n = MIN([rows count], 200);
     for (r = 0; r < n; r++) {
       MXCell *cell = [self cellAtRow:r column:c];
@@ -403,6 +421,27 @@ static void bevel(NSRect r, BOOL raised)
   }
 }
 
+/* a header's text (a collapsed group gets room for its mark) */
+- (NSString *) labelOf: (MXItem *)i
+{
+  if ([doc isCollapsed:i])
+    return [NSString stringWithFormat:@"%@    ", [i name]];
+  return [i name];
+}
+
+/* a collapsed group: a small triangle at the right of its header */
+- (void) drawCollapsedMark: (NSRect)r
+{
+  NSBezierPath *t = [NSBezierPath bezierPath];
+  CGFloat x = NSMaxX(r) - 12, y = r.origin.y + r.size.height / 2;
+  [t moveToPoint:NSMakePoint(x, y - 4)];
+  [t lineToPoint:NSMakePoint(x + 6, y)];
+  [t lineToPoint:NSMakePoint(x, y + 4)];
+  [t closePath];
+  [[NSColor darkGrayColor] set];
+  [t fill];
+}
+
 - (BOOL) itemSelected: (MXItem *)i
 {
   return i && [selItems indexOfObjectIdenticalTo:i] != NSNotFound;
@@ -472,8 +511,10 @@ static void bevel(NSRect r, BOOL raised)
       NSRectFill(r);
       bevel(r, YES);
       if (lab)
-        [self drawText:[lab name] in:r font:[lab isGroup] ? boldFont : font color:[NSColor blackColor]
-                 align:[lab isGroup] ? 0 : 0];
+        [self drawText:[lab name] in:r font:[lab isGroup] || [lab isSummary] ? boldFont : font
+                 color:[NSColor blackColor] align:0];
+      if ([doc isCollapsed:lab])
+        [self drawCollapsedMark:r];
       c = e;
     }
     hr++;
@@ -503,7 +544,9 @@ static void bevel(NSRect r, BOOL raised)
       bevel(rr, YES);
       if (lab)
         [self drawText:[lab name] in:NSMakeRect(rr.origin.x, rr.origin.y, rr.size.width, rowHeight)
-                  font:[lab isGroup] ? boldFont : font color:[NSColor blackColor] align:-1];
+                  font:[lab isGroup] || [lab isSummary] ? boldFont : font color:[NSColor blackColor] align:-1];
+      if ([doc isCollapsed:lab])
+        [self drawCollapsedMark:NSMakeRect(rr.origin.x, rr.origin.y, rr.size.width, rowHeight)];
       r = e;
     }
     x += h->size;
@@ -544,6 +587,16 @@ static void bevel(NSRect r, BOOL raised)
                     : computed ? [NSColor blackColor] : [NSColor colorWithCalibratedRed:0 green:0.15 blue:0.5 alpha:1];
         [self drawText:[FCFormat string:v format:[doc formatOfCell:cell]] in:cr font:font color:fg
                  align:isNum || isErr ? 1 : -1];
+      }
+      if ([fs count] > 1) {
+        /* an overlap: two formulas compute the cell (Improv's overlap mark) */
+        NSBezierPath *t = [NSBezierPath bezierPath];
+        [t moveToPoint:NSMakePoint(cr.origin.x, cr.origin.y)];
+        [t lineToPoint:NSMakePoint(cr.origin.x + 7, cr.origin.y)];
+        [t lineToPoint:NSMakePoint(cr.origin.x, cr.origin.y + 7)];
+        [t closePath];
+        [[NSColor colorWithCalibratedRed:0.85 green:0.45 blue:0.0 alpha:1] set];
+        [t fill];
       }
       if ((NSInteger)r == selRow && (NSInteger)c == selCol && [selItems count] == 0 && !selTile) {
         [[NSColor blackColor] set];
@@ -922,6 +975,58 @@ static void bevel(NSRect r, BOOL raised)
     for (c = MIN(selCol, anchorCol); c <= MAX(selCol, anchorCol); c++)
       [a addObject:[self cellAtRow:r column:c]];
   return a;
+}
+
+- (void) selectedRows: (NSUInteger *)nr columns: (NSUInteger *)nc
+{
+  *nr = *nc = 0;
+  if ([selItems count] || selTile || selRow < 0)
+    return;
+  *nr = MAX(selRow, anchorRow) - MIN(selRow, anchorRow) + 1;
+  *nc = MAX(selCol, anchorCol) - MIN(selCol, anchorCol) + 1;
+}
+
+/* the entries (rows or columns) across a category of an area: the
+   columns for a row category, the rows for a column category */
+- (NSArray *) entryNamesAcross: (int)area
+{
+  NSArray *entries = area == FCRows ? cols : rows;
+  NSMutableArray *names = [NSMutableArray array];
+  for (NSArray *e in entries)
+    [names addObject:[[e valueForKey:@"name"] componentsJoinedByString:@":"]];
+  return names;
+}
+
+- (NSInteger) selectedEntryAcross: (int)area
+{
+  if ([selItems count] || selTile)
+    return 0;
+  return area == FCRows ? selCol : selRow;
+}
+
+/* the value of an item at an entry across (the other categories of its
+   area: as the first row or column shows them) */
+- (id) valueOfItem: (MXItem *)item across: (int)area entry: (NSUInteger)k
+{
+  NSArray *cats = area == FCRows ? [doc rowCategories] : [doc columnCategories];
+  NSArray *mine = area == FCRows ? rows : cols, *other = area == FCRows ? cols : rows;
+  NSUInteger ci = [cats indexOfObjectIdenticalTo:[item category]];
+  if (ci == NSNotFound || [mine count] == 0 || k >= [other count])
+    return nil;
+  NSMutableArray *entry = [[mine objectAtIndex:0] mutableCopy];
+  [entry replaceObjectAtIndex:ci withObject:item];
+  NSArray *across = [other objectAtIndex:k];
+  NSMutableArray *cell = [NSMutableArray array];
+  for (MXCategory *cat in [[doc sheet] categories]) {
+    NSUInteger j;
+    if ((j = [cats indexOfObjectIdenticalTo:cat]) != NSNotFound)
+      [cell addObject:[entry objectAtIndex:j]];
+    else if ((j = [(area == FCRows ? [doc columnCategories] : [doc rowCategories]) indexOfObjectIdenticalTo:cat]) != NSNotFound)
+      [cell addObject:[across objectAtIndex:j]];
+    else
+      [cell addObject:[doc pageItemOf:cat]];
+  }
+  return [[doc sheet] valueOfCell:cell];
 }
 
 - (void) selectItem: (MXItem *)item

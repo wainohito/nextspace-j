@@ -52,6 +52,12 @@ enum { FCRows = 0, FCColumns = 1, FCPages = 2 };
 - (NSArray *) selectedItems;
 - (MXCategory *) selectedTile;
 - (NSArray *) selectedCells;
+/* the size of the selected block of cells (0: none) */
+- (void) selectedRows: (NSUInteger *)nr columns: (NSUInteger *)nc;
+/* for sorting the items of a category in an area by values */
+- (NSArray *) entryNamesAcross: (int)area;
+- (NSInteger) selectedEntryAcross: (int)area;
+- (id) valueOfItem: (MXItem *)item across: (int)area entry: (NSUInteger)k;
 - (MXCell *) selectedCell;
 - (void) selectItem: (MXItem *)item;
 - (void) selectTile: (MXCategory *)c;

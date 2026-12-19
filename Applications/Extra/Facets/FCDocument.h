@@ -32,6 +32,9 @@
   NSTextField         *status;
   NSSplitView         *split;
   NSDictionary        *pendingLayout;   /* read before the window exists */
+  /* of the view (Improv's View menu): hidden items, collapsed groups (uids) */
+  NSMutableSet        *hidden, *collapsed;
+  NSHashTable         *overlapping;     /* formulas that overlap another */
 }
 
 - (MXWorksheet *) sheet;
@@ -43,6 +46,11 @@
 /* move a category's tile: area 0 rows, 1 columns, 2 pages */
 - (void) moveCategory: (MXCategory *)c toArea: (int)area index: (NSUInteger)index;
 - (int) areaOf: (MXCategory *)c;
+/* the items of a category the view shows: not hidden; of a collapsed
+   group only its summary item */
+- (NSArray *) visibleItemsOf: (MXCategory *)c;
+- (BOOL) isCollapsed: (MXItem *)group;
+- (BOOL) formulaOverlaps: (MXFormula *)f;
 
 - (NSDictionary *) formatOfCell: (MXCell *)cell;
 - (void) setFormat: (NSDictionary *)f ofItems: (NSArray *)items;
@@ -67,6 +75,17 @@
 - (void) ungroupItems: (id)sender;
 - (void) newFormula: (id)sender;
 - (void) deleteFormula: (id)sender;
+- (void) sortItemsByName: (id)sender;
 - (void) sortItems: (id)sender;
+- (void) addGroupSummary: (id)sender;
+- (void) dataFill: (id)sender;
+- (void) checkFormula: (id)sender;
+- (void) resolveOverlaps: (id)sender;
+- (void) recalculate: (id)sender;
+- (void) hideSelection: (id)sender;
+- (void) showAll: (id)sender;
+- (void) collapseGroup: (id)sender;
+- (void) expandGroup: (id)sender;
+- (void) swapRowsAndColumns: (id)sender;
 - (void) exportText: (id)sender;
 @end

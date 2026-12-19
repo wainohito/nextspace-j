@@ -28,6 +28,7 @@
   MXItem         *parent;       /* weak; nil: the category's top */
   NSMutableArray *children;     /* nil: an item (a leaf) */
   NSUInteger     uid;
+  BOOL           summary;       /* the summary item of its group (Total...) */
 }
 - (NSString *) name;
 - (void) setName: (NSString *)n;
@@ -36,6 +37,11 @@
 - (NSArray *) children;
 - (BOOL) isGroup;
 - (NSUInteger) uid;
+/* a group's summary item (Add Group Summary): shown when it is collapsed */
+- (BOOL) isSummary;
+- (void) setSummary: (BOOL)flag;
+/* the summary item of a group (nil: none) */
+- (MXItem *) summaryItem;
 /* the items of a group, in order (an item: itself) */
 - (NSArray *) leaves;
 /* depth below the category's top (0: directly in the category) */
@@ -106,6 +112,8 @@ typedef NSArray MXCell;
 - (MXFormula *) formulaOfCell: (MXCell *)cell;
 /* the formulas competing for the cell (more than one: an overlap) */
 - (NSArray *) formulasOfCell: (MXCell *)cell;
+/* the other formulas computing some cell of f (an overlap) */
+- (NSArray *) formulasOverlapping: (MXFormula *)f;
 
 /* the value shown: computed or typed (nil: empty) */
 - (id) valueOfCell: (MXCell *)cell;

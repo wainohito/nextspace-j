@@ -204,6 +204,7 @@ enum { K_NONE, K_THIS, K_PREV, K_NEXT, K_FIRST, K_LAST, K_INDEX };
   MXWorksheet *sheet;
   NSString    *error;
   BOOL        groupFunction;
+  NSMutableSet *groupCats;   /* categories of the group functions' arguments */
 }
 @end
 
@@ -418,6 +419,15 @@ enum { K_NONE, K_THIS, K_PREV, K_NEXT, K_FIRST, K_LAST, K_INDEX };
           return [self fail:@"関数の ) がありません"];
       }
       n->args = args;
+      if ([n->string hasPrefix:@"GROUP"]) {
+        if (!groupCats)
+          groupCats = [NSMutableSet set];
+        for (MXNode *a in args)
+          if (a->kind == 'r')
+            for (MXRefPart *p in a->ref->parts)
+              if (p->category)
+                [groupCats addObject:p->category];
+      }
       return n;
     }
   }
@@ -691,6 +701,7 @@ static NSArray *splitTop(NSString *s, NSString *keyword)
   }
   skips = sk;
   usesGroupFunction = ps->groupFunction;
+  groupCategories = ps->groupCats ? [ps->groupCats copy] : [NSSet set];
   targetSets = [self setsOfRef:lhs];
   inSets = inRef ? [self setsOfRef:inRef] : nil;
   NSMutableArray *ss = [NSMutableArray array];
@@ -709,6 +720,12 @@ static NSArray *splitTop(NSString *s, NSString *keyword)
 {
   [self parse];
   return usesGroupFunction;
+}
+
+- (NSSet *) groupCategories
+{
+  [self parse];
+  return groupCategories;
 }
 
 static BOOL cellIn(MXCell *cell, NSArray *sets)
@@ -738,12 +755,14 @@ static BOOL cellIn(MXCell *cell, NSArray *sets)
   return YES;
 }
 
-- (NSUInteger) countOfTargets
+/* the cells of the target sets, less the skipped (at most limit: more,
+   nil; *total gets the size of the target sets) */
+- (NSArray *) cellsUpTo: (NSUInteger)limit total: (NSUInteger *)totalOut count: (NSUInteger *)countOut
 {
   [self parse];
+  if (countOut) *countOut = 0;
   if (error)
-    return 0;
-  /* all cells of the target sets, less the skipped */
+    return [NSArray array];
   NSMutableArray *axes = [NSMutableArray array];
   NSUInteger i = 0;
   for (MXCategory *c in [sheet categories]) {
@@ -754,12 +773,14 @@ static BOOL cellIn(MXCell *cell, NSArray *sets)
         [a addObject:it];
     [axes addObject:a];
   }
-  NSUInteger count = 0, total = 1;
+  NSUInteger total = 1;
   for (NSArray *a in axes)
     total *= [a count];
+  if (totalOut) *totalOut = total;
   if (total > 200000)
-    return total;
-  NSUInteger idx;
+    return nil;
+  NSMutableArray *out = limit ? [NSMutableArray array] : nil;
+  NSUInteger idx, count = 0;
   for (idx = 0; idx < total; idx++) {
     NSMutableArray *cell = [NSMutableArray array];
     NSUInteger r = idx;
@@ -767,10 +788,51 @@ static BOOL cellIn(MXCell *cell, NSArray *sets)
       [cell addObject:[a objectAtIndex:r % [a count]]];
       r /= [a count];
     }
-    if ([self targetsCell:cell])
+    if ([self targetsCell:cell]) {
       count++;
+      if (out && [out count] < limit)
+        [out addObject:cell];
+    }
   }
+  if (countOut) *countOut = count;
+  return out;
+}
+
+- (NSUInteger) countOfTargets
+{
+  NSUInteger total = 0, count = 0;
+  if (![self cellsUpTo:0 total:&total count:&count] && total > 200000)
+    return total;
   return count;
+}
+
+- (NSArray *) targetCells
+{
+  NSArray *a = [self cellsUpTo:20000 total:NULL count:NULL];
+  return a ? a : [NSArray array];
+}
+
+/* the text before = (without In ...,), and the text with a SKIP more */
+- (NSString *) leftSideText
+{
+  NSString *t = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+  if ([t length] > 3 && [[t substringToIndex:3] caseInsensitiveCompare:@"in "] == NSOrderedSame) {
+    NSArray *p = splitTop([t substringFromIndex:3], @",");
+    if ([p count] < 2)
+      p = splitTop([t substringFromIndex:3], @";");
+    if ([p count] >= 2)
+      t = [[p subarrayWithRange:NSMakeRange(1, [p count] - 1)] componentsJoinedByString:@","];
+  }
+  NSArray *sides = splitTop([splitTop(t, @"SKIP") objectAtIndex:0], @"=");
+  return [[sides objectAtIndex:0] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+}
+
+- (NSString *) textAddingSkip: (NSString *)ref
+{
+  NSString *t = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  if ([splitTop(t, @"SKIP") count] > 1)
+    return [NSString stringWithFormat:@"%@, %@", t, ref];
+  return [NSString stringWithFormat:@"%@ SKIP %@", t, ref];
 }
 
 /* ------------------------------------------------------------- evaluation */
@@ -956,11 +1018,17 @@ static NSString *asString(id v)
   NSMutableArray *vals = [NSMutableArray array];
   for (MXNode *a in args) {
     if (a->kind == 'r') {
+      NSMutableSet *cats = [NSMutableSet set];
+      for (MXRefPart *p in a->ref->parts)
+        if (p->category)
+          [cats addObject:p->category];
       for (MXCell *c in [self cellsOfRef:a->ref context:cell error:err]) {
         if (group) {
-          /* group functions skip the cells of other group functions (subtotals) */
+          /* group functions skip the cells of other group functions over
+             the same category (subtotals), as Improv did */
           MXFormula *f = [sheet formulaOfCell:c];
-          if (f && [f usesGroupFunction])
+          if (f && [f usesGroupFunction] && ([cats count] == 0 || [[f groupCategories] count] == 0
+                                             || [[f groupCategories] intersectsSet:cats]))
             continue;
         }
         id v = [sheet valueOfCell:c];

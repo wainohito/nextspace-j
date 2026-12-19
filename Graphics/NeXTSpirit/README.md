@@ -45,6 +45,14 @@ with arrows, a pencil, a magnifying glass and a paper clip drawn in the
 same manner: `Applications/Extra/Mail/Icons/make-mail-icons.py`
 (`make icons PNG=<png-dir>` in Applications/Extra/Mail).
 
+## Facets
+
+Facets' icons (the app: a worksheet drawn as a cube of cells, with a
+pencil; the document: a page with the cube) are drawn in the same manner
+with Mail's helpers and its pencil; no NeXTSpirit picture is used:
+`Applications/Extra/Facets/Icons/make-facets-icons.py` (`make icons` in
+Applications/Extra/Facets).
+
 ---
 
 NEXTSPACE-J のフォルダ・ホーム・ごみ箱・ターミナル・環境設定などのアイコンは、
