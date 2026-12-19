@@ -200,3 +200,5 @@
 "The results of the checks (%@) were not written by the receiving server: not used." = "確認結果のヘッダー (%@) は受信サーバーが書いたものではないため、使っていません。";
 "Mail does not open this kind of link:\n%@" = "Mail はこの種類のリンクを開きません:\n%@";
 "The signature of %@ (DKIM) had expired when the message arrived: it may be an old message sent again." = "%@ の署名 (DKIM) は、メールが届いた時点で期限が切れていました: 古いメールを送り直したものかもしれません。";
+"The key of the signature of %@ (DKIM) has been taken away since (an old message): the receiving server (%@) checked it when it arrived (pass)." = "%@ の署名 (DKIM) の鍵はその後取り下げられています (古いメール): 届いたときに受信サーバー (%@) が確かめた結果は合格です。";
+"The key of the signature of %@ (DKIM) has been taken away: it cannot be checked now (an old message, perhaps)." = "%@ の署名 (DKIM) の鍵は取り下げられていて、今は確かめられません (古いメールかもしれません)。";

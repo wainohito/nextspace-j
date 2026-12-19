@@ -231,14 +231,18 @@ static NSString *firstLabel(NSString *domain)
   }
 
   // --- signatures ---
-  MLDKIMResult *aligned = nil, *other = nil, *failed = nil, *temp = nil, *perm = nil;
+  MLDKIMResult *aligned = nil, *other = nil, *failed = nil, *temp = nil, *perm = nil, *gone = nil;
   for (MLDKIMResult *r in dkim) {
     if (r.status == MLDKIMPass && [MLDKIM domain:r.domain alignsWith:from]) aligned = aligned ?: r;
     else if (r.status == MLDKIMPass) other = other ?: r;
     else if (r.status == MLDKIMFail) failed = failed ?: r;
     else if (r.status == MLDKIMTempError) temp = temp ?: r;
+    else if (r.keyGone) gone = gone ?: r;
     else perm = perm ?: r;
   }
+  // a key taken away (an old message): what the receiving server found
+  // when it arrived, below
+  BOOL goneDecided = NO;
   if (aligned != nil && aligned.partial) {
     report.signedBy = aligned.domain;
     add(MLSafetyWarning, [NSString stringWithFormat:
@@ -254,6 +258,8 @@ static NSString *firstLabel(NSString *domain)
         _(@"Signed by %@ (DKIM), not by the sender's domain (a mailing service, perhaps)."), other.domain]);
   } else if (temp != nil) {
     add(MLSafetyInfo, _(@"The signature (DKIM) could not be checked now: the key could not be looked up."));
+  } else if (gone != nil) {
+    // (told with the receiving server's results, below)
   } else if (perm != nil && perm.expired) {
     add(MLSafetyWarning, [NSString stringWithFormat:
         _(@"The signature of %@ (DKIM) had expired when the message arrived: it may be an old message sent again."), perm.domain]);
@@ -340,6 +346,38 @@ static NSString *firstLabel(NSString *domain)
     if (report.dkim == MLCheckNone && aligned == nil && failed == nil && other == nil && dk != nil &&
         mark(dk) != MLCheckUnknown && temp != nil)
       report.dkim = mark(dk);
+    // the key of the signature taken away since: the server's check when
+    // it arrived (only its own results: "pass" of another is not read
+    // here), for the same domain (header.d= or header.i=)
+    if (gone != nil && aligned == nil && failed == nil && other == nil && temp == nil) {
+      NSString *lower = [ar lowercaseString];
+      NSString *domain = [gone.domain lowercaseString];
+      NSUInteger at = 0;
+      while (!goneDecided && at < [lower length]) {
+        NSRange r = [lower rangeOfString:@"dkim=pass" options:0 range:NSMakeRange(at, [lower length] - at)];
+        if (r.location == NSNotFound) break;
+        NSRange end = [lower rangeOfString:@";" options:0 range:NSMakeRange(NSMaxRange(r), [lower length] - NSMaxRange(r))];
+        NSString *clause = [lower substringWithRange:NSMakeRange(NSMaxRange(r),
+                             (end.location == NSNotFound ? [lower length] : end.location) - NSMaxRange(r))];
+        for (NSString *w in [clause componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]) {
+          NSString *d = nil;
+          if ([w hasPrefix:@"header.d="]) d = [w substringFromIndex:9];
+          else if ([w hasPrefix:@"header.i="]) {
+            NSRange a = [w rangeOfString:@"@" options:NSBackwardsSearch];
+            if (a.location != NSNotFound) d = [w substringFromIndex:NSMaxRange(a)];
+          }
+          if ([d isEqualToString:domain]) goneDecided = YES;
+        }
+        at = NSMaxRange(r);
+      }
+      if (goneDecided) {
+        report.dkim = MLCheckPass;
+        if ([MLDKIM domain:gone.domain alignsWith:from]) report.signedBy = gone.domain;
+        add(MLSafetyGood, [NSString stringWithFormat:
+            _(@"The key of the signature of %@ (DKIM) has been taken away since (an old message): the receiving server (%@) checked it when it arrived (pass)."),
+            gone.domain, server]);
+      }
+    }
     if ([dmarc isEqualToString:@"fail"]) {
       add(MLSafetyDanger, [NSString stringWithFormat:
           _(@"The receiving server (%@) found that the sender's domain did not send it (DMARC fail)."), server]);
@@ -373,6 +411,12 @@ static NSString *firstLabel(NSString *domain)
       add(MLSafetyGood, [NSString stringWithFormat:
           _(@"The receiving server (%@) found that the sender's domain sent it (DMARC pass)."), server]);
     }
+  }
+
+  if (gone != nil && !goneDecided && aligned == nil && failed == nil && other == nil && temp == nil) {
+    add(MLSafetyWarning, [NSString stringWithFormat:
+        _(@"The key of the signature of %@ (DKIM) has been taken away: it cannot be checked now (an old message, perhaps)."),
+        gone.domain]);
   }
 
   // --- links ---

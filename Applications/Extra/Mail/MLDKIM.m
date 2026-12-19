@@ -467,12 +467,16 @@ static MLDKIMResult *verifyOne(MLField *sigField, NSArray *fields, NSData *body,
       break;
     }
   }
+  // (the body was found unchanged above; the senders change their keys
+  // and take the old ones away, so old messages end here)
   if (key == nil) {
     res.reason = @"no key";
+    res.keyGone = YES;
     return res;
   }
   if ([[key objectForKey:@"p"] length] == 0) {
     res.reason = @"key revoked";
+    res.keyGone = YES;
     return res;
   }
   NSString *k = [[key objectForKey:@"k"] lowercaseString] ?: @"rsa";

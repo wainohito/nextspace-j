@@ -200,3 +200,5 @@
 "The results of the checks (%@) were not written by the receiving server: not used." = "The results of the checks (%@) were not written by the receiving server: not used.";
 "Mail does not open this kind of link:\n%@" = "Mail does not open this kind of link:\n%@";
 "The signature of %@ (DKIM) had expired when the message arrived: it may be an old message sent again." = "The signature of %@ (DKIM) had expired when the message arrived: it may be an old message sent again.";
+"The key of the signature of %@ (DKIM) has been taken away since (an old message): the receiving server (%@) checked it when it arrived (pass)." = "The key of the signature of %@ (DKIM) has been taken away since (an old message): the receiving server (%@) checked it when it arrived (pass).";
+"The key of the signature of %@ (DKIM) has been taken away: it cannot be checked now (an old message, perhaps)." = "The key of the signature of %@ (DKIM) has been taken away: it cannot be checked now (an old message, perhaps).";

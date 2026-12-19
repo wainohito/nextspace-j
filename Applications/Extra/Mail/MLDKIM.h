@@ -21,6 +21,7 @@ typedef NS_ENUM(NSInteger, MLDKIMStatus) {
 @property (nonatomic, copy) NSString *reason;     // why it isn't a pass (English key)
 @property (nonatomic) BOOL partial;               // a pass for only the start of the body (l=)
 @property (nonatomic) BOOL subjectUnsigned;       // a pass that does not cover the Subject
+@property (nonatomic) BOOL keyGone;               // the key is no longer published (revoked or removed: an old message)
 @property (nonatomic) BOOL expired;               // a good signature, but its time (x=) was over when it arrived
 @end
 
