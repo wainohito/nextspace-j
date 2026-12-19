@@ -23,18 +23,26 @@ fi
 #----------------------------------------
 GIT_PKG_NAME=libs-base-base-${gnustep_base_version}
 
+# The source tree is patched once, when extracted.  A tree extracted by an
+# earlier build lacks the patches added or changed since: extract it again
+# when this script or the patches have changed.
+BASE_PATCHES=${PROJECT_DIR}/Libraries/gnustep
+BASE_STAMP=$(cat $0 ${BASE_PATCHES}/libs-base_*.patch | sha256sum | cut -d" " -f1)
+if [ -d ${BUILD_ROOT}/${GIT_PKG_NAME} ] &&
+   [ "$(cat ${BUILD_ROOT}/${GIT_PKG_NAME}/.nextspace-j-patches 2>/dev/null)" != "$BASE_STAMP" ]; then
+	echo "libs-base: the patches have changed; extracting the sources again"
+	rm -rf ${BUILD_ROOT}/${GIT_PKG_NAME}
+fi
 if [ ! -d ${BUILD_ROOT}/${GIT_PKG_NAME} ]; then
+	[ -s ${BUILD_ROOT}/${GIT_PKG_NAME}.tar.gz ] ||
 	curl -L https://github.com/gnustep/libs-base/archive/base-${gnustep_base_version}.tar.gz -o ${BUILD_ROOT}/${GIT_PKG_NAME}.tar.gz
 	cd ${BUILD_ROOT}
 	tar zxf ${GIT_PKG_NAME}.tar.gz || exit 1
-	cd ..
-fi
-# NEXTSPACE-J: Distributed Objects and gdomap on the loopback address only
-# (also into a source tree extracted by an earlier build)
-if [ ! -e ${BUILD_ROOT}/${GIT_PKG_NAME}/.nextspace-j-local-only ]; then
-	(cd ${BUILD_ROOT}/${GIT_PKG_NAME} &&
-	 patch -p1 < ${PROJECT_DIR}/Libraries/gnustep/libs-base_LocalOnly.patch &&
-	 touch .nextspace-j-local-only) || exit 1
+	cd ${GIT_PKG_NAME}
+	# NEXTSPACE-J: Distributed Objects and gdomap on the loopback address only
+	patch -p1 < ${BASE_PATCHES}/libs-base_LocalOnly.patch || exit 1
+	echo "$BASE_STAMP" > .nextspace-j-patches
+	cd ../..
 fi
 
 #----------------------------------------
