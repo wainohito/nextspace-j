@@ -132,9 +132,12 @@ static NSString *textOfPart(CWPart *p)
     }
     return;
   }
+  // no Content-Type: text/plain (RFC 2045 5.2; it was an attachment named
+  // "attachment", the message looked empty)
+  BOOL untyped = [[part contentType] length] == 0 && ![c isKindOfClass:[CWMessage class]];
   BOOL attached = [part contentDisposition] == PantomimeAttachmentDisposition ||
-                  ([[part filename] length] > 0 && ![part isMIMEType:@"text" subType:@"*"]);
-  if (!attached && [part isMIMEType:@"text" subType:@"plain"]) {
+                  ([[part filename] length] > 0 && !untyped && ![part isMIMEType:@"text" subType:@"*"]);
+  if (!attached && (untyped || [part isMIMEType:@"text" subType:@"plain"])) {
     NSString *t = textOfPart(part);
     if (t) {
       if ([_plain length] > 0 && !inAlternative) [_plain appendString:@"\n\n"];

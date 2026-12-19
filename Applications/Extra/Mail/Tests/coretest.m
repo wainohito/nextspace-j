@@ -22,7 +22,8 @@ int main(int argc, char **argv)
         printf("-- html as text (%lu remote images, %lu links):\n%s\n", (unsigned long)imgs, (unsigned long)[links count], [[a string] UTF8String]);
       }
       for (MLAttachment *a in m.attachments) printf("-- attachment %s %s %lu bytes\n", [a.filename UTF8String], [a.contentType UTF8String], (unsigned long)[a.data length]);
-      MLSafetyReport *r = [MLSafety reportOn:m dkim:[MLDKIM verifyMessage:d] links:links];
+      MLSafetyReport *r = [MLSafety reportOn:m dkim:[MLDKIM verifyMessage:d] links:links
+                                      receiver:getenv("NSJ_RECEIVER") ? [NSString stringWithUTF8String:getenv("NSJ_RECEIVER")] : nil];
       printf("** %s: %s\n", lv[r.level + 1], [r.summary UTF8String]);
       for (MLFinding *f in r.findings) printf("   [%s] %s\n", lv[f.level + 1], [f.text UTF8String]);
     }

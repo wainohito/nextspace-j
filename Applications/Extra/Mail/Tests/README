@@ -24,6 +24,12 @@ and the DKIM keys of the samples are found in the file named by
 
   NSJ_DKIM_KEYS=/var/tmp/mailtest/dkim-keys.txt
 
-(instead of the DNS). nettest ok | implicit | badpass | badhost: the
+(instead of the DNS). coretest takes the account's IMAP server from
+
+  NSJ_RECEIVER=imap.gmail.com
+
+(the results of the checks, Authentication-Results, are used only when
+written by its organization or by the server of the top Received: line). nettest ok | implicit | badpass | badhost: the
 whole round (STARTTLS / TLS for SMTP), a wrong password, a host name the
-certificate is not for (must fail).
+certificate is not for (must fail).  nettest folder F opens the folder
+F (a name with " or \, say).

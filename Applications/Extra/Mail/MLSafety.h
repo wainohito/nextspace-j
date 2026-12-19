@@ -47,6 +47,14 @@ typedef NS_ENUM(NSInteger, MLCheck) {
                          dkim: (NSArray *)dkim
                         links: (NSArray *)links;
 
+/** The same; receiver, the IMAP server of the account: the results of the
+    checks (Authentication-Results) are used only when written by its
+    organization or by the server of the top Received: line. */
++ (MLSafetyReport *) reportOn: (MLMessage *)message
+                         dkim: (NSArray *)dkim
+                        links: (NSArray *)links
+                     receiver: (NSString *)receiver;
+
 /** The links (http, https, www.) written in plain text. */
 + (NSArray *) URLsInText: (NSString *)text;
 

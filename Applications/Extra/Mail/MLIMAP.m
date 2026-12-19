@@ -191,7 +191,9 @@ static NSString *flatName(NSString *s)
   NSMutableString *m = [NSMutableString string];
   for (NSUInteger i = 0; i < [s length]; i++) {
     unichar c = [s characterAtIndex:i];
-    if (c == '/' || c == '.' || c == ' ' || c == '[' || c == ']') [m appendString:@"_"];
+    // (\\ too: a path separator for GNUstep, the cache of "a\\b" could
+    // not be made, and Mail stopped)
+    if (c == '/' || c == '\\' || c == '.' || c == ' ' || c == '[' || c == ']') [m appendString:@"_"];
     else [m appendString:[NSString stringWithCharacters:&c length:1]];
   }
   return m;

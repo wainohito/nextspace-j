@@ -84,6 +84,44 @@ static BOOL isIPAddress(NSString *host)
 }
 
 // what a lookalike domain imitates: amaz0n -> amazon, rnercari -> mercari
+/* The organizations whose servers may write the results of the checks of
+   a message read from the IMAP server imapHost: its own, the mail servers
+   of the same provider under another name (Gmail's mx.google.com), and the
+   server of the top Received: line (written by the server that received
+   the message, never by the sender; Gmail's has no name: "by 2002:a05:..."). */
+static NSSet *receiverOrgs(NSString *imapHost, NSArray *received)
+{
+  static NSDictionary *aliases;
+  if (aliases == nil)
+    aliases = @{
+      @"gmail.com": @[@"google.com"],
+      @"googlemail.com": @[@"google.com"],
+      @"me.com": @[@"icloud.com", @"apple.com"],
+      @"mac.com": @[@"icloud.com", @"apple.com"],
+      @"icloud.com": @[@"apple.com"],
+      @"fastmail.com": @[@"messagingengine.com"],
+    };
+  NSMutableSet *orgs = [NSMutableSet set];
+  NSString *o = org([imapHost lowercaseString]);
+  if (o != nil) {
+    [orgs addObject:o];
+    [orgs addObjectsFromArray:aliases[o] ?: @[]];
+  }
+  NSString *top = [[received firstObject] lowercaseString], *byHost = nil;
+  NSRange r = top ? [top rangeOfString:@"by "] : NSMakeRange(NSNotFound, 0);
+  while (r.location != NSNotFound && r.location > 0 &&
+         ![[NSCharacterSet whitespaceAndNewlineCharacterSet] characterIsMember:[top characterAtIndex:r.location - 1]])
+    r = [top rangeOfString:@"by " options:0 range:NSMakeRange(NSMaxRange(r), [top length] - NSMaxRange(r))];
+  if (r.location != NSNotFound) {
+    NSScanner *sc = [NSScanner scannerWithString:[top substringFromIndex:NSMaxRange(r)]];
+    [sc scanUpToCharactersFromSet:[NSCharacterSet characterSetWithCharactersInString:@" \t\r\n;()"] intoString:&byHost];
+    if (byHost != nil && [byHost rangeOfString:@"."].location != NSNotFound &&
+        !isIPAddress(byHost) && [byHost rangeOfString:@":"].location == NSNotFound && org(byHost) != nil)
+      [orgs addObject:org(byHost)];
+  }
+  return orgs;
+}
+
 static NSString *unconfused(NSString *label)
 {
   NSMutableString *s = [[label lowercaseString] mutableCopy];
@@ -135,6 +173,12 @@ static NSString *firstLabel(NSString *domain)
 }
 
 + (MLSafetyReport *) reportOn: (MLMessage *)m dkim: (NSArray *)dkim links: (NSArray *)links
+{
+  return [self reportOn:m dkim:dkim links:links receiver:nil];
+}
+
++ (MLSafetyReport *) reportOn: (MLMessage *)m dkim: (NSArray *)dkim links: (NSArray *)links
+                     receiver: (NSString *)receiver
 {
   NSMutableArray *findings = [NSMutableArray array];
   MLSafetyReport *report = [MLSafetyReport new];
@@ -293,25 +337,15 @@ static NSString *firstLabel(NSString *domain)
     // only the receiving server's: anyone can write this header, and when
     // the server adds none the sender's is the top one ("dmarc=pass" from
     // the sender made a forged mail look checked). Its name (authserv-id)
-    // must be of the domain of a server that received the message (the
-    // "by" of the top Received: lines, 3 for the hops inside the provider:
-    // Gmail's top one is "by 2002:a05:..."). (A sender who knows the
-    // receiver's server name can still write it: only a hint.)
+    // must be of the organization of the account's IMAP server or of the
+    // server of the top Received: line (see receiverOrgs: the Received:
+    // lines below the top one may be the sender's, it was the top 3). The
+    // receiving server removes the forged ones with its own name (RFC 8601
+    // 5), but not all do: only a hint.
     NSString *serverName = [[[server componentsSeparatedByCharactersInSet:
                                [NSCharacterSet whitespaceCharacterSet]] firstObject] lowercaseString];
-    BOOL byReceiver = NO;
-    NSArray *received = [m headerValues:@"Received"];
-    for (NSUInteger i = 0; i < [received count] && i < 3 && !byReceiver; i++) {
-      NSString *rcvd = [received[i] lowercaseString], *byHost = nil;
-      NSRange r = [rcvd rangeOfString:@"by "];
-      while (r.location != NSNotFound && r.location > 0 &&
-             ![[NSCharacterSet whitespaceAndNewlineCharacterSet] characterIsMember:[rcvd characterAtIndex:r.location - 1]])
-        r = [rcvd rangeOfString:@"by " options:0 range:NSMakeRange(NSMaxRange(r), [rcvd length] - NSMaxRange(r))];
-      if (r.location == NSNotFound) continue;
-      NSScanner *sc = [NSScanner scannerWithString:[rcvd substringFromIndex:NSMaxRange(r)]];
-      [sc scanUpToCharactersFromSet:[NSCharacterSet characterSetWithCharactersInString:@" \t\r\n;()"] intoString:&byHost];
-      if (byHost && serverName && sameOrg(serverName, byHost)) byReceiver = YES;
-    }
+    BOOL byReceiver = serverName != nil && org(serverName) != nil &&
+      [receiverOrgs(receiver, [m headerValues:@"Received"]) containsObject:org(serverName)];
     if (!byReceiver) {
       add(MLSafetyInfo, [NSString stringWithFormat:
           _(@"The results of the checks (%@) were not written by the receiving server: not used."), server]);

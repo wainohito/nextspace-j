@@ -3,6 +3,7 @@
 //   nettest ok        the whole round
 //   nettest badpass   a wrong password
 //   nettest badhost   a host the certificate isn't for (127.0.0.1)
+//   nettest folder F  opens the folder F (named with " or \\, say)
 #import <Foundation/Foundation.h>
 #import "MLAccount.h"
 #import "MLIMAP.h"
@@ -20,6 +21,7 @@
   int step;
   BOOL done;
   NSUInteger countBefore;
+  NSString *folder;   // nettest folder F
 }
 @end
 
@@ -31,12 +33,23 @@
   printf("folders:");
   for (NSString *f in i.folders) printf(" [%s=%s]", [f UTF8String], [[MLIMAP displayNameOfFolder:f] UTF8String]);
   printf("\n  trash=%s sent=%s\n", [[i trashFolder] UTF8String], [[i sentFolder] UTF8String]);
+  if (folder != nil && step == 0) {
+    step = 10;
+    // (after Pantomime is done with the LIST: opening a folder from its
+    // delegate call broke its queue)
+    [i performSelector:@selector(openFolder:) withObject:folder afterDelay:0];
+  }
 }
 - (void) imapMessagesChanged: (MLIMAP *)i
 {
   printf("messages in %s: %lu\n", [i.folderName UTF8String], (unsigned long)[i.messages count]);
+  if (step == 10 && [i.folderName isEqualToString:folder] && [i.messages count] > 0) {
+    for (CWIMAPMessage *m in i.messages) printf("   %s\n", [[m subject] UTF8String]);
+    done = YES;
+    return;
+  }
   if ([i.messages count] == 0) return;
-  if (step == 0) {
+  if (step == 0 && folder == nil) {
     step = 1;
     for (CWIMAPMessage *m in i.messages)
       printf("   uid %lu  %-30s  %s\n", (unsigned long)[m UID], [[[m from] stringValue] UTF8String], [[m subject] UTF8String]);
@@ -109,6 +122,7 @@ int main(int argc, char **argv)
     a.smtpSecurity = [mode isEqualToString:@"implicit"] ? MLSecurityTLS : MLSecuritySTARTTLS;
     [a setPassword:[mode isEqualToString:@"badpass"] ? @"wrong\"pass\\" : @"testpass"];
     t->acct = a;
+    if ([mode isEqualToString:@"folder"] && argc > 2) t->folder = [NSString stringWithUTF8String:argv[2]];
     t->imap = [[MLIMAP alloc] initWithAccount:a];
     t->imap.delegate = t;
     [t->imap connectAndOpen:nil];

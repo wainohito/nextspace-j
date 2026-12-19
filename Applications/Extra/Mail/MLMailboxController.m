@@ -777,7 +777,8 @@ static NSString *sizeString(NSUInteger n)
       if (!known) [links addObject:l];
     }
   }
-  MLSafetyReport *r = [MLSafety reportOn:mm dkim:[args objectAtIndex:1] links:links];
+  MLSafetyReport *r = [MLSafety reportOn:mm dkim:[args objectAtIndex:1] links:links
+                                  receiver:_account.imapHost];
   [_reports setObject:r forKey:key];
   if (_shown && [keyOf(_shown) isEqualToString:key]) {
     _showFindings = r.level >= MLSafetyWarning;
