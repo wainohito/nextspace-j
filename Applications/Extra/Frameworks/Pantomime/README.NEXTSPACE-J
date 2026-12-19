@@ -44,3 +44,6 @@ Security fixes (2026-12, from an audit of Mail):
 - CWSMTP: a CR alone in the message is made a line end (SMTP smuggling).
 - CWIMAPStore, CWIMAPFolder: folder names in commands with \ and "
   escaped, CR and LF taken out (-imapMailboxString).
+- CWIMAPMessage, CWIMAPStore: the whole message is fetched with its
+  INTERNALDATE (-internalDate: when the server received it, by the
+  server's clock), for Mail to check the time of DKIM signatures.

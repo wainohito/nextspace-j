@@ -199,7 +199,7 @@
 
   if (!_rawSource)
     {
-      [(CWIMAPStore *)[[self folder] store] sendCommand: IMAP_UID_FETCH_RFC822  info: nil  arguments: @"UID FETCH %u:%u RFC822", _UID, _UID];
+      [(CWIMAPStore *)[[self folder] store] sendCommand: IMAP_UID_FETCH_RFC822  info: nil  arguments: @"UID FETCH %u:%u (INTERNALDATE RFC822)", _UID, _UID];
     }
   
   return _rawSource;
@@ -213,6 +213,25 @@
 {
   [[self folder] setFlags: theFlags
 		 messages: [NSArray arrayWithObject: self]];
+}
+
+//
+// NEXTSPACE-J
+//
+- (NSCalendarDate *) internalDate
+{
+  return _internalDate;
+}
+
+- (void) setInternalDate: (NSCalendarDate *) theDate
+{
+  ASSIGN(_internalDate, theDate);
+}
+
+- (void) dealloc
+{
+  RELEASE(_internalDate);
+  [super dealloc];
 }
 
 @end

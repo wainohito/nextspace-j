@@ -39,6 +39,7 @@
   @private
     BOOL _headers_were_prefetched;
     NSUInteger _UID;
+    NSCalendarDate *_internalDate;
 }
 
 /*!
@@ -77,6 +78,17 @@
   @result The raw source of the message, nil if not yet fully fetched.
 */
 - (NSData *) rawSource;
+
+/*!
+  @method internalDate
+  @discussion NEXTSPACE-J: when the server received the message (its
+              INTERNALDATE, by the server's clock), read with the whole
+              message (-rawSource); nil before, or if the server did not
+              send it.
+  @result The date, or nil.
+*/
+- (NSCalendarDate *) internalDate;
+- (void) setInternalDate: (NSCalendarDate *) theDate;
 
 /*!
   @method setFlags:

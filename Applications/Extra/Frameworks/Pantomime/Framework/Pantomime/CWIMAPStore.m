@@ -43,11 +43,16 @@
 #import <Foundation/NSException.h>
 #import <Foundation/NSNotification.h>
 #import <Foundation/NSPathUtilities.h>
+#import <Foundation/NSTimeZone.h>
+#import <Foundation/NSCalendarDate.h>
 #import <Foundation/NSScanner.h>
 #import <Foundation/NSValue.h>
 
 #include <ctype.h>
 #include <stdio.h>
+#include <strings.h>
+
+static NSCalendarDate *nsj_internal_date(NSString *theLine);   // NEXTSPACE-J
 
 //
 // Some static variables used to enhance the performance.
@@ -2210,6 +2215,20 @@ static inline int has_literal(char *buf, unsigned c)
       //
       else if ([aWord caseInsensitiveCompare: @"RFC822"] == NSOrderedSame)
 	{
+	  // NEXTSPACE-J: INTERNALDATE, before or after the message (in the
+	  // response lines, not in the message: a message holding the words
+	  // is not read)
+	  if ([aMutableArray count] > 0)
+	    {
+	      NSCalendarDate *d;
+
+	      d = nsj_internal_date([[aMutableArray objectAtIndex: 0] asciiString]);
+	      if (d == nil && [aMutableArray count] > 1)
+		{
+		  d = nsj_internal_date([[aMutableArray lastObject] asciiString]);
+		}
+	      [(CWIMAPMessage *)aMessage setInternalDate: d];
+	    }
 	  [[_currentQueueObject->info objectForKey: @"NSData"] replaceCRLFWithLF];
 	  [aMessage setRawSource: [_currentQueueObject->info objectForKey: @"NSData"]];
 	  POST_NOTIFICATION(PantomimeMessageFetchCompleted, self, [NSDictionary dictionaryWithObject: aMessage  forKey: @"Message"]);
@@ -2240,6 +2259,40 @@ static inline int has_literal(char *buf, unsigned c)
   RELEASE(aMutableArray);
 }
 
+
+//
+// NEXTSPACE-J: INTERNALDATE "17-Jul-1996 02:44:25 -0700" in a FETCH
+// response line, or nil (read by hand: month names do not depend on the
+// locale)
+//
+static NSCalendarDate *nsj_internal_date(NSString *theLine)
+{
+  static const char *months[] = {"jan", "feb", "mar", "apr", "may", "jun",
+				 "jul", "aug", "sep", "oct", "nov", "dec"};
+  int day, year, hour, minute, second, month;
+  char mon[4], sign;
+  unsigned zone;
+  NSRange r;
+  NSInteger offset;
+
+  if (theLine == nil) return nil;
+  r = [theLine rangeOfString: @"INTERNALDATE \""  options: NSCaseInsensitiveSearch];
+  if (r.location == NSNotFound) return nil;
+  if (sscanf([[theLine substringFromIndex: NSMaxRange(r)] UTF8String], " %2d-%3[A-Za-z]-%4d %2d:%2d:%2d %c%4u",
+	     &day, mon, &year, &hour, &minute, &second, &sign, &zone) != 8)
+    return nil;
+  for (month = 0; month < 12; month++)
+    {
+      if (strcasecmp(mon, months[month]) == 0) break;
+    }
+  if (month == 12 || day < 1 || day > 31 || year < 1970 || year > 9999 || hour > 23 ||
+      minute > 59 || second > 60 || (sign != '+' && sign != '-') || zone % 100 > 59 || zone > 1400)
+    return nil;
+  offset = ((zone / 100) * 3600 + (zone % 100) * 60) * (sign == '-' ? -1 : 1);
+  return [NSCalendarDate dateWithYear: year  month: month + 1  day: day
+			 hour: hour  minute: minute  second: (second > 59 ? 59 : second)
+			 timeZone: [NSTimeZone timeZoneForSecondsFromGMT: offset]];
+}
 
 //
 // This command parses the result of a LIST command. See 7.2.2 for the complete
