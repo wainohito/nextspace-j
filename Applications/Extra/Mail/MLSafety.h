@@ -16,6 +16,14 @@ typedef NS_ENUM(NSInteger, MLSafetyLevel) {
   MLSafetyDanger = 2
 };
 
+/** One check of the sender (SPF, DKIM, DMARC) as a mark. */
+typedef NS_ENUM(NSInteger, MLCheck) {
+  MLCheckUnknown = 0,  // not known (no result from the receiving server)
+  MLCheckPass,         // green
+  MLCheckNone,         // yellow: none, neutral, softfail, an error, a signature of another domain
+  MLCheckFail          // red
+};
+
 @interface MLFinding : NSObject
 @property (nonatomic) MLSafetyLevel level;
 @property (nonatomic, copy) NSString *text;     // localized
@@ -26,6 +34,9 @@ typedef NS_ENUM(NSInteger, MLSafetyLevel) {
 @property (nonatomic, copy) NSString *summary;  // one line, localized
 @property (nonatomic, strong) NSArray *findings;
 @property (nonatomic, copy) NSString *signedBy; // the domain of a good DKIM signature aligned with From
+@property (nonatomic) MLCheck spf;    // the receiving server's (Authentication-Results)
+@property (nonatomic) MLCheck dkim;   // checked here (the receiving server's if none)
+@property (nonatomic) MLCheck dmarc;  // the receiving server's
 @end
 
 @interface MLSafety : NSObject

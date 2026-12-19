@@ -247,6 +247,8 @@ static NSString *firstLabel(NSString *domain)
     add(MLSafetyInfo, _(@"No signature (DKIM)."));
   }
 
+  report.dkim = aligned ? MLCheckPass : failed ? MLCheckFail : MLCheckNone;
+
   // a known name with an address that isn't theirs (only a warning when the
   // sender's own domain signed it: "Apple Valley Farm" may be real)
   if (brandName != nil && from != nil) {
@@ -268,6 +270,18 @@ static NSString *firstLabel(NSString *domain)
       return v;
     };
     NSString *dmarc = result(@"dmarc"), *spf = result(@"spf"), *dk = result(@"dkim");
+    MLCheck (^mark)(NSString *) = ^MLCheck(NSString *v) {
+      if (v == nil) return MLCheckUnknown;
+      if ([v isEqualToString:@"pass"]) return MLCheckPass;
+      if ([v isEqualToString:@"fail"]) return MLCheckFail;
+      return MLCheckNone;
+    };
+    report.spf = mark(spf);
+    report.dmarc = mark(dmarc);
+    // no signature checked here (none, or no DNS): the server's word
+    if (report.dkim == MLCheckNone && aligned == nil && failed == nil && other == nil && dk != nil &&
+        mark(dk) != MLCheckUnknown && temp != nil)
+      report.dkim = mark(dk);
     if ([dmarc isEqualToString:@"fail"]) {
       add(MLSafetyDanger, [NSString stringWithFormat:
           _(@"The receiving server (%@) found that the sender's domain did not send it (DMARC fail)."), server]);

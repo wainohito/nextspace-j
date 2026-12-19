@@ -40,7 +40,10 @@ static NSRect visibleScreen(void)
   NSString *_text;
   MLSafetyLevel _level;
   BOOL _blank;
+  MLCheck _checks[3];   // SPF, DKIM, DMARC
+  BOOL _showChecks;
 }
+- (void) setChecks: (MLSafetyReport *)report;
 @property (nonatomic, weak) id target;
 @property (nonatomic) SEL action;
 - (void) setText: (NSString *)text level: (MLSafetyLevel)level;
@@ -57,9 +60,19 @@ static NSRect visibleScreen(void)
   [self setNeedsDisplay:YES];
 }
 
+- (void) setChecks: (MLSafetyReport *)r
+{
+  _showChecks = r != nil;
+  _checks[0] = r.spf;
+  _checks[1] = r.dkim;
+  _checks[2] = r.dmarc;
+  [self setNeedsDisplay:YES];
+}
+
 - (void) clear
 {
   _blank = YES;
+  _showChecks = NO;
   [self setNeedsDisplay:YES];
 }
 
@@ -124,7 +137,36 @@ static NSRect visibleScreen(void)
     }
     x += d + 6;
   }
-  [s drawInRect:NSMakeRect(x, floor((h - sz.height) / 2), NSWidth(b) - x - 8, sz.height)
+  // SPF, DKIM, DMARC at the right: green pass, yellow none, red fail
+  CGFloat right = NSWidth(b) - 6;
+  if (_showChecks) {
+    NSArray *names = @[@"SPF", @"DKIM", @"DMARC"];
+    NSDictionary *ba = @{NSFontAttributeName: [NSFont boldSystemFontOfSize:9]};
+    for (int k = 2; k >= 0; k--) {
+      NSString *t = names[k];
+      NSSize ts = [t sizeWithAttributes:ba];
+      CGFloat bw = ts.width + 10, bh = MIN(h - 6, ts.height + 4);
+      NSRect r = NSMakeRect(right - bw, floor((h - bh) / 2), bw, bh);
+      NSColor *fill, *ink = [NSColor blackColor];
+      switch (_checks[k]) {
+      case MLCheckPass: fill = [NSColor colorWithCalibratedRed:0.20 green:0.62 blue:0.25 alpha:1]; ink = [NSColor whiteColor]; break;
+      case MLCheckFail: fill = [NSColor colorWithCalibratedRed:0.80 green:0.10 blue:0.10 alpha:1]; ink = [NSColor whiteColor]; break;
+      case MLCheckNone: fill = [NSColor colorWithCalibratedRed:1.0 green:0.82 blue:0.20 alpha:1]; break;
+      default: fill = [NSColor colorWithCalibratedWhite:0.75 alpha:1]; ink = [NSColor darkGrayColor]; break;
+      }
+      NSBezierPath *p = [NSBezierPath bezierPathWithRoundedRect:r xRadius:3 yRadius:3];
+      [fill set];
+      [p fill];
+      [[NSColor colorWithCalibratedWhite:0.2 alpha:1] set];
+      [p setLineWidth:1];
+      [p stroke];
+      NSMutableDictionary *ta = [ba mutableCopy];
+      [ta setObject:ink forKey:NSForegroundColorAttributeName];
+      [t drawAtPoint:NSMakePoint(NSMinX(r) + 5, NSMinY(r) + (bh - ts.height) / 2) withAttributes:ta];
+      right = NSMinX(r) - 4;
+    }
+  }
+  [s drawInRect:NSMakeRect(x, floor((h - sz.height) / 2), right - x - 4, sz.height)
  withAttributes:a];
 }
 
@@ -713,6 +755,7 @@ static NSString *addressLine(NSString *name, NSString *address)
                                                    : _(@"  (click for the details)")];
     }
     [_banner setText:t level:report.level];
+    [_banner setChecks:report];
     if (_showFindings && [report.findings count]) {
       for (MLFinding *f in report.findings) {
         NSColor *c = f.level == MLSafetyDanger ? [NSColor colorWithCalibratedRed:0.75 green:0.05 blue:0.05 alpha:1]
