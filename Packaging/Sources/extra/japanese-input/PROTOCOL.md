@@ -108,6 +108,10 @@ No distributed notifications: datagrams on UNIX sockets in
     menu.sock               (the tray)   STATE <TAB> pid <TAB> enabled <TAB> active <TAB> name [<TAB> engine]
     gnustep-<pid>.sock      (an app)     ENABLE <TAB> 0|1,  QUERY
     gtk-<pid>.sock          (an app)     the same
+    qt-<pid>.sock           (an app)     the same
+
+The tray, when it starts, sends QUERY to every app socket (the app in
+front answers with STATE) and removes those no one reads.
 
 The engine is the Engine setting (~/Library/Preferences/
 org.nextbsd.NBInputMethod.plist): the input methods read it again before
