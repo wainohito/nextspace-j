@@ -65,13 +65,42 @@ NSDictionary* normalAttributes;
   [emptyAttrStr release];
 }
 
+// NEXTSPACE-J: characters the usual (CJK) fonts lack: IPA, spacing
+// modifier letters, combining marks, phonetic extensions
+static BOOL isPhonetic(unichar c)
+{
+  return (c >= 0x0250 && c <= 0x036F) || (c >= 0x1D00 && c <= 0x1DBF);
+}
+
 -(void) writeString: (NSString*) aString
         attributes: (NSDictionary*) attributes
 {
-  NSAttributedString* attrStr =
-    [[NSAttributedString alloc]
+  NSMutableAttributedString* attrStr =
+    [[NSMutableAttributedString alloc]
       initWithString: aString
       attributes: attributes];
+  NSUInteger len = [aString length];
+  NSUInteger i = 0;
+
+  // GNUstep doesn't fall back to another font for a missing character:
+  // show pronunciations (/ˈæp.əl/) in DejaVu Sans Mono, which has them
+  while (i < len) {
+    if (isPhonetic([aString characterAtIndex: i])) {
+      NSUInteger start = i;
+      NSFont* font = [attributes objectForKey: NSFontAttributeName];
+      NSFont* ipa = [NSFont fontWithName: @"DejaVuSansMono"
+                                    size: font ? [font pointSize] : 10];
+      while (i < len && isPhonetic([aString characterAtIndex: i])) {
+        i++;
+      }
+      if (ipa != nil) {
+        [attrStr addAttribute: NSFontAttributeName value: ipa
+                        range: NSMakeRange(start, i - start)];
+      }
+    } else {
+      i++;
+    }
+  }
   [[searchResultView textStorage] appendAttributedString: attrStr];
   [attrStr release];
   

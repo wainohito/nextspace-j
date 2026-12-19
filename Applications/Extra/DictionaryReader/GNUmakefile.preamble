@@ -1,1 +1,2 @@
 # Preamble Definitions
+ADDITIONAL_GUI_LIBS += -lz

@@ -26,3 +26,6 @@
 "rescanning dictionaries..." = "\U8F9E\U66F8\U3092\U63A2\U3057\U3066\U3044\U307E\U3059...";
 "searching %@..." = "%@ \U3092\U691C\U7D22\U4E2D...";
 "searching..." = "\U691C\U7D22\U4E2D...";
+
+/* NEXTSPACE-J: headwords that begin with the word looked up */
+"Words beginning with it: %@" = "これで始まる見出し語: %@";

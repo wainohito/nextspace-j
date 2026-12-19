@@ -20,16 +20,15 @@
 #import <Foundation/Foundation.h>
 #import "DefinitionWriter.h"
 #import "DictionaryHandle.h"
+#import "DictData.h"
 
 @interface LocalDictionary : DictionaryHandle
 {
 @private
   
-  // the handle for the dictionary file
-  NSFileHandle* dictHandle;
-  
-  // the ranges of the articles
-  NSDictionary* ranges;
+  // the dictionary text and its index (NEXTSPACE-J: read as needed)
+  DictData* dictData;
+  DictIndex* dictIndex;
   
   NSString* indexFile;
   NSString* dictFile;
@@ -38,7 +37,6 @@
   id<DefinitionWriter> defWriter;
   
   BOOL opened;
-  BOOL usesUTF8;
 }
 
 // INITIALISATION

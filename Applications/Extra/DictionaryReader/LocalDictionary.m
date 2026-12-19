@@ -20,54 +20,6 @@
 #import <Foundation/Foundation.h>
 
 #import "LocalDictionary.h"
-#import "NSScanner+Base64Encoding.h"
-
-
-
-/**
- * A class that just encapsulates two integer ranges.
- * Needed for storing ranges in a NSDictionary.
- */
-@interface BigRange : NSObject
-{
-  unsigned long long fromIndex;
-  unsigned long long length;
-}
-
-+ (id)rangeFrom: (unsigned long long)aFromIndex
-	 length: (unsigned long long)aToIndex;
-
-- (unsigned long long)fromIndex;
-- (unsigned long long)length;
-@end
-
-
-// ---------------------------
-
-@implementation BigRange
-
-+ (id)rangeFrom: (unsigned long long)aFromIndex
-	 length: (unsigned long long)aLength
-{
-  BigRange* instance = [[BigRange alloc] init];
-  if (instance != nil) {
-    instance->fromIndex = aFromIndex;
-    instance->length    = aLength;
-  }
-  return [instance autorelease];
-}
-
-- (unsigned long long)fromIndex
-{
-  return fromIndex;
-}
-
-- (unsigned long long)length
-{
-  return length;
-}
-
-@end
 
 
 
@@ -84,7 +36,6 @@
 static NSMutableDictionary* existingDictionaries;
 
 
-#warning FIXME: dealloc is missing
 @implementation LocalDictionary
 
 
@@ -134,7 +85,6 @@ static NSMutableDictionary* existingDictionaries;
   
   anIndexFile = [mainBundle pathForResource: baseName ofType: @"index"];
   aDictFile = [mainBundle pathForResource: baseName ofType: @"dict"];
-#warning TODO Add support for gz compressed files here
   
   NSAssert1(anIndexFile != nil,
 	    @"Index resource %@ not found",
@@ -248,7 +198,9 @@ static NSMutableDictionary* existingDictionaries;
   
   [defWriter writeLine: @"\nDatabase information"];
   
-  [self definitionFor: @"00-database-info"];
+  // newer dictfmt writes the key without hyphens
+  [self definitionFor: ([[dictIndex rangesForWord: @"00-database-info"] count] > 0)
+			 ? @"00-database-info" : @"00databaseinfo"];
 }
 
 /**
@@ -257,18 +209,29 @@ static NSMutableDictionary* existingDictionaries;
  */
 -(void) definitionFor: (NSString*) aWord
 {
-  NSString* entry = [self _getEntryFor: aWord];
-  
-  if (entry != nil) {
-    
+  NSArray* entries = [self _entriesFor: aWord];
+
+  if ([entries count] > 0) {
     [defWriter writeHeadline:
-		 [NSString stringWithFormat: _(@"From %@ (local):"), fullName]];
-    
-    [defWriter writeLine: entry];
-    
+		 [NSString stringWithFormat: _(@"From %@ (local):"), [self description]]];
+    for (NSString* entry in entries) {
+      [defWriter writeLine: entry];
+    }
   } else {
-    [defWriter writeHeadline:
-		 [NSString stringWithFormat: _(@"No results from %@"), self]];
+    // NEXTSPACE-J: offer the headwords that begin with the word
+    NSArray* words = [dictIndex wordsWithPrefix: aWord max: 12];
+
+    if ([words count] > 0) {
+      NSMutableArray* links = [NSMutableArray array];
+      for (NSString* w in words) {
+        [links addObject: [NSString stringWithFormat: @"{%@}", w]];
+      }
+      [defWriter writeHeadline:
+		   [NSString stringWithFormat: _(@"No results from %@"), [self description]]];
+      [defWriter writeLine:
+		   [NSString stringWithFormat: _(@"Words beginning with it: %@"),
+			     [links componentsJoinedByString: @", "]]];
+    }
   }
 }
 
@@ -286,48 +249,76 @@ static NSMutableDictionary* existingDictionaries;
 }
 
 
+// the text of an entry: UTF-8, else ISO Latin 1 (older databases)
+-(NSString*) _stringFromData: (NSData*) data
+{
+  NSString* s = [[NSString alloc] initWithData: data
+                                      encoding: NSUTF8StringEncoding];
+  if (s == nil) {
+    s = [[NSString alloc] initWithData: data
+                              encoding: NSISOLatin1StringEncoding];
+  }
+  return AUTORELEASE(s);
+}
+
+/**
+ * Returns the entries for aWord (all of them: a headword can have more
+ * than one), as strings.
+ */
+-(NSArray*) _entriesFor: (NSString*) aWord
+{
+  NSMutableArray* entries = [NSMutableArray array];
+  NSArray* ranges;
+
+  NSAssert1(dictData != nil, @"Dictionary file %@ not opened!", dictFile);
+  ranges = [dictIndex rangesForWord: aWord];
+  if ([ranges count] == 0 && [aWord rangeOfString: @"-"].location != NSNotFound) {
+    // try without -
+    ranges = [dictIndex rangesForWord:
+		      [aWord stringByReplacingOccurrencesOfString: @"-" withString: @""]];
+  }
+  for (NSValue* v in ranges) {
+    NSRange r = [v rangeValue];
+    NSData* data = [dictData dataAtOffset: r.location length: r.length];
+    NSString* entry = (data != nil) ? [self _stringFromData: data] : nil;
+
+    if (entry != nil) {
+      [entries addObject: entry];
+    }
+  }
+  return entries;
+}
+
 /**
  * Returns a dictionary entry from the file as a string. If not present,
  * nil is returned.
  */
 -(NSString*) _getEntryFor: (NSString*) aWord
 {
-  NSAssert1(dictHandle != nil, @"Dictionary file %@ not opened!", dictFile);
-  aWord = [aWord capitalizedString];
-  
-  // get range of entry
-  BigRange* range = [ranges objectForKey: aWord];
+  NSArray* entries = [self _entriesFor: aWord];
 
-  if (range == nil) {
-    //try without -
-    aWord = [aWord stringByReplacingOccurrencesOfString:@"-" withString:@""];
-    range = [ranges objectForKey: aWord];
-  }
-  
-  if (range == nil) {
-    //NSLog(@"range not found for %@", aWord);
-    return nil;
-  }
-  
-  // seek there
-  [dictHandle seekToFileOffset: [range fromIndex]];
-  
-  // retrieve entry as data
-  NSData* data = [dictHandle readDataOfLength: [range length]];
-  
-  // convert it to a string
-  if (usesUTF8) {
-    NSString* entry = [[NSString alloc] initWithData: data
-				            encoding: NSUTF8StringEncoding];
-    return AUTORELEASE(entry);
-  }
-  else {
-    NSString* entry = [[NSString alloc] initWithData: data
-				            encoding: NSASCIIStringEncoding];
-    return AUTORELEASE(entry);
-  }
+  return ([entries count] > 0) ? [entries objectAtIndex: 0] : nil;
 }
 
+// the name of the database: its 00-database-short entry (written
+// 00databaseshort by newer dictfmt), less the line with the key
+-(NSString*) _shortName
+{
+  NSString* entry = [self _getEntryFor: @"00-database-short"];
+
+  if (entry == nil) {
+    entry = [self _getEntryFor: @"00databaseshort"];
+  }
+  for (NSString* line in [entry componentsSeparatedByString: @"\n"]) {
+    line = [line stringByTrimmingCharactersInSet:
+		   [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if ([line length] > 0 && ![line hasPrefix: @"00-database"]
+        && ![line hasPrefix: @"00database"]) {
+      return line;
+    }
+  }
+  return nil;
+}
 
 
 // SETTING UP THE CONNECTION
@@ -336,105 +327,29 @@ static NSMutableDictionary* existingDictionaries;
  * Opens the dictionary handle. Needs to be done before asking for
  * definitions.
  *
- * Reads the dictionary index from the file system and opens the
- * dictionary database file handle.
+ * NEXTSPACE-J: the index is searched in place (mapped), and the dictionary
+ * text is read as needed (dictzip chunk by chunk), so that a large
+ * dictionary opens at once.
  */
 -(void)open
 {
-  NSString* indexStr;
-  NSScanner* indexScanner;
-  
+  NSString* name;
+
   if (opened == YES)
     return;
-  
-  indexStr = [NSString stringWithContentsOfFile: indexFile];
-  
-  NSAssert1(indexStr != nil, @"Index file %@ could not be opened!", indexFile);
-  
-  indexScanner = [NSScanner scannerWithString: indexStr];
-  
-  NSString* word = nil;
-  unsigned long long fromLocation;
-  unsigned long long length;
-  NSMutableDictionary* dict;
-  BOOL rv = NO;
-  
-  dict = [NSMutableDictionary dictionary];
-  
-  while ([indexScanner scanUpToString: @"\t" intoString: &word] == YES) {
-    // wow, we scanned a word! :-)
-    
-    // consume first tab
-    [indexScanner scanString: @"\t" intoString: NULL];
-    
-    // scan the start location of the dictionary entry
-    rv = [indexScanner scanBase64Int: &fromLocation];
-    if (!rv)
-      NSLog(@"problem decoding fromLocation");
-    
-    // consume second tab
-    [indexScanner scanString: @"\t" intoString: NULL];
-    
-    // scan the length of the dictionary entry
-    rv = [indexScanner scanBase64Int: &length];
-    if (!rv)
-      NSLog(@"problem decoding length");
-    
-    // scan newline
-    [indexScanner scanString: @"\n" intoString: NULL];
-    
-    // save entry in index -------------------------------------------
-    [dict setObject: [BigRange rangeFrom: fromLocation length: length]
-	  forKey: [word capitalizedString]];
-    //NSLog(@"[%@] %d %d", word, fromLocation, length);
-  }
-  
-  ASSIGN(ranges, [NSDictionary dictionaryWithDictionary: dict]);
-  NSAssert1(ranges != nil,
-	    @"Couldn't generate dictionary index from %@", indexFile);
-  
-  ASSIGN(dictHandle, [NSFileHandle fileHandleForReadingAtPath: dictFile]);
-  NSAssert1(dictHandle != nil,
-	    @"Couldn't open the file handle for %@", dictFile);
-#ifdef GNUSTEP
-  // Enable on-the-fly Gunzipping if needed
-  if ([dictFile hasSuffix: @".dz"]) {
-      NSAssert([dictHandle useCompression] == YES,
-          @"Using compression failed, please enable zlib support when compiling GNUstep!"
-      );
-  }
-#endif // GNUSTEP
-  
-  // Retrieve full name of database! ------------
-  NSString*  name = [self _getEntryFor: @"00-database-short"];
 
-  NSScanner* scanner = [NSScanner scannerWithString: name];
-  //NSLog(@"name [%@]", name);
-  
-  // consume first line (don't need it, it reads 00-database-short. ;-))
-  [scanner scanUpToString: @"\n" intoString: NULL];
-  
-  // consume newline
-  [scanner scanString: @"\n" intoString: NULL];
-  
-  // consume first few whitespaces
-  [scanner scanCharactersFromSet: [NSCharacterSet whitespaceCharacterSet]
-	   intoString: NULL];
-  
-  // get the name itself
-  [scanner scanUpToString: @"\n"
-	   intoString: &name];
-  
-  // assign it
-  ASSIGN(fullName, name);
-  
-  // check if it is UTF8
-  NSString*  isutf8 = [self _getEntryFor: @"00-database-utf8"];
-  
-  if (isutf8) {
-    usesUTF8 = YES;
+  dictIndex = [[DictIndex alloc] initWithPath: indexFile];
+  NSAssert1(dictIndex != nil, @"Index file %@ could not be opened!", indexFile);
+
+  dictData = [[DictData alloc] initWithPath: dictFile];
+  NSAssert1(dictData != nil,
+	    @"Couldn't open the file handle for %@", dictFile);
+
+  name = [self _shortName];
+  if (name != nil) {
+    ASSIGN(fullName, name);
   }
-  
+
   // that's it, we've opened the database!
   opened = YES;
 }
@@ -445,10 +360,19 @@ static NSMutableDictionary* existingDictionaries;
  */
 -(void)close
 {
-  [dictHandle closeFile];
-  DESTROY(dictHandle);
-  DESTROY(ranges);
+  DESTROY(dictData);
+  DESTROY(dictIndex);
   opened = NO;
+}
+
+-(void) dealloc
+{
+  [self close];
+  DESTROY(indexFile);
+  DESTROY(dictFile);
+  DESTROY(fullName);
+  DESTROY(defWriter);
+  [super dealloc];
 }
 
 /**
@@ -490,7 +414,10 @@ static NSMutableDictionary* existingDictionaries;
 -(NSString*) description
 {
   if (fullName == nil) {
-    return [dictFile lastPathComponent]; // e.g. jargon.dict
+    // e.g. jargon, freedict-eng-jpn
+    NSString* base = [dictFile lastPathComponent];
+    if ([base hasSuffix: @".dz"]) base = [base stringByDeletingPathExtension];
+    return [base stringByDeletingPathExtension];
   } else {
     return fullName;
   }

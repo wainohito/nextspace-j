@@ -221,6 +221,7 @@ TRAY_DEPS="
 "
 # Applications/Extra (gs-desktop apps, PDFKit, TerminalKit, WebBrowser)
 EXTRA_APPS_BUILD_DEPS="
+    zlib1g-dev
     libxtst-dev
     libsdl2-dev
     libvncserver-dev
@@ -230,6 +231,10 @@ EXTRA_APPS_BUILD_DEPS="
     libfontconfig-dev
 "
 EXTRA_APPS_RUN_DEPS="
+    dict-gcide
+    dict-wn
+    dict-freedict-eng-jpn
+    dict-freedict-jpn-eng
     vlc-bin
     vlc-plugin-base
     vlc-plugin-video-output

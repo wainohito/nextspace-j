@@ -31,6 +31,7 @@ NSString+DictLineParsing.m \
 DictionaryHandle.m \
 NSScanner+Base64Encoding.m \
 LocalDictionary.m \
+DictData.m \
 Preferences.m \
 main.m \
 
@@ -48,6 +49,7 @@ DefintionWriter.h \
 DictionaryHandle.h \
 NSScanner+Base64Encoding.h \
 LocalDictionary.h \
+DictData.h \
 Preferences.h \
 
 

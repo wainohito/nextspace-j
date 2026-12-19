@@ -1,6 +1,6 @@
 <document>
 <section name="概要">
-辞書 (Dictionary) は、英単語の意味を調べるアプリです。インターネット上の辞書サーバー (DICT プロトコル、既定は dict.org) や、手元に置いた dictd 形式の辞書ファイルを引き、見つかった説明をまとめて表示します。説明の中の青い語をクリックすると、その語をさらに調べられます。<br><br>
+辞書 (Dictionary) は、英語と日本語の語を調べるアプリです。NEXTSPACE-J には自由に使える辞書が入っていて、ネットワークなしで英和・和英・英英を引けます。手元の dictd 形式の辞書ファイルと、インターネット上の辞書サーバー (DICT プロトコル、既定は dict.org) を引き、見つかった説明をまとめて表示します。説明の中の青い語をクリックすると、その語をさらに調べられます。<br><br>
 出自: DictionaryReader 0.2 (Günther Noack 作、2006 年。Yen-Ju Chen、Chris B. Vetter が協力)。GNU General Public License。
 </section>
 <section name="画面の見かた">
@@ -10,7 +10,7 @@
 <li><b>検索欄</b>: 調べる語を入力します。</li>
 <li><b>辞書のポップアップ</b>: 引く辞書を選びます。既定の「有効なすべての辞書」は、有効にした辞書をすべて引きます。その下には有効な辞書が並び、選ぶとその辞書だけを引きます。検索欄に語があれば、選んだときにその辞書で引き直します。</li>
 <li><b>虫めがねのボタン</b>: 検索を実行します。</li>
-<li><b>結果欄</b>: 辞書ごとに「(辞書名) より:」の見出しを付けて説明を表示します。青い語は相互参照で、クリックするとその語を調べます。</li>
+<li><b>結果欄</b>: 辞書ごとに「(辞書名) より:」の見出しを付けて説明を表示します。同じ見出し語が複数あるときは、すべて表示します。青い語は相互参照で、クリックするとその語を調べます。見つからなかった辞書では、その語で始まる見出し語 (最大 12 語) を青い語で示します (綴りの途中までで引けます)。</li>
 </ul>
 <b>環境設定</b> パネル (<b>情報 &gt; 環境設定...</b>)<br>
 「利用可能な辞書」の一覧で、各辞書の「有効」「名前」「場所」を確認できます。
@@ -24,7 +24,7 @@
 </section>
 <section name="基本的な使い方">
 <ol>
-<li>検索欄に英単語 (例: hacker) を入力し、Return キーを押すか虫めがねのボタンを押します。</li>
+<li>検索欄に語 (例: apple、りんご、林檎) を入力し、Return キーを押すか虫めがねのボタンを押します。英語の大文字・小文字は区別しません。</li>
 <li>状態欄に「検索中...」と出ている間は辞書を検索中です。結果が下の欄に表示されます。</li>
 <li>説明の中の青い語をクリックすると、その語の説明に移ります。← で前の語に戻れます。</li>
 </ol>
@@ -40,7 +40,7 @@
 </ul>
 </section>
 <section name="辞書を増やすには">
-Debian の dictd 形式の辞書パッケージ (例: dict-gcide、dict-wn、dict-jargon) を入れると <code>/usr/share/dictd</code> に辞書ファイル (<code>.dict.dz</code> と <code>.index</code>) が置かれます。環境設定の <b>再検出</b> を押すと一覧に加わり、ネットワークなしで引けるようになります (この手順は NEXTSPACE-J ではまだ確かめていません)。自分で入手した辞書ファイルは <code>~/Library/DictionaryReader/Dictionaries</code> に置いてください。
+NEXTSPACE-J (nextspace-j-extra) には次の辞書が入ります。どれも自由に使える辞書です。<ul><li><b>FreeDict 英日</b> (dict-freedict-eng-jpn): Wiktionary から作った英和辞書。CC BY-SA 3.0。</li><li><b>FreeDict 日英</b> (dict-freedict-jpn-eng): JMdict (EDRDG) から作った和英辞書。かな・漢字のどちらでも引けます。CC BY-SA。</li><li><b>WordNet 3.0</b> (dict-wn): プリンストン大学の英語シソーラス。同義語が青い語で示されます。</li><li><b>GCIDE</b> (dict-gcide): 1913 年版 Webster をもとにした英英辞典。GPL。</li></ul>ほかの dictd 形式の辞書パッケージ (例: dict-jargon、dict-freedict-eng-deu) を入れると <code>/usr/share/dictd</code> に辞書ファイル (<code>.dict.dz</code> と <code>.index</code>) が置かれます。環境設定の <b>再検出</b> を押すと一覧に加わります。自分で入手した辞書ファイルは <code>~/Library/DictionaryReader/Dictionaries</code> に置いてください。
 </section>
 <section name="設定とファイル">
 <ul>
@@ -52,8 +52,9 @@ Debian の dictd 形式の辞書パッケージ (例: dict-gcide、dict-wn、dic
 </section>
 <section name="既知の問題と注意">
 <ul>
-<li>英語の辞書を引くためのアプリで、日本語の語は調べられません (対応する辞書がありません)。</li>
-<li>初期設定ではインターネット上の dict.org を使います。ネットワークにつながっていないと何も表示されません。</li>
+<li>国語辞典 (日本語の語の日本語での説明) は入っていません。自由に配れる国語辞典がないためです。</li>
+<li>大きな辞書ファイルも、索引をその場で探し、本文は必要な部分 (dictzip の区切りごと) だけを読むので、すぐに引けます。</li>
+<li>一覧の dict.org はインターネット上の辞書です。調べた語が dict.org に送られます。使わないときは環境設定で「有効」を外してください。ネットワークにつながっていないときは、手元の辞書の結果だけが表示されます。</li>
 </ul>
 </section>
 </document>
