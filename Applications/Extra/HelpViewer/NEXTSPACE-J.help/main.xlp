@@ -21,6 +21,7 @@ NEXTSPACE-J の中心となるアプリケーションです。
 <ul>
 <li><b>Workspace</b>: ファイルの管理、アプリケーションの起動、Dock、ウインドウの管理</li>
 <li><b>Preferences</b>: 画面、キーボード、マウス、音、ネットワーク、Bluetooth、電源などの設定</li>
+<li><b>日本語入力</b>: 日本語の入れかた、キー、変換エンジン (Mozc と Mozlumi)、単語登録</li>
 <li><b>Terminal</b>: コマンドを入力して使う端末</li>
 <li><b>TextEdit</b>: テキストとリッチテキストの編集</li>
 <li><b>Review</b>: 画像の表示</li>
@@ -29,6 +30,7 @@ NEXTSPACE-J の中心となるアプリケーションです。
 </ul>
 <chapter src="Workspace.xlp" name="Workspace（ワークスペース）"></chapter>
 <chapter src="Preferences.xlp" name="Preferences（環境設定）"></chapter>
+<chapter src="JapaneseInput.xlp" name="日本語入力"></chapter>
 <chapter src="Terminal.xlp" name="Terminal（ターミナル）"></chapter>
 <chapter src="TextEdit.xlp" name="TextEdit（テキストエディット）"></chapter>
 <chapter src="Review.xlp" name="Review（レビュー）"></chapter>
