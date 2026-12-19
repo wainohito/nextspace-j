@@ -121,9 +121,33 @@ No distributed notifications: datagrams on UNIX sockets in
     gnustep-<pid>.sock      (an app)     ENABLE <TAB> 0|1,  QUERY
     gtk-<pid>.sock          (an app)     the same
     qt-<pid>.sock           (an app)     the same
+    xim-<pid>.sock          (nbime-xim-conv, for an XIM app)  the same
 
 The tray, when it starts, sends QUERY to every app socket (the app in
 front answers with STATE) and removes those no one reads.
+
+## XIM applications (NEXTSPACE-J)
+
+xterm, Emacs, Tk, Java, GTK 2, SDL and the dockapps know only XIM
+(XMODIFIERS=@im=nbime). Two programs (xim/):
+
+    nbime-xim       the desk: the XIM server, for the whole session.
+                    Small (no conversion, no window, no GLib): the
+                    applications look for the server when they start,
+                    and many don't come back to it later.
+    nbime-xim-conv  core/nbcore.c and the candidate window (GTK 3). The
+                    desk starts it when an XIM application takes the
+                    focus or a key; it ends when no XIM application is
+                    left, or after 10 minutes without a key from one.
+
+The desk tells an application by the pid of its window (_NET_WM_PID,
+else the X server's X-Resource), so each has its own mode and tray
+socket. GNUstep applications open XIM too (libs-back): their keys go
+back to them untouched, NBInputMethod.bundle converts there. The talk
+of the two programs is described at the top of xim/nbime-xim.c.
+The reading is drawn in the candidate window at the caret
+(over-the-spot); NBIME_XIM_ONTHESPOT=1 offers the applications to draw
+it themselves (preedit callbacks).
 
 The engine is the Engine setting (~/Library/Preferences/
 org.nextbsd.NBInputMethod.plist): the input methods read the file again

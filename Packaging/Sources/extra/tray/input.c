@@ -7,8 +7,9 @@
  * the GTK module) tell their state with datagrams on
  * /tmp/nbime-<uid>/menu.sock:
  *   STATE <TAB> pid <TAB> enabled <TAB> active <TAB> name [<TAB> engine]
- * and take requests on /tmp/nbime-<uid>/gnustep-<pid>.sock, gtk-<pid>.sock
- * or qt-<pid>.sock:  ENABLE <TAB> 0|1,  QUERY.
+ * and take requests on /tmp/nbime-<uid>/gnustep-<pid>.sock, gtk-<pid>.sock,
+ * qt-<pid>.sock or xim-<pid>.sock (nbime-xim-conv, for an XIM application):
+ * ENABLE <TAB> 0|1,  QUERY.
  * The engine is the Engine setting (defaults domain
  * org.nextbsd.NBInputMethod), which every input method reads again. */
 #include <sys/socket.h>
@@ -134,10 +135,10 @@ static gboolean on_size(GtkStatusIcon *icon, int size, gpointer u)
 
 static gboolean send_to(int pid, const char *msg)
 {
-  static const char *kinds[] = {"gnustep", "gtk", "qt"};
+  static const char *kinds[] = {"gnustep", "gtk", "qt", "xim"};
   int fd = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0);
   gboolean sent = FALSE;
-  for (int i = 0; i < 3 && fd >= 0 && !sent; i++) {
+  for (int i = 0; i < 4 && fd >= 0 && !sent; i++) {
     struct sockaddr_un sa = {.sun_family = AF_UNIX};
     snprintf(sa.sun_path, sizeof sa.sun_path, "%s/%s-%d.sock", in.dir, kinds[i], pid);
     sent = sendto(fd, msg, strlen(msg), 0, (struct sockaddr *)&sa, sizeof sa) >= 0;
@@ -181,7 +182,8 @@ static void query_all(void)
   const char *name;
   while (d && fd >= 0 && (name = g_dir_read_name(d))) {
     if (!g_str_has_suffix(name, ".sock") || strcmp(name, "menu.sock") == 0
-        || !(g_str_has_prefix(name, "gnustep-") || g_str_has_prefix(name, "gtk-") || g_str_has_prefix(name, "qt-")))
+        || !(g_str_has_prefix(name, "gnustep-") || g_str_has_prefix(name, "gtk-") || g_str_has_prefix(name, "qt-")
+             || g_str_has_prefix(name, "xim-")))
       continue;
     struct sockaddr_un sa = {.sun_family = AF_UNIX};
     snprintf(sa.sun_path, sizeof sa.sun_path, "%s/%s", in.dir, name);
