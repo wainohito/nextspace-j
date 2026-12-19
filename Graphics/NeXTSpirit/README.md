@@ -36,6 +36,15 @@ python3 make-icons.py <png-dir> <heritage-48-dir> <nextspace-source-root>
 The 48x48 versions are used for the 1x page; the hi-res originals are
 toned (gamma per icon in `icons.map`) to match them.
 
+## Mail
+
+Mail's icon and the pictures of its buttons are made from NeXTSpirit's
+Mail (only in the 512 set, `NeXTSpirit-512.dmg`; the addresses and the
+stamp are redrawn, with no NeXT or Apple names), Recycler and FileManager,
+with arrows, a pencil, a magnifying glass and a paper clip drawn in the
+same manner: `Applications/Extra/Mail/Icons/make-mail-icons.py`
+(`make icons PNG=<png-dir>` in Applications/Extra/Mail).
+
 ---
 
 NEXTSPACE-J のフォルダ・ホーム・ごみ箱・ターミナル・環境設定などのアイコンは、

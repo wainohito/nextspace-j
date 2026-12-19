@@ -23,7 +23,7 @@ Mail_OBJC_FILES = \
 Mail_HEADER_FILES = MLMailboxController.h MLComposeController.h MLPreferences.h \
 	MLToolButton.h MLAccount.h MLIMAP.h MLOutgoing.h MLMessage.h MLDKIM.h MLHTML.h MLSafety.h
 
-Mail_RESOURCE_FILES = Mail.tiff
+Mail_RESOURCE_FILES = Mail.tiff $(wildcard Images/*.tiff)
 Mail_LANGUAGES = English Japanese
 Mail_LOCALIZED_RESOURCE_FILES = Localizable.strings
 
@@ -47,8 +47,7 @@ nettest: Tests/nettest.m MLAccount.m MLIMAP.m MLOutgoing.m MLMessage.m
 	mkdir -p obj
 	$(CC) $(TOOL_FLAGS) -I. Tests/nettest.m MLAccount.m MLIMAP.m MLOutgoing.m MLMessage.m -o obj/nettest $(TOOL_LIBS)
 
-# the icon: make icon
-icon: mkicon.m MLToolButton.m
-	mkdir -p obj
-	$(CC) $(TOOL_FLAGS) -I. mkicon.m MLToolButton.m -o obj/mkicon $(TOOL_LIBS)
-	./obj/mkicon Mail.tiff
+# the icons (Mail.tiff, Images/*.tiff) from the NeXTSpirit PNGs
+# (Graphics/NeXTSpirit/README.md): make icons PNG=<dir>
+icons:
+	python3 Icons/make-mail-icons.py $(PNG) .

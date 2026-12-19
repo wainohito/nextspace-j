@@ -38,5 +38,4 @@ typedef NS_ENUM(NSInteger, MLIcon) {
 /** The picture alone, drawn in rect (for the application icon too). */
 + (void) drawIcon: (MLIcon)icon inRect: (NSRect)rect enabled: (BOOL)enabled;
 /** An envelope (the closed letter of the icons). */
-+ (void) drawEnvelopeInRect: (NSRect)r;
 @end
