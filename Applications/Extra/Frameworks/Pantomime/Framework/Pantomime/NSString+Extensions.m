@@ -165,7 +165,24 @@
       [self characterAtIndex: 0] == '"' &&
       [self characterAtIndex: (len-1)] == '"')
     {
-      return [self substringWithRange: NSMakeRange(1, len-2)];
+      /* NEXTSPACE-J: \" and \\ in the quoted string (IMAP, RFC 3501
+         4.3) are " and \: a mailbox named a"b was a\"b, and could not be
+         opened (the name is quoted again for the commands) */
+      NSMutableString *s;
+      NSUInteger i;
+
+      s = [NSMutableString stringWithCapacity: len-2];
+      for (i = 1; i < len-1; i++)
+        {
+          unichar c = [self characterAtIndex: i];
+
+          if (c == '\\' && i + 1 < len-1)
+            {
+              c = [self characterAtIndex: ++i];
+            }
+          [s appendFormat: @"%C", c];
+        }
+      return s;
     }
   
   return self;

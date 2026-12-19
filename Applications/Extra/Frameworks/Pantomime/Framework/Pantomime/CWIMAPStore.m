@@ -1387,11 +1387,18 @@ static inline int has_literal(char *buf, unsigned c)
 - (NSString *) _folderNameFromString: (NSString *) theString
 {
   NSString *aString, *decodedString;
-  NSRange aRange;
+  NSRange aRange, nilRange;
 
   aRange = [theString rangeOfString: @"\""];
-
-  if (aRange.length)
+  /* NEXTSPACE-J: no separator (NIL): the first quote is the name's (it was
+     taken for the separator's, and the name read past the end: exception) */
+  nilRange = [theString rangeOfString: @") NIL "  options: NSCaseInsensitiveSearch];
+  if (nilRange.length && aRange.length && nilRange.location < aRange.location)
+    {
+      _folderSeparator = 0;
+      aString = [theString substringFromIndex: NSMaxRange(nilRange)];
+    }
+  else if (aRange.length)
     {
       NSUInteger mark;
 
@@ -1402,6 +1409,20 @@ static inline int has_literal(char *buf, unsigned c)
 			  range: NSMakeRange(mark, [theString length] - mark)];
       
       aString = [theString substringWithRange: NSMakeRange(mark, aRange.location - mark)];
+
+      /* NEXTSPACE-J: the separator quoted: "\\" is \, "\"" is " (the
+         quote found was the escaped one) */
+      if ([aString isEqualToString: @"\\"] &&
+          aRange.location + 1 < [theString length] &&
+          [theString characterAtIndex: aRange.location + 1] == '"')
+        {
+          aString = @"\"";
+          aRange.location++;
+        }
+      else if ([aString isEqualToString: @"\\\\"])
+        {
+          aString = @"\\";
+        }
 
       // Check if we got "NIL" or a real separator.
       if ([aString length] == 1)
@@ -1414,6 +1435,10 @@ static inline int has_literal(char *buf, unsigned c)
 	}
       
       mark = aRange.location + 2;
+      if (mark > [theString length])
+        {
+          return theString;
+        }
       aString = [theString substringFromIndex: mark];
     }
   else

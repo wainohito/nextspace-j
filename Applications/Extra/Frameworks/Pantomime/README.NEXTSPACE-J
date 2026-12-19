@@ -47,3 +47,8 @@ Security fixes (2026-12, from an audit of Mail):
 - CWIMAPMessage, CWIMAPStore: the whole message is fetched with its
   INTERNALDATE (-internalDate: when the server received it, by the
   server's clock), for Mail to check the time of DKIM signatures.
+- NSString -stringFromQuotedString, CWIMAPStore: \" and \\ in the
+  folder names the server sends are " and \ (a folder named a"b was
+  a\"b and could not be opened); a quoted separator "\\" or "\"" is
+  read; a folder list without separator (NIL) no longer stops the
+  program (the name was read past its end).
