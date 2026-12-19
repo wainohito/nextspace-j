@@ -1,0 +1,404 @@
+--- a/Headers/Additions/GNUstepGUI/GSFontInfo.h
++++ b/Headers/Additions/GNUstepGUI/GSFontInfo.h
+@@ -156,6 +156,9 @@
+ - (CGFloat) widthOfString: (NSString*)string;
+ - (CGFloat) xHeight;
+ - (NSGlyph) glyphForCharacter: (unichar)theChar;
++/* NEXTSPACE-J: the glyph of any Unicode character, also above U+FFFF
++   (emoji: a surrogate pair in a string), NSNullGlyph if none. */
++- (NSGlyph) glyphForLongCharacter: (UTF32Char)theChar;
+ - (NSFontDescriptor*) fontDescriptor;
+ 
+ @end
+--- a/Source/GSFontInfo.m
++++ b/Source/GSFontInfo.m
+@@ -831,6 +831,21 @@
+     return NSNullGlyph;
+ }
+ 
++/* NEXTSPACE-J: the same for the characters above U+FFFF (the glyph is
++   the character for the backends of the hack above: cairo); a backend
++   with its own glyph numbers overrides it. */
++- (NSGlyph) glyphForLongCharacter: (UTF32Char)theChar
++{
++  if (theChar < 0x10000)
++    return [self glyphForCharacter: (unichar)theChar];
++  if (theChar > 0x10FFFF)
++    return NSNullGlyph;
++  if ([self glyphIsEncoded: (NSGlyph)theChar])
++    return (NSGlyph)theChar;
++  else
++    return NSNullGlyph;
++}
++
+ - (NSFontDescriptor*) fontDescriptor
+ {
+   if (fontDescriptor == nil)
+--- a/Source/NSAttributedString.m
++++ b/Source/NSAttributedString.m
+@@ -1473,9 +1473,12 @@
+                                             toFace: fontName];
+ }
+ 
+-- (NSFont*)_substituteFontFor: (unichar)uchar 
+-                         font: (NSFont*)baseFont 
+-                     fromList: (NSArray *)fonts
++/* NEXTSPACE-J: the substitution works on Unicode characters (UTF-32),
++   so that characters above U+FFFF (emoji, CJK extension B: a surrogate
++   pair in the string) find a font too; the unichar methods remain. */
++- (NSFont*)_substituteFontForLongCharacter: (UTF32Char)uchar 
++                                      font: (NSFont*)baseFont 
++                                  fromList: (NSArray *)fonts
+ {
+   NSUInteger count;
+   NSUInteger i;
+@@ -1497,6 +1500,12 @@
+       if (newSet == nil)
+         { 
+           newFont = [self _substituteFontWithName: fName font: baseFont];
++          /* (the base font when there is no such font: not a substitute) */
++          if (newFont == nil
++              || [[newFont fontName] isEqualToString: [baseFont fontName]])
++            {
++              continue;
++            }
+           newSet = [newFont coveredCharacterSet];
+           if ((newSet != nil) && ([cachedCSets count] < 10))
+             {
+@@ -1508,7 +1517,7 @@
+           newFont = nil;
+         }
+       
+-      if ([newSet characterIsMember: uchar])
++      if ([newSet longCharacterIsMember: uchar])
+         {
+           ASSIGN(lastFont, fName);
+           ASSIGN(lastSet, newSet);
+@@ -1526,11 +1535,41 @@
+   return nil;
+ }
+ 
+-- (NSFontDescriptor*)_substituteFontDescriptorFor: (unichar)uchar
++- (NSFont*)_substituteFontFor: (unichar)uchar 
++                         font: (NSFont*)baseFont 
++                     fromList: (NSArray *)fonts
++{
++  return [self _substituteFontForLongCharacter: uchar
++                                          font: baseFont
++                                      fromList: fonts];
++}
++
++- (NSFontDescriptor*)_substituteFontDescriptorForLongCharacter: (UTF32Char)uchar
+ {
+-  NSString *chars = [NSString stringWithCharacters: &uchar length: 1];
++  unichar pair[2];
++  NSUInteger len;
++  NSString *chars;
+ 
+-  // If we cannot get a string from a single unichar, it most likely is part of a surrogate pair
++  if (uchar >= 0x10000)
++    {
++      if (uchar > 0x10FFFF)
++        {
++          return nil;
++        }
++      pair[0] = 0xd800 + ((uchar - 0x10000) >> 10);
++      pair[1] = 0xdc00 + ((uchar - 0x10000) & 0x3ff);
++      len = 2;
++    }
++  else
++    {
++      if (uchar >= 0xd800 && uchar <= 0xdfff)
++        {
++          return nil;
++        }
++      pair[0] = uchar;
++      len = 1;
++    }
++  chars = [NSString stringWithCharacters: pair length: len];
+   if (nil != chars)
+     {
+       NSCharacterSet *requiredCharacterSet = [NSCharacterSet characterSetWithCharactersInString: chars];
+@@ -1545,19 +1584,22 @@
+     }
+ }
+ 
+-- (NSFont*)_substituteFontFor: (unichar)uchar font: (NSFont*)baseFont
++- (NSFontDescriptor*)_substituteFontDescriptorFor: (unichar)uchar
++{
++  return [self _substituteFontDescriptorForLongCharacter: uchar];
++}
++
++- (NSFont*)_substituteFontForLongCharacter: (UTF32Char)uchar font: (NSFont*)baseFont
+ {
+   NSFont *subFont;
+   NSFontDescriptor *descriptor;
+ 
+-  // Caching one font may lead to the selected substitution font not being
+-  // from the prefered list, although there is one there with this character.
+-  if (lastSet && [lastSet characterIsMember: uchar])
+-    {
+-      return [self _substituteFontWithName: lastFont font: baseFont];
+-    }
+-
+-  subFont = [self _substituteFontFor: uchar 
++  /* NEXTSPACE-J: the preferred fonts first, then the last font used
++     (it was the other way: after a character only Symbola has, such as
++     the keycap U+20E3, the emoji were all drawn with Symbola, without
++     colour, though the preferred Noto Color Emoji has them; the
++     character sets of the preferred fonts are cached) */
++  subFont = [self _substituteFontForLongCharacter: uchar 
+                   font: baseFont 
+                   fromList: [NSFont preferredFontNames]];
+   if (subFont != nil)
+@@ -1565,23 +1607,45 @@
+       return subFont;
+     }
+ 
++  // Caching one font may lead to the selected substitution font not being
++  // from the prefered list, although there is one there with this character.
++  if (lastSet && [lastSet longCharacterIsMember: uchar])
++    {
++      return [self _substituteFontWithName: lastFont font: baseFont];
++    }
++
+   // Fast way with font descriptors
+-  descriptor = [self _substituteFontDescriptorFor: uchar];
++  descriptor = [self _substituteFontDescriptorForLongCharacter: uchar];
+   if (descriptor != nil)
+     {
+       NSCharacterSet *newSet = [descriptor objectForKey: NSFontCharacterSetAttribute];
+-      if ([newSet characterIsMember: uchar])
++      if ([newSet longCharacterIsMember: uchar])
+         {
+-          NSString *fName = [descriptor objectForKey: NSFontFamilyAttribute];
+- 
+-          ASSIGN(lastFont, fName);
+-          ASSIGN(lastSet, newSet);
+-          return [self _substituteFontWithName: fName font: baseFont];
++          /* NEXTSPACE-J: the font's name (NSFontManager converts to a
++             face, by its name: with the family name, "DejaVu Sans", the
++             conversion failed and the base font was kept) */
++          NSString *fName = [descriptor objectForKey: NSFontNameAttribute];
++
++          if (fName == nil)
++            {
++              fName = [descriptor objectForKey: NSFontFamilyAttribute];
++            }
++          if (fName != nil)
++            {
++              subFont = [self _substituteFontWithName: fName font: baseFont];
++              if (subFont != nil
++                  && ![[subFont fontName] isEqualToString: [baseFont fontName]])
++                {
++                  ASSIGN(lastFont, fName);
++                  ASSIGN(lastSet, newSet);
++                  return subFont;
++                }
++            }
+         }
+     }
+ 
+   
+-  subFont = [self _substituteFontFor: uchar font: baseFont fromList: 
++  subFont = [self _substituteFontForLongCharacter: uchar font: baseFont fromList: 
+                       [[NSFontManager sharedFontManager] availableFonts]];
+   if (subFont != nil)
+     {
+@@ -1591,6 +1655,11 @@
+   return nil;
+ }
+ 
++- (NSFont*)_substituteFontFor: (unichar)uchar font: (NSFont*)baseFont
++{
++  return [self _substituteFontForLongCharacter: uchar font: baseFont];
++}
++
+ - (void) fixFontAttributeInRange: (NSRange)range
+ {
+   NSString *string;
+@@ -1601,6 +1670,8 @@
+   NSUInteger lastMax;
+   NSUInteger start;
+   unichar chars[64];
++  UTF32Char code;
++  NSUInteger span;
+   CREATE_AUTORELEASE_POOL(pool);
+   NSCharacterSet *controlset = [NSCharacterSet controlCharacterSet];
+   
+@@ -1634,10 +1705,26 @@
+           [string getCharacters: chars range: NSMakeRange(start, dist)];
+         }
+       uchar = chars[i - start];
++      /* NEXTSPACE-J: a surrogate pair is one character (above U+FFFF:
++         emoji): its font is looked for like the others, for both halves
++         (they were left in a font without them: "?") */
++      code = uchar;
++      span = 1;
+       if (uchar >= 0xd800 && uchar <= 0xdfff)
+         {
+-          // Currently we don't handle surrogate pairs
+-          continue;
++          unichar low;
++
++          if (uchar >= 0xdc00 || i + 1 >= NSMaxRange(range))
++            {
++              continue;
++            }
++          low = [string characterAtIndex: i + 1];
++          if (low < 0xdc00 || low > 0xdfff)
++            {
++              continue;
++            }
++          code = ((uchar & 0x3ff) << 10) + (low & 0x3ff) + 0x10000;
++          span = 2;
+         }
+       
+       if (!NSLocationInRange(i, fontRange))
+@@ -1658,22 +1745,43 @@
+           charset = [font coveredCharacterSet];
+         }
+       
+-      if (charset != nil && ![charset characterIsMember: uchar]
+-          && (uchar != NSAttachmentCharacter)
+-          && ![controlset characterIsMember: uchar])
++      if (charset != nil && ![charset longCharacterIsMember: code]
++          && (code != NSAttachmentCharacter)
++          && (span == 2 || ![controlset characterIsMember: uchar]))
+         {
+           // Find a replacement font
+           NSFont *subFont;
+           
+-          subFont = [self _substituteFontFor: uchar font: font];
++          subFont = [self _substituteFontForLongCharacter: code font: font];
+           if (subFont != nil)
+             {
++              /* NEXTSPACE-J: the font of the text is kept as NSOriginalFont,
++                 for the text typed after it (the typing attributes of
++                 NSTextView): it was the substitute, so that after a character
++                 only Symbola has (U+FE0F of the emoji) every emoji typed was
++                 in Symbola, without colour, Symbola having them too */
++              NSFont *original;
++
++              original = [self attribute: @"NSOriginalFont"
++                                 atIndex: i
++                          effectiveRange: NULL];
++              if (original == nil)
++                {
++                  original = font;
++                }
+               // Set substitution font permanently
+-              [self addAttribute: NSFontAttributeName
+-                    value: subFont
+-                    range: NSMakeRange(i, 1)];
++              [self addAttributes:
++                      [NSDictionary dictionaryWithObjectsAndKeys:
++                                      subFont, NSFontAttributeName,
++                                      original, @"NSOriginalFont", nil]
++                            range: NSMakeRange(i, span)];
+             }
+         }
++      if (span == 2)
++        {
++          /* (the low half: the chunk of chars may end between the two) */
++          i++;
++        }
+     }
+   
+   [pool drain];
+--- a/Source/NSGlyphGenerator.m
++++ b/Source/NSGlyphGenerator.m
+@@ -235,7 +235,12 @@
+             }
+         }
+ 
+-      gl = glyphForCharacter(fi, gfc_sel, ch);
++      /* NEXTSPACE-J: a character above U+FFFF (a surrogate pair: emoji)
++         as it is; it was cut to 16 bits by the unichar argument */
++      if (surr)
++        gl = [fi glyphForLongCharacter: (UTF32Char)ch];
++      else
++        gl = glyphForCharacter(fi, gfc_sel, ch);
+       if (gl != NSNullGlyph)
+         {
+           *g = gl;
+--- a/Source/NSTextView.m
++++ b/Source/NSTextView.m
+@@ -2116,6 +2116,7 @@
+   NSMutableDictionary *attrs;
+   NSAttributedString *as;
+   NSUInteger length;
++  NSDictionary *typing;
+ 
+   if (_layoutManager == nil)
+     return;
+@@ -2137,8 +2138,11 @@
+   if (replaceRange.location == NSNotFound)
+     return;
+ 
+-  attrs = [NSMutableDictionary dictionaryWithDictionary:
+-                                 _layoutManager->_typingAttributes];
++  /* NEXTSPACE-J: the typing attributes are those before the marked text:
++     -setSelectedRange: below takes them from the marked text, so that the
++     committed text and all the text typed after it were underlined */
++  typing = [_layoutManager->_typingAttributes copy];
++  attrs = [NSMutableDictionary dictionaryWithDictionary: typing];
+   [attrs addEntriesFromDictionary: [self markedTextAttributes]];
+   if ([attrs objectForKey: NSUnderlineStyleAttributeName] == nil)
+     [attrs setObject: [NSNumber numberWithInteger: NSUnderlineStyleSingle]
+@@ -2164,6 +2168,9 @@
+       [self setSelectedRange: NSMakeRange(replaceRange.location + selRange.location,
+                                           selRange.length)];
+     }
++  RELEASE(_layoutManager->_typingAttributes);
++  _layoutManager->_typingAttributes = [typing mutableCopy];
++  RELEASE(typing);
+ }
+ 
+ - (BOOL) hasMarkedText
+@@ -2421,6 +2428,9 @@
+   [_textStorage addAttribute: NSFontAttributeName
+     value: font
+     range: NSMakeRange(0,[_textStorage length])];
++  /* NEXTSPACE-J: a font set by hand is no substitute any longer */
++  [_textStorage removeAttribute: @"NSOriginalFont"
++    range: NSMakeRange(0,[_textStorage length])];
+   [_layoutManager->_typingAttributes setObject: font
+     forKey: NSFontAttributeName];
+   [notificationCenter postNotificationName: NSTextViewDidChangeTypingAttributesNotification
+@@ -2435,6 +2445,9 @@
+   [_textStorage addAttribute: NSFontAttributeName
+     value: font
+     range: aRange];
++  /* NEXTSPACE-J: a font set by hand is no substitute any longer */
++  [_textStorage removeAttribute: @"NSOriginalFont"
++    range: aRange];
+ }
+ 
+ 
+@@ -3389,6 +3402,8 @@
+       if (font != nil)
+ 	{
+ 	  [self setFont: [sender convertFont: font]  ofRange: foundRange];
++	  /* NEXTSPACE-J: a font set by hand is no substitute any longer */
++	  [_textStorage removeAttribute: @"NSOriginalFont"  range: foundRange];
+ 	}
+     }
+   [_textStorage endEditing];
+@@ -3512,6 +3527,16 @@
+ 
+   _layoutManager->_typingAttributes = [[NSMutableDictionary alloc]
+ 			    initWithDictionary: attrs];
++  /* NEXTSPACE-J: after a character in a substitute font (an emoji in
++     Noto Color Emoji, a symbol in Symbola), the text typed is in the font
++     of the text, not in the substitute (see -fixFontAttributeInRange:) */
++  if ([attrs objectForKey: @"NSOriginalFont"] != nil)
++    {
++      [_layoutManager->_typingAttributes
++        setObject: [attrs objectForKey: @"NSOriginalFont"]
++           forKey: NSFontAttributeName];
++      [_layoutManager->_typingAttributes removeObjectForKey: @"NSOriginalFont"];
++    }
+ 
+   // make sure to keep the main attributes set.
+   for (i = 0; i < 3; i++)

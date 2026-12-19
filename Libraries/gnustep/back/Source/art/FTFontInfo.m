@@ -1953,6 +1953,20 @@ add code to avoid loading bitmaps for glyphs */
     return NSNullGlyph;
 }
 
+/* NEXTSPACE-J: characters above U+FFFF too (emoji) */
+- (NSGlyph)glyphForLongCharacter:(UTF32Char)ch
+{
+  NSGlyph g;
+
+  if (ch > 0x10FFFF)
+    return NSNullGlyph;
+  g = FTC_CMapCache_Lookup(ftc_cmapcache, ftc_faceid, unicodeCmap, ch);
+  if (g)
+    return g + 1;
+  else
+    return NSNullGlyph;
+}
+
 - (NSMultibyteGlyphPacking)glyphPacking
 {
   return NSFourByteGlyphPacking;

@@ -273,21 +273,48 @@ void set_font_options(cairo_font_options_t *options)
   return val;
 }
 
+/* NEXTSPACE-J: the glyphs (here the Unicode characters, see
+   -glyphIsEncoded:) in UTF-8 for cairo, at most 4 bytes each, ending
+   with 0. They went through unichar: the characters above U+FFFF (emoji)
+   lost their upper bits. size: 4 * length + 1 at least. */
+static BOOL _nsj_glyphs_to_utf8(const NSGlyph *glyphs, int length, char *str, size_t size)
+{
+  size_t k = 0;
+  int i;
+
+  for (i = 0; i < length; i++) {
+    NSGlyph c = glyphs[i];
+
+    if (c > 0x10FFFF || (c >= 0xD800 && c <= 0xDFFF))
+      c = 0xFFFD;
+    if (k + 4 >= size)
+      return NO;
+    if (c < 0x80) {
+      str[k++] = c;
+    } else if (c < 0x800) {
+      str[k++] = 0xC0 | (c >> 6);
+      str[k++] = 0x80 | (c & 0x3F);
+    } else if (c < 0x10000) {
+      str[k++] = 0xE0 | (c >> 12);
+      str[k++] = 0x80 | ((c >> 6) & 0x3F);
+      str[k++] = 0x80 | (c & 0x3F);
+    } else {
+      str[k++] = 0xF0 | (c >> 18);
+      str[k++] = 0x80 | ((c >> 12) & 0x3F);
+      str[k++] = 0x80 | ((c >> 6) & 0x3F);
+      str[k++] = 0x80 | (c & 0x3F);
+    }
+  }
+  str[k] = 0;
+  return YES;
+}
+
 static BOOL _cairo_extents_for_NSGlyph(cairo_scaled_font_t *scaled_font, NSGlyph glyph,
                                        cairo_text_extents_t *ctext)
 {
-  unichar ustr[2];
-  char str[4];
-  unsigned char *b;
-  unsigned int size = 4;
-  int length = 1;
+  char str[5];
 
-  ustr[0] = glyph;
-  ustr[1] = 0;
-
-  b = (unsigned char *)str;
-  if (!GSFromUnicode(&b, &size, ustr, length, NSUTF8StringEncoding, NULL, GSUniTerminate)) {
-    NSLog(@"Conversion failed for %@", [NSString stringWithCharacters:ustr length:length]);
+  if (!_nsj_glyphs_to_utf8(&glyph, 1, str, sizeof(str))) {
     return NO;
   }
 
@@ -364,21 +391,11 @@ static BOOL _cairo_extents_for_NSGlyph(cairo_scaled_font_t *scaled_font, NSGlyph
   int iy = 400;
   unsigned char *cdata;
   int i;
-  unichar ustr[length + 1];
-  char str[3 * length + 1];
-  unsigned char *b;
-  unsigned int size = 3 * length + 1;
+  char str[4 * length + 1];
   cairo_status_t status;
   cairo_matrix_t font_matrix;
 
-  for (i = 0; i < length; i++) {
-    ustr[i] = glyphs[i];
-  }
-  ustr[length] = 0;
-
-  b = (unsigned char *)str;
-  if (!GSFromUnicode(&b, &size, ustr, length, NSUTF8StringEncoding, NULL, GSUniTerminate)) {
-    NSLog(@"Conversion failed for %@", [NSString stringWithCharacters:ustr length:length]);
+  if (!_nsj_glyphs_to_utf8(glyphs, length, str, sizeof(str))) {
     return;
   }
 
@@ -487,20 +504,9 @@ static BOOL _cairo_extents_for_NSGlyph(cairo_scaled_font_t *scaled_font, NSGlyph
 
 - (void)drawGlyphs:(const NSGlyph *)glyphs length:(int)length on:(cairo_t *)ct
 {
-  unichar ustr[length + 1];
-  char str[3 * length + 1];
-  unsigned char *b;
-  int i;
-  unsigned int size = 3 * length + 1;
+  char str[4 * length + 1];
 
-  for (i = 0; i < length; i++) {
-    ustr[i] = glyphs[i];
-  }
-  ustr[length] = 0;
-
-  b = (unsigned char *)str;
-  if (!GSFromUnicode(&b, &size, ustr, length, NSUTF8StringEncoding, NULL, GSUniTerminate)) {
-    NSLog(@"Conversion failed for %@", [NSString stringWithCharacters:ustr length:length]);
+  if (!_nsj_glyphs_to_utf8(glyphs, length, str, sizeof(str))) {
     return;
   }
 

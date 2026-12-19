@@ -186,6 +186,7 @@ JAPANESE_DEPS="
     fonts-noto-cjk
     fonts-noto-cjk-extra
     fonts-vlgothic
+    fonts-noto-color-emoji
     fcitx5
     fcitx5-mozc
     fcitx5-frontend-all

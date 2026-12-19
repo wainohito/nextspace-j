@@ -92,5 +92,12 @@
     <string>NO</string>
     <key>back-art-subpixel-text</key>
     <string>0</string>
+    <!-- NEXTSPACE-J: the fonts tried first for a character the font of
+         the text does not have: colour emoji (before DejaVu Sans, which
+         has emoji without colour) -->
+    <key>NSPreferredFonts</key>
+    <array>
+        <string>NotoColorEmoji</string>
+    </array>
 </dict>
 </plist>

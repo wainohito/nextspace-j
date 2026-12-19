@@ -41,6 +41,7 @@ if [ ! -d ${BUILD_ROOT}/${GIT_PKG_NAME} ]; then
 	patch -p1 < ${SOURCES_DIR}/libs-gui_GSHorizontalTypesetter_kinsoku.patch
 	patch -p1 < ${SOURCES_DIR}/libs-gui_GSToolTips_onscreen.patch
 	patch -p1 < ${SOURCES_DIR}/libs-gui_PrintPanels_localize.patch
+	patch -p1 < ${SOURCES_DIR}/libs-gui_surrogate_pairs.patch
 	# Japanese localization (NextSpace fork)
 	cp ${SOURCES_DIR}/libs-gui_Japanese.strings Resources/Japanese.lproj/Localizable.strings
 	# Japanese panels (generated from Panels/English.lproj with
