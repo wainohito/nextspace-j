@@ -90,6 +90,12 @@ static NSMenu *submenu(NSMenu *m, NSString *title)
   add(m, @"Expand Group", @selector(expandGroup:), nil);
   add(m, @"Swap Rows/Columns", @selector(swapRowsAndColumns:), nil);
 
+  /* as Improv's Graph menu: from the selected cells (or items) */
+  m = submenu(main, @"Graph");
+  add(m, @"New Graph", @selector(newGraph:), nil);
+  add(m, @"Replace Graph", @selector(replaceGraph:), nil);
+  add(m, @"Add Series to Graph", @selector(addSeriesToGraph:), nil);
+
   m = submenu(main, @"Windows");
   add(m, @"Arrange in Front", @selector(arrangeInFront:), nil);
   add(m, @"Miniaturize Window", @selector(performMiniaturize:), @"m");

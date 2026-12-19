@@ -12,9 +12,10 @@ Facets_OBJC_FILES = \
 	FCWorksheetView.m \
 	MXModel.m \
 	MXFormula.m \
-	MXSeries.m
+	MXSeries.m \
+	FCChart.m
 
-Facets_HEADER_FILES = FCDocument.h FCWorksheetView.h MXModel.h MXFormula.h MXSeries.h
+Facets_HEADER_FILES = FCDocument.h FCWorksheetView.h MXModel.h MXFormula.h MXSeries.h FCChart.h
 
 Facets_RESOURCE_FILES = Facets.tiff FacetsDoc.tiff Examples
 Facets_LANGUAGES = English Japanese

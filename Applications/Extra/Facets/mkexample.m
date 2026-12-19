@@ -48,10 +48,19 @@ int main(int argc, char **argv)
     NSMutableDictionary *formats = [NSMutableDictionary dictionary];
     [formats setObject:@{@"decimals": @1, @"percent": @YES}
                 forKey:[NSString stringWithFormat:@"%lu", (unsigned long)[[m itemNamed:@"粗利率"] uid]]];
+    /* a graph: 売上, 原価, 粗利 by month (the items' ids, as Graph > New Graph keeps them) */
+    NSMutableArray *gs = [NSMutableArray array], *gp = [NSMutableArray array];
+    for (NSString *n in @[@"売上", @"原価", @"粗利"])
+      [gs addObject:@[@([[m itemNamed:n] uid])]];
+    for (MXItem *mon in [t items])
+      if (![[mon name] hasSuffix:@"計"])
+        [gp addObject:@[@([mon uid])]];
+    NSDictionary *graph = @{@"number": @1, @"type": @0, @"title": @"月別の売上と粗利 (東日本)",
+                            @"series": gs, @"points": gp, @"base": @[@([[r itemNamed:@"東日本"] uid])]};
     NSDictionary *pl = @{@"application": @"Facets", @"version": @1, @"worksheet": [s propertyList],
                          @"layout": @{@"rows": @[@"指標"], @"columns": @[@"月"], @"pages": @[@"地域"],
                                       @"pageItems": @{@"地域": @"東日本"}},
-                         @"formats": formats};
+                         @"formats": formats, @"graphs": @[graph]};
     NSData *d = [NSPropertyListSerialization dataWithPropertyList:pl format:NSPropertyListXMLFormat_v1_0
                                                           options:0 error:NULL];
     [d writeToFile:[NSString stringWithUTF8String:argv[1]] atomically:YES];

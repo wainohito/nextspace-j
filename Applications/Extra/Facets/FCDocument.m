@@ -5,6 +5,7 @@
 #import "FCDocument.h"
 #import "FCWorksheetView.h"
 #import "MXSeries.h"
+#import "FCChart.h"
 
 /* ---------------------------------------------------------------- formats */
 
@@ -90,6 +91,7 @@ static NSString *grouped(double d, int decimals, BOOL comma)
   formats = [NSMutableDictionary dictionary];
   hidden = [NSMutableSet set];
   collapsed = [NSMutableSet set];
+  charts = [NSMutableArray array];
   return self;
 }
 
@@ -296,6 +298,7 @@ static NSNumber *uidOf(MXItem *i)
   [content addSubview:split];
 
   NSWindowController *wc = [[NSWindowController alloc] initWithWindow:window];
+  [wc setShouldCloseDocument:YES];   /* not left open with only its graphs */
   [self addWindowController:wc];
   [window setDelegate:(id)self];
   if (pendingLayout)
@@ -303,6 +306,7 @@ static NSNumber *uidOf(MXItem *i)
   [view rebuild];
   [window makeFirstResponder:view];
   [self showStatus:_(@"Select an item name and press Return to add items; drag the tiles to turn the view; = starts a formula")];
+  [self openPendingCharts];
 }
 
 - (void) windowDidResize: (NSNotification *)n
@@ -323,6 +327,7 @@ static NSNumber *uidOf(MXItem *i)
   [sheet invalidate];
   [formulaTable reloadData];
   [view rebuild];
+  [charts makeObjectsPerformSelector:@selector(refresh)];
 }
 
 - (void) dataChanged
@@ -330,6 +335,140 @@ static NSNumber *uidOf(MXItem *i)
   [self updateChangeCount:NSChangeDone];
   [formulaTable reloadData];
   [view rebuild];
+  [charts makeObjectsPerformSelector:@selector(refresh)];
+}
+
+/* ------------------------------------------------------------------ graphs */
+
+static NSArray *idsOf(NSArray *entries)
+{
+  NSMutableArray *a = [NSMutableArray array];
+  for (NSArray *e in entries) {
+    NSMutableArray *ids = [NSMutableArray array];
+    for (MXItem *i in e)
+      [ids addObject:uidOf(i)];
+    [a addObject:ids];
+  }
+  return a;
+}
+
+/* the ids of the items the pages show */
+- (NSArray *) pageIds
+{
+  NSMutableArray *a = [NSMutableArray array];
+  for (MXCategory *c in pageCats)
+    [a addObject:uidOf([self pageItemOf:c])];
+  return a;
+}
+
+- (BOOL) graphSelection: (NSArray **)s points: (NSArray **)p
+{
+  NSArray *se = nil, *pe = nil;
+  [view graphSeries:&se points:&pe];
+  if ([se count] == 0 || [pe count] == 0) {
+    NSBeep();
+    [self showStatus:_(@"Select the cells (or the items) to show in a graph first")];
+    return NO;
+  }
+  if ([se count] > 50) {
+    NSRunAlertPanel(_(@"Graph"), _(@"A graph shows 50 series at most: select fewer rows or columns."),
+                    _(@"OK"), nil, nil);
+    return NO;
+  }
+  *s = idsOf(se);
+  *p = idsOf(pe);
+  return YES;
+}
+
+- (void) newGraph: (id)sender
+{
+  NSArray *s, *p;
+  if (![self graphSelection:&s points:&p])
+    return;
+  NSUInteger n = 1;
+  for (FCChart *c in charts)
+    n = MAX(n, [c number] + 1);
+  FCChart *c = [[FCChart alloc] initWithDocument:self number:n series:s points:p base:[self pageIds]];
+  [charts addObject:c];
+  lastChart = c;
+  [self updateChangeCount:NSChangeDone];
+  [c show];
+}
+
+- (FCChart *) targetChart
+{
+  if (lastChart && [charts indexOfObjectIdenticalTo:lastChart] != NSNotFound)
+    return lastChart;
+  return [charts lastObject];
+}
+
+- (void) replaceGraph: (id)sender
+{
+  FCChart *c = [self targetChart];
+  NSArray *s, *p;
+  if (!c || ![self graphSelection:&s points:&p])
+    return;
+  [c setSeries:s points:p base:[self pageIds]];
+  [c show];
+}
+
+- (void) addSeriesToGraph: (id)sender
+{
+  FCChart *c = [self targetChart];
+  NSArray *s, *p;
+  if (!c || ![self graphSelection:&s points:&p])
+    return;
+  [c addSeries:s];
+  [c show];
+}
+
+- (void) chartBecameKey: (id)chart
+{
+  lastChart = chart;
+}
+
+- (void) chartClosed: (id)chart
+{
+  if (lastChart == chart)
+    lastChart = nil;
+  [charts removeObjectIdenticalTo:chart];
+  if (!closing)
+    [self updateChangeCount:NSChangeDone];
+}
+
+- (BOOL) isClosing
+{
+  return closing;
+}
+
+- (void) close
+{
+  closing = YES;
+  [super close];
+}
+
+- (void) openPendingCharts
+{
+  for (NSDictionary *pl in pendingCharts)
+    if ([pl isKindOfClass:[NSDictionary class]]) {
+      FCChart *c = [[FCChart alloc] initWithDocument:self propertyList:pl];
+      [charts addObject:c];
+      [c show];
+    }
+  pendingCharts = nil;
+  [window makeKeyAndOrderFront:nil];
+  /* tests: -FCGraphImages DIR writes each graph as DIR/graph-N.tiff */
+  if ([[NSUserDefaults standardUserDefaults] stringForKey:@"FCGraphImages"] && [charts count])
+    [self performSelector:@selector(writeGraphImages) withObject:nil afterDelay:2.0];
+}
+
+- (void) writeGraphImages
+{
+  NSString *dir = [[NSUserDefaults standardUserDefaults] stringForKey:@"FCGraphImages"];
+  for (FCChart *c in charts)
+    [[c picture] writeToFile:[dir stringByAppendingPathComponent:
+                                    [NSString stringWithFormat:@"graph-%lu.tiff", (unsigned long)[c number]]]
+                  atomically:YES];
 }
 
 /* --------------------------------------------------------------- formulas */
@@ -1302,7 +1441,8 @@ static int valueRank(id v)
                                      @"Facets", @"application", @1, @"version",
                                    [sheet propertyList], @"worksheet",
                                    [self layoutPlist], @"layout",
-                                   formats, @"formats", nil];
+                                   formats, @"formats",
+                                   [charts valueForKey:@"propertyList"], @"graphs", nil];
   return [NSPropertyListSerialization dataWithPropertyList:pl format:NSPropertyListXMLFormat_v1_0
                                                    options:0 error:err];
 }
@@ -1325,9 +1465,17 @@ static int valueRank(id v)
   pageCats = [NSMutableArray array];
   overlapping = nil;
   [self applyLayout:[pl objectForKey:@"layout"]];
+  pendingCharts = [pl objectForKey:@"graphs"];
   if (view) {
+    /* Revert: the graphs as they were saved */
+    closing = YES;
+    for (FCChart *c in [charts copy])
+      [c close];
+    closing = NO;
+    [charts removeAllObjects];
     [formulaTable reloadData];
     [view rebuild];
+    [self openPendingCharts];
   }
   return YES;
 }
@@ -1356,6 +1504,8 @@ static int valueRank(id v)
         return YES;
     return NO;
   }
+  if (a == @selector(replaceGraph:) || a == @selector(addSeriesToGraph:))
+    return [self targetChart] != nil;
   if (a == @selector(showAll:))
     return [hidden count] > 0;
   if (a == @selector(dataFill:))

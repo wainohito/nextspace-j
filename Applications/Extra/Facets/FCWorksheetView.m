@@ -1029,6 +1029,38 @@ static void bevel(NSRect r, BOOL raised)
   return [[doc sheet] valueOfCell:cell];
 }
 
+- (void) graphSeries: (NSArray **)series points: (NSArray **)points
+{
+  NSArray *s = rows, *p = cols;
+  if ([selItems count]) {
+    /* the rows (columns) of the selected items, over all the columns (rows) */
+    int area = [doc areaOf:[[selItems objectAtIndex:0] category]];
+    if (area != FCPages) {
+      NSArray *mine = area == FCRows ? rows : cols;
+      NSMutableArray *chosen = [NSMutableArray array];
+      for (NSArray *e in mine)
+        if ([self entrySelected:e])
+          [chosen addObject:e];
+      s = chosen;
+      p = area == FCRows ? cols : rows;
+    }
+  } else if (!selTile && selRow >= 0 && (selRow != anchorRow || selCol != anchorCol)) {
+    /* a block of cells */
+    NSInteger r0 = MIN(selRow, anchorRow), r1 = MAX(selRow, anchorRow);
+    NSInteger c0 = MIN(selCol, anchorCol), c1 = MAX(selCol, anchorCol);
+    s = [rows subarrayWithRange:NSMakeRange(r0, r1 - r0 + 1)];
+    p = [cols subarrayWithRange:NSMakeRange(c0, c1 - c0 + 1)];
+  }
+  /* the longer side gives the points (months along the axis) */
+  if ([s count] > [p count] && [selItems count] == 0) {
+    NSArray *t = s;
+    s = p;
+    p = t;
+  }
+  *series = s;
+  *points = p;
+}
+
 - (void) selectItem: (MXItem *)item
 {
   [selItems removeAllObjects];

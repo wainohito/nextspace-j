@@ -35,6 +35,10 @@
   /* of the view (Improv's View menu): hidden items, collapsed groups (uids) */
   NSMutableSet        *hidden, *collapsed;
   NSHashTable         *overlapping;     /* formulas that overlap another */
+  NSMutableArray      *charts;          /* the graphs (FCChart) */
+  NSArray             *pendingCharts;   /* read before the window exists */
+  __unsafe_unretained id lastChart;     /* the graph used last (Replace, Add Series) */
+  BOOL                closing;
 }
 
 - (MXWorksheet *) sheet;
@@ -88,4 +92,13 @@
 - (void) expandGroup: (id)sender;
 - (void) swapRowsAndColumns: (id)sender;
 - (void) exportText: (id)sender;
+
+/* graphs (Improv's Graph menu) */
+- (void) newGraph: (id)sender;
+- (void) replaceGraph: (id)sender;
+- (void) addSeriesToGraph: (id)sender;
+/* from the graphs */
+- (void) chartBecameKey: (id)chart;
+- (void) chartClosed: (id)chart;
+- (BOOL) isClosing;
 @end

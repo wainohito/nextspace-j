@@ -58,6 +58,9 @@ enum { FCRows = 0, FCColumns = 1, FCPages = 2 };
 - (NSArray *) entryNamesAcross: (int)area;
 - (NSInteger) selectedEntryAcross: (int)area;
 - (id) valueOfItem: (MXItem *)item across: (int)area entry: (NSUInteger)k;
+/* what a graph of the selection shows: the series and the points, each
+   an entry (array of items) of the rows or the columns */
+- (void) graphSeries: (NSArray **)series points: (NSArray **)points;
 - (MXCell *) selectedCell;
 - (void) selectItem: (MXItem *)item;
 - (void) selectTile: (MXCategory *)c;
