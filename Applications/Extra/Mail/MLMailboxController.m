@@ -300,13 +300,13 @@ static NSRect place(CGFloat x, CGFloat y, CGFloat w, CGFloat h)
   }
   _buttons = all;
 
-  _find = [[NSTextField alloc] initWithFrame:place(W - 214, 2, 208, 21)];
-  [_find setAutoresizingMask:NSViewMinXMargin | NSViewMaxYMargin];
+  // (in the row over the message: see below)
+  _find = [[NSTextField alloc] initWithFrame:place(0, 0, 208, 22)];
+  [_find setAutoresizingMask:NSViewMinXMargin | NSViewMinYMargin];
   [_find setTarget:self];
   [_find setAction:@selector(filterChanged:)];
   [_find setDelegate:(id)self];
   [[_find cell] setPlaceholderString:_(@"Find (sender, subject)")];
-  [cv addSubview:_find];
 
   // the list over the message
   NSSplitView *split = [[NSSplitView alloc] initWithFrame:place(0, 26, W, H - 26 - 66)];
@@ -375,7 +375,7 @@ static NSRect place(CGFloat x, CGFloat y, CGFloat w, CGFloat h)
   [_imagesButton setHidden:YES];
   [mv addSubview:_imagesButton];
 
-  _note = [[NSTextField alloc] initWithFrame:place(388, mh - 50, W - 392, 18)];
+  _note = [[NSTextField alloc] initWithFrame:place(388, mh - 50, W - 392 - 216, 18)];
   [_note setEditable:NO];
   [_note setSelectable:NO];
   [_note setBordered:NO];
@@ -385,6 +385,10 @@ static NSRect place(CGFloat x, CGFloat y, CGFloat w, CGFloat h)
   [_note setTextColor:[NSColor darkGrayColor]];
   [_note setAutoresizingMask:NSViewWidthSizable | NSViewMinYMargin];
   [mv addSubview:_note];
+
+  // finding messages (sender, subject), at the right of the row
+  [_find setFrame:place(W - 212, mh - 52, 208, 22)];
+  [mv addSubview:_find];
 
   NSScrollView *ts = [[NSScrollView alloc] initWithFrame:place(0, 0, W, mh - 56)];
   [ts setHasVerticalScroller:YES];
@@ -410,7 +414,7 @@ static NSRect place(CGFloat x, CGFloat y, CGFloat w, CGFloat h)
   [split addSubview:mv];
   [cv addSubview:split];
 
-  _status = [[NSTextField alloc] initWithFrame:place(6, 4, W - 228, 18)];
+  _status = [[NSTextField alloc] initWithFrame:place(6, 4, W - 12, 18)];
   [_status setEditable:NO];
   [_status setSelectable:NO];
   [_status setBordered:NO];
