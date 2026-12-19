@@ -18,31 +18,41 @@ fi
 GIT_PKG_NAME=libs-gui-gui-${gnustep_gui_version}
 SOURCES_DIR=${PROJECT_DIR}/Libraries/gnustep
 
+# The source tree is patched once, when extracted.  A tree extracted by an
+# earlier build lacks the patches added since: extract it again when this
+# script or the patches have changed.
+GUI_STAMP=$( (cat $0; find ${SOURCES_DIR} -path "${SOURCES_DIR}/libs-gui_*" -type f | LC_ALL=C sort | xargs cat) | sha256sum | cut -d" " -f1)
+if [ -d ${BUILD_ROOT}/${GIT_PKG_NAME} ] &&
+   [ "$(cat ${BUILD_ROOT}/${GIT_PKG_NAME}/.nextspace-j-patches 2>/dev/null)" != "$GUI_STAMP" ]; then
+	echo "libs-gui: the patches have changed; extracting the sources again"
+	rm -rf ${BUILD_ROOT}/${GIT_PKG_NAME}
+fi
 if [ ! -d ${BUILD_ROOT}/${GIT_PKG_NAME} ]; then
+	[ -s ${BUILD_ROOT}/${GIT_PKG_NAME}.tar.gz ] ||
 	curl -L https://github.com/gnustep/libs-gui/archive/gui-${gnustep_gui_version}.tar.gz -o ${BUILD_ROOT}/${GIT_PKG_NAME}.tar.gz
 	cd ${BUILD_ROOT}
 	tar zxf ${GIT_PKG_NAME}.tar.gz || exit 1
 	# Patches
 	cd ${BUILD_ROOT}/${GIT_PKG_NAME}
-	patch -p1 < ${SOURCES_DIR}/libs-gui_NSApplication.patch
-	patch -p1 < ${SOURCES_DIR}/libs-gui_NSPopUpButton.patch
-	patch -p1 < ${SOURCES_DIR}/libs-gui_GSThemeDrawing.patch
-	patch -p1 < ${SOURCES_DIR}/libs-gui_NSTextView_markedText.patch
-	patch -p1 < ${SOURCES_DIR}/libs-gui_NSImage_scale.patch
-	patch -p1 < ${SOURCES_DIR}/libs-gui_NSWindow_miniwindow.patch
-	patch -p1 < ${SOURCES_DIR}/libs-gui_GSWindowDecorationView_scale.patch
-	patch -p1 < ${SOURCES_DIR}/libs-gui_NSWindow_savedframe.patch
-	patch -p1 < ${SOURCES_DIR}/libs-gui_NSView_invalidRect.patch
-	patch -p1 < ${SOURCES_DIR}/libs-gui_NSScreen_scale.patch
-	patch -p1 < ${SOURCES_DIR}/libs-gui_NSHelpManager_HelpViewer.patch
-	patch -p1 < ${SOURCES_DIR}/libs-gui_NSFontManager_localize.patch
-	patch -p1 < ${SOURCES_DIR}/libs-gui_NSAlert_title.patch
-	patch -p1 < ${SOURCES_DIR}/libs-gui_NSMenu_onscreen.patch
-	patch -p1 < ${SOURCES_DIR}/libs-gui_NSMenu_keeptop.patch
-	patch -p1 < ${SOURCES_DIR}/libs-gui_GSHorizontalTypesetter_kinsoku.patch
-	patch -p1 < ${SOURCES_DIR}/libs-gui_GSToolTips_onscreen.patch
-	patch -p1 < ${SOURCES_DIR}/libs-gui_PrintPanels_localize.patch
-	patch -p1 < ${SOURCES_DIR}/libs-gui_surrogate_pairs.patch
+	patch -p1 < ${SOURCES_DIR}/libs-gui_NSApplication.patch || exit 1
+	patch -p1 < ${SOURCES_DIR}/libs-gui_NSPopUpButton.patch || exit 1
+	patch -p1 < ${SOURCES_DIR}/libs-gui_GSThemeDrawing.patch || exit 1
+	patch -p1 < ${SOURCES_DIR}/libs-gui_NSTextView_markedText.patch || exit 1
+	patch -p1 < ${SOURCES_DIR}/libs-gui_NSImage_scale.patch || exit 1
+	patch -p1 < ${SOURCES_DIR}/libs-gui_NSWindow_miniwindow.patch || exit 1
+	patch -p1 < ${SOURCES_DIR}/libs-gui_GSWindowDecorationView_scale.patch || exit 1
+	patch -p1 < ${SOURCES_DIR}/libs-gui_NSWindow_savedframe.patch || exit 1
+	patch -p1 < ${SOURCES_DIR}/libs-gui_NSView_invalidRect.patch || exit 1
+	patch -p1 < ${SOURCES_DIR}/libs-gui_NSScreen_scale.patch || exit 1
+	patch -p1 < ${SOURCES_DIR}/libs-gui_NSHelpManager_HelpViewer.patch || exit 1
+	patch -p1 < ${SOURCES_DIR}/libs-gui_NSFontManager_localize.patch || exit 1
+	patch -p1 < ${SOURCES_DIR}/libs-gui_NSAlert_title.patch || exit 1
+	patch -p1 < ${SOURCES_DIR}/libs-gui_NSMenu_onscreen.patch || exit 1
+	patch -p1 < ${SOURCES_DIR}/libs-gui_NSMenu_keeptop.patch || exit 1
+	patch -p1 < ${SOURCES_DIR}/libs-gui_GSHorizontalTypesetter_kinsoku.patch || exit 1
+	patch -p1 < ${SOURCES_DIR}/libs-gui_GSToolTips_onscreen.patch || exit 1
+	patch -p1 < ${SOURCES_DIR}/libs-gui_PrintPanels_localize.patch || exit 1
+	patch -p1 < ${SOURCES_DIR}/libs-gui_surrogate_pairs.patch || exit 1
 	# Japanese localization (NextSpace fork)
 	cp ${SOURCES_DIR}/libs-gui_Japanese.strings Resources/Japanese.lproj/Localizable.strings
 	# Japanese panels (generated from Panels/English.lproj with
@@ -51,6 +61,7 @@ if [ ! -d ${BUILD_ROOT}/${GIT_PKG_NAME} ]; then
 	cp -R ${SOURCES_DIR}/libs-gui_Panels_Japanese.lproj Panels/Japanese.lproj
 #	cd Images
 #	tar zxf ${SOURCES_DIR}/gnustep-gui-images.tar.gz
+	echo "$GUI_STAMP" > .nextspace-j-patches
 fi
 
 #----------------------------------------
