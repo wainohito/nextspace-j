@@ -136,10 +136,11 @@ preedit_markup(const char *text, const NBSpan *spans, int n)
 }
 
 /* markup: the reading, when the application shows none (may be NULL);
-   cands may be NULL. at: the caret on the screen. */
+   cands may be NULL. at: the caret on the screen. scale: GDK's
+   (GDK_SCALE), by which the X pixels are larger than the application's. */
 static void
 panel_show(GdkDisplay *display, void *owner, const char *markup, GPtrArray *cands,
-	   int selected, GdkRectangle at)
+	   int selected, GdkRectangle at, int scale)
 {
   if (!panel_open(display))
     return;
@@ -151,7 +152,9 @@ panel_show(GdkDisplay *display, void *owner, const char *markup, GPtrArray *cand
   cairo_surface_t *probe = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1);
   cairo_t *pcr = cairo_create(probe);
   PangoContext *pc = pango_cairo_create_context(pcr);
-  pango_cairo_context_set_resolution(pc, panel_dpi(display));
+  double res = panel_dpi(display) * MAX(scale, 1), k = res / 96.0;
+  int pad = PAD * k + 0.5, row_pad = ROW_PAD * k + 0.5, indent = 6 * k + 0.5, sep = 3 * k + 0.5;
+  pango_cairo_context_set_resolution(pc, res);
   PangoFontDescription *fd = panel_font(display);
   pango_context_set_font_description(pc, fd);
   pango_font_description_free(fd);
@@ -181,28 +184,28 @@ panel_show(GdkDisplay *display, void *owner, const char *markup, GPtrArray *cand
       pango_layout_set_text(page, t, -1);
       g_free(t);
     }
-  int w = 0, h = PAD, lw, lh, row_h = 0;
+  int w = 0, h = pad, lw, lh, row_h = 0;
   if (pre)
     {
       pango_layout_get_pixel_size(pre, &lw, &lh);
       w = MAX(w, lw);
-      h += lh + ROW_PAD * 2 + (shown > 0 ? 3 : 0);
+      h += lh + row_pad * 2 + (shown > 0 ? sep : 0);
     }
   for (guint i = 0; i < lines->len; i++)
     {
       pango_layout_get_pixel_size(g_ptr_array_index(lines, i), &lw, &lh);
       w = MAX(w, lw);
-      row_h = MAX(row_h, lh + ROW_PAD * 2);
+      row_h = MAX(row_h, lh + row_pad * 2);
     }
   h += row_h * shown;
   if (page)
     {
       pango_layout_get_pixel_size(page, &lw, &lh);
       w = MAX(w, lw);
-      h += lh + ROW_PAD * 2;
+      h += lh + row_pad * 2;
     }
-  w += 2 * (PAD + 6);
-  h += PAD;
+  w += 2 * (pad + indent);
+  h += pad;
 
   /* drawn into a pixmap, the window's background: the X server
      repaints it */
@@ -212,25 +215,25 @@ panel_show(GdkDisplay *display, void *owner, const char *markup, GPtrArray *cand
   cairo_set_source_rgb(cr, 1, 1, 1);
   cairo_paint(cr);
   cairo_set_source_rgb(cr, 0.55, 0.55, 0.55);
-  cairo_set_line_width(cr, 1);
+  cairo_set_line_width(cr, MAX(1, (int)k));
   cairo_rectangle(cr, 0.5, 0.5, w - 1, h - 1);
   cairo_stroke(cr);
-  double y = PAD;
+  double y = pad;
   if (pre)
     {
       pango_layout_get_pixel_size(pre, &lw, &lh);
       cairo_set_source_rgb(cr, 0, 0, 0);
-      cairo_move_to(cr, PAD + 6, y + ROW_PAD);
+      cairo_move_to(cr, pad + indent, y + row_pad);
       pango_cairo_update_layout(cr, pre);
       pango_cairo_show_layout(cr, pre);
-      y += lh + ROW_PAD * 2;
+      y += lh + row_pad * 2;
       if (shown > 0)
 	{
 	  cairo_set_source_rgb(cr, 0.8, 0.8, 0.8);
-	  cairo_move_to(cr, PAD, y + 1.5);
-	  cairo_line_to(cr, w - PAD, y + 1.5);
+	  cairo_move_to(cr, pad, y + sep / 2.0);
+	  cairo_line_to(cr, w - pad, y + sep / 2.0);
 	  cairo_stroke(cr);
-	  y += 3;
+	  y += sep;
 	}
     }
   for (int i = 0; i < shown; i++)
@@ -245,7 +248,7 @@ panel_show(GdkDisplay *display, void *owner, const char *markup, GPtrArray *cand
 	}
       else
 	cairo_set_source_rgb(cr, 0, 0, 0);
-      cairo_move_to(cr, PAD + 6, y + ROW_PAD);
+      cairo_move_to(cr, pad + indent, y + row_pad);
       pango_cairo_update_layout(cr, l);
       pango_cairo_show_layout(cr, l);
       y += row_h;
@@ -253,7 +256,7 @@ panel_show(GdkDisplay *display, void *owner, const char *markup, GPtrArray *cand
   if (page)
     {
       cairo_set_source_rgb(cr, 0.5, 0.5, 0.5);
-      cairo_move_to(cr, PAD + 6, y + ROW_PAD);
+      cairo_move_to(cr, pad + indent, y + row_pad);
       pango_cairo_update_layout(cr, page);
       pango_cairo_show_layout(cr, page);
     }
@@ -316,6 +319,14 @@ struct _NBIMContext {
 };
 
 G_DEFINE_DYNAMIC_TYPE(NBIMContext, nbim_context, GTK_TYPE_IM_CONTEXT)
+
+static int
+client_scale(NBIMContext *c)
+{
+  GtkNative *native = c->client ? gtk_widget_get_native(c->client) : NULL;
+  GdkSurface *surface = native ? gtk_native_get_surface(native) : NULL;
+  return surface ? gdk_surface_get_scale_factor(surface) : 1;
+}
 
 /* The caret on the screen (root window coordinates). */
 static GdkRectangle
@@ -424,7 +435,8 @@ host_panel(void *host, const char *preedit, GPtrArray *cands, int selected)
   char *markup = NULL;
   if (preedit != NULL && *preedit)
     markup = preedit_markup(preedit, (NBSpan *)c->spans->data, c->spans->len);
-  panel_show(gtk_widget_get_display(c->client), c, markup, cands, selected, caret_on_screen(c));
+  panel_show(gtk_widget_get_display(c->client), c, markup, cands, selected, caret_on_screen(c),
+	     client_scale(c));
   g_free(markup);
 }
 
