@@ -167,6 +167,14 @@
 
   // Mark as 'Play' no matter if _stream exist or doesn't
   _state = NXTSoundPlay;
+
+  // The stream is closed after each playback (see -releaseIfNeeded:).
+  // Create a new one; -_initStream calls -play again since state is `Play`.
+  if (_stream == nil &&
+      ((SNDServer *)[SNDServer sharedServer]).status == SNDServerReadyState) {
+    [self _initStream];
+    return (_stream != nil);
+  }
   
   if (_stream != nil) {
     if (_stream.isActive == NO) {
@@ -294,6 +302,18 @@
 
 - (void)releaseIfNeeded:(NSTimer *)timer
 {
+  // Close the idle stream. A connected stream keeps the PulseAudio sink
+  // RUNNING forever (resampler, filters and ALSA wakeups on silence): the
+  // bell sound Workspace keeps held pulseaudio at ~3% CPU. Corking is not
+  // enough: after uncork the start of the next sound was cut off.
+  if (_stream != nil && _state == NXTSoundFinished) {
+    [_stream setDelegate:nil];
+    if (_stream.isActive != NO) {
+      [_stream deactivate];
+    }
+    [_stream release];
+    _stream = nil;
+  }
   [self release];
   [releaseTimer invalidate];
   releaseTimer = nil;
