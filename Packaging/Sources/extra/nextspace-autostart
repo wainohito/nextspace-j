@@ -85,6 +85,41 @@ if [ -x /usr/bin/whitegate ]; then
     setsid whitegate --agent </dev/null >/dev/null 2>&1 &
 fi
 
+# Japanese input: NBInputMethod (Mozc, Mozlumi) where it is installed
+# (amd64), instead of fcitx5.  A session script written before it (the
+# person's ~/Library/Preferences/.NextSpace/Login) started fcitx5 just now:
+# changed for the next sessions, and NBInputMethod's server runs instead.
+# GNUstep applications load its bundle (GSAppKitUserBundles); GTK and Qt
+# applications get it from /etc/environment.
+if [ -x /usr/lib/nbime/bin/nbime-start.sh ]; then
+  login="$HOME/Library/Preferences/.NextSpace/Login"
+  if grep -q '("/usr/bin/fcitx5", "-d")' "$login" 2>/dev/null; then
+    sed -i 's|("/usr/bin/fcitx5", "-d")|("/usr/NextSpace/bin/nextspace-input-method")|' "$login"
+    pkill -u "$(id -u)" -x fcitx5
+    "$here/nextspace-input-method" >/dev/null 2>&1
+  fi
+fi
+# The bundle in NSGlobalDomain: added when installed, removed when gone (a
+# development build in ~/Library/Bundles stays when it is there)
+python3 -I - <<'PY' >/dev/null 2>&1
+import os, re, subprocess
+defaults = "/Library/bin/defaults"
+system = "/usr/lib/nbime/NBInputMethod.bundle"
+r = subprocess.run([defaults, "read", "NSGlobalDomain", "GSAppKitUserBundles"],
+                   capture_output=True, text=True)
+have = re.findall(r'"([^"]*)"', r.stdout) if r.returncode == 0 else []
+ours = [b for b in have if b.endswith("/NBInputMethod.bundle")]
+want = [b for b in have if b not in ours or os.path.isdir(b)]
+if not any(b.endswith("/NBInputMethod.bundle") for b in want) and os.path.isdir(system):
+    want.append(system)
+if want != have:
+    if want:
+        subprocess.run([defaults, "write", "NSGlobalDomain", "GSAppKitUserBundles",
+                        "(" + ", ".join('"%s"' % b for b in want) + ")"])
+    else:
+        subprocess.run([defaults, "delete", "NSGlobalDomain", "GSAppKitUserBundles"])
+PY
+
 (
   # First login only: a fresh system starts with the sound card muted, and
   # PulseAudio keeps that state.  Unmute the output and set a moderate

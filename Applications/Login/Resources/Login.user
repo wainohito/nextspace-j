@@ -2,7 +2,7 @@
   LoginHook = "";
   SessionScript = (
     ("/usr/NextSpace/bin/gnustep-services", "start"),
-    ("/usr/bin/fcitx5", "-d"),
+    ("/usr/NextSpace/bin/nextspace-input-method"),
     ("/usr/NextSpace/bin/nextspace-autostart"),
     ("/usr/NextSpace/Apps/Workspace.app/Workspace"),
     ("/usr/NextSpace/bin/gnustep-services", "stop")

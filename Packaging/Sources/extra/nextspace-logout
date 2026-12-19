@@ -25,7 +25,11 @@ pkill -u "$(id -u)" -x whitegate
 # show): asked to end, killed below if they are still there
 apps='^(/Applications|/usr/NextSpace/Apps|/Library/Applications|'"$HOME"'/Applications)/[^ ]*\.app/'
 pkill -u "$(id -u)" -f "$apps"
-# Input method: fcitx5 is started by the session (SessionScript).
+# Input method: NBInputMethod's engine servers (they save Mozc's learning
+# on SIGTERM), or fcitx5; started by the session (SessionScript).
+for s in "$HOME/Library/NBIME/bin/nbime-start.sh" /usr/lib/nbime/bin/nbime-start.sh; do
+  [ -x "$s" ] && "$s" stop >/dev/null 2>&1 && break
+done
 # mozc_server ignores SIGTERM (systemd then waited for the stop timeout at
 # every shutdown), so it is killed; Mozc saves its learning data regularly.
 # fcitx5 of Debian 12 can also stay after SIGTERM: killed too if still there.

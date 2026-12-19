@@ -1,0 +1,10 @@
+#!/bin/sh
+# SessionScript (Login): the input method of the session.
+# NBInputMethod (Mozc and Mozlumi, without fcitx5; NEXTSPACE-J for amd64)
+# when it is installed: its engine server starts now (the applications
+# start it too when they can't reach it).  Else fcitx5.
+for s in "$HOME/Library/NBIME/bin/nbime-start.sh" /usr/lib/nbime/bin/nbime-start.sh; do
+  [ -x "$s" ] && exec "$s" >/dev/null 2>&1
+done
+[ -x /usr/bin/fcitx5 ] && exec /usr/bin/fcitx5 -d
+exit 0

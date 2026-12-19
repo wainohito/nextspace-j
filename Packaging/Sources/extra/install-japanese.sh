@@ -452,6 +452,7 @@ install_user_scripts() {
   install -m 755 "$EXTRA_DIR/nextspace-autostart" "$HOME/.local/bin/nextspace-autostart"
   install -m 755 "$EXTRA_DIR/nextspace-logout" "$HOME/.local/bin/nextspace-logout"
   install -m 755 "$EXTRA_DIR/nextspace-user-setup" "$HOME/.local/bin/nextspace-user-setup"
+  install -m 755 "$EXTRA_DIR/nextspace-input-method" "$HOME/.local/bin/nextspace-input-method"
 }
 
 stage_userfiles() {
@@ -483,7 +484,7 @@ stage_user() {
   mkdir -p "$HOME/.config/fcitx5/conf"
   cp "$EXTRA_DIR/fcitx5-xim.conf" "$HOME/.config/fcitx5/conf/xim.conf"
 
-  info "Session: fcitx5, tray icons (wmsystemtray, volume, network, Bluetooth)"
+  info "Session: the input method, tray icons (wmsystemtray, volume, network, Bluetooth)"
   local login="$HOME/Library/Preferences/.NextSpace/Login"
   mkdir -p "$(dirname "$login")"
   [ -f "$login" ] && cp -p "$login" "$login.before-install"
@@ -492,7 +493,7 @@ stage_user() {
   LoginHook = "";
   SessionScript = (
     ("/usr/NextSpace/bin/gnustep-services", "start"),
-    ("/usr/bin/fcitx5", "-d"),
+    ("$HOME/.local/bin/nextspace-input-method"),
     ("$HOME/.local/bin/nextspace-autostart"),
     ("/usr/NextSpace/Apps/Workspace.app/Workspace"),
     ("/usr/NextSpace/bin/gnustep-services", "stop")
