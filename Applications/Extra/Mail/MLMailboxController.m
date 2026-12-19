@@ -11,6 +11,7 @@
 #import "MLAccount.h"
 #import "MLMessage.h"
 #import "MLHTML.h"
+#import "MLHTMLView.h"
 #import "MLDKIM.h"
 #import "MLSafety.h"
 #import "MLOutgoing.h"
@@ -196,7 +197,7 @@ static NSRect visibleScreen(void)
 
 // --- the window --------------------------------------------------------------
 
-@interface MLMailboxController ()
+@interface MLMailboxController () <MLHTMLViewDelegate>
 {
   MLAccount *_account;
   MLIMAP *_imap;
@@ -216,7 +217,10 @@ static NSRect visibleScreen(void)
   NSMutableSet *_verifying;
   NSArray *_shownLinks;          // MLLink of the HTML shown
   CWIMAPMessage *_shown;
-  BOOL _showHTML;
+  BOOL _showText;               // the text of an HTML message, not its layout
+  MLHTMLView *_htmlView;
+  NSScrollView *_textScroll;
+  NSButton *_imagesButton;
   BOOL _showFindings;
   NSTimer *_timer;
   NSPanel *_mailboxes;
@@ -363,6 +367,14 @@ static NSRect place(CGFloat x, CGFloat y, CGFloat w, CGFloat h)
   [_attachmentsButton setAction:@selector(saveAttachment:)];
   [mv addSubview:_attachmentsButton];
 
+  _imagesButton = [[NSButton alloc] initWithFrame:place(388, mh - 52, 150, 22)];
+  [_imagesButton setTitle:_(@"Load Images")];
+  [_imagesButton setTarget:self];
+  [_imagesButton setAction:@selector(loadImages:)];
+  [_imagesButton setAutoresizingMask:NSViewMinYMargin];
+  [_imagesButton setHidden:YES];
+  [mv addSubview:_imagesButton];
+
   _note = [[NSTextField alloc] initWithFrame:place(388, mh - 50, W - 392, 18)];
   [_note setEditable:NO];
   [_note setSelectable:NO];
@@ -390,6 +402,10 @@ static NSRect place(CGFloat x, CGFloat y, CGFloat w, CGFloat h)
   [_text setTextContainerInset:NSMakeSize(8, 8)];
   [_text setDelegate:self];
   [ts setDocumentView:_text];
+  _textScroll = ts;
+  _htmlView = [[MLHTMLView alloc] initWithFrame:NSMakeRect(0, 0, cs.width, cs.height)];
+  [_htmlView setAutoresizingMask:NSViewWidthSizable];
+  _htmlView.delegate = self;
   [mv addSubview:ts];
   [split addSubview:mv];
   [cv addSubview:split];
@@ -482,8 +498,8 @@ static NSRect place(CGFloat x, CGFloat y, CGFloat w, CGFloat h)
     return one;
   if (a == @selector(toggleHTML:)) {
     MLMessage *m = [self shownMessage];
-    [item setTitle:_showHTML ? _(@"Show Plain Text") : _(@"Show HTML Version")];
-    return m.html != nil && m.plainText != nil;
+    [item setTitle:!_showText ? _(@"Show Plain Text") : _(@"Show HTML Version")];
+    return m.html != nil;
   }
   if (a == @selector(getMail:) || a == @selector(showMailboxes:)) return _imap != nil;
   return YES;
@@ -622,7 +638,7 @@ static NSString *sizeString(NSUInteger n)
     CWIMAPMessage *m = [_rows objectAtIndex:[sel firstIndex]];
     if (m != _shown) {
       _shown = m;
-      _showHTML = NO;
+      _showText = NO;
       _showFindings = NO;
       if ([_parsed objectForKey:keyOf(m)]) {
         [self showMessage];
@@ -669,7 +685,9 @@ static NSString *sizeString(NSUInteger n)
   [_banner clear];
   [_htmlButton setHidden:YES];
   [_attachmentsButton setHidden:YES];
+  [_imagesButton setHidden:YES];
   [_note setStringValue:@""];
+  if ([_textScroll documentView] != _text) [_textScroll setDocumentView:_text];
   _shownLinks = nil;
 }
 
@@ -806,36 +824,53 @@ static NSString *addressLine(NSString *name, NSString *address)
   appendText(s, [mm.subject ?: @"" stringByAppendingString:@"\n"], @{NSFontAttributeName: bold});
   appendText(s, @"\n", plain);
 
-  // the text
+  // the text: the HTML with its layout, or the text
   NSUInteger images = 0;
   NSMutableArray *links = [NSMutableArray array];
-  BOOL html = mm.html != nil && (_showHTML || mm.plainText == nil);
-  if (html) {
-    [s appendAttributedString:[MLHTML textOfHTML:mm.html font:font links:links remoteImages:&images]];
+  BOOL rendered = mm.html != nil && !_showText;
+  BOOL html = mm.html != nil && (rendered || mm.plainText == nil);
+  if (rendered) {
+    // the links (for what Mail checks) as in the text version
+    [MLHTML textOfHTML:mm.html font:font links:links remoteImages:&images];
+    NSMutableDictionary *inlineImages = [NSMutableDictionary dictionary];
+    for (MLAttachment *a in mm.attachments)
+      if (a.contentID && a.data && [a.contentType hasPrefix:@"image/"]) inlineImages[a.contentID] = a.data;
+    _htmlView.inlineImages = inlineImages;
+    [MLHTML useFallbackFonts:s];
+    if ([_textScroll documentView] != _htmlView) [_textScroll setDocumentView:_htmlView];
+    [_htmlView setFrameSize:[_textScroll contentSize]];
+    [_htmlView setHeader:s html:mm.html];
+    [_htmlView scrollPoint:NSZeroPoint];
+    images = _htmlView.remoteImageCount;
   } else {
-    NSUInteger start = [s length];
-    NSString *body = mm.plainText ?: @"";
-    appendText(s, body, plain);
-    // links in the text: clickable, with where they go
-    for (NSString *u in [MLSafety URLsInText:body]) {
-      NSRange r = [[s string] rangeOfString:u options:0 range:NSMakeRange(start, [s length] - start)];
-      if (r.location == NSNotFound) continue;
-      NSString *href = [u hasPrefix:@"www."] ? [@"http://" stringByAppendingString:u] : u;
-      [s addAttribute:NSLinkAttributeName value:href range:r];
-      MLLink *l = [MLLink new];
-      l.text = u;
-      l.href = href;
-      [links addObject:l];
+    if (html) {
+      [s appendAttributedString:[MLHTML textOfHTML:mm.html font:font links:links remoteImages:&images]];
+    } else {
+      NSUInteger start = [s length];
+      NSString *body = mm.plainText ?: @"";
+      appendText(s, body, plain);
+      // links in the text: clickable, with where they go
+      for (NSString *u in [MLSafety URLsInText:body]) {
+        NSRange r = [[s string] rangeOfString:u options:0 range:NSMakeRange(start, [s length] - start)];
+        if (r.location == NSNotFound) continue;
+        NSString *href = [u hasPrefix:@"www."] ? [@"http://" stringByAppendingString:u] : u;
+        [s addAttribute:NSLinkAttributeName value:href range:r];
+        MLLink *l = [MLLink new];
+        l.text = u;
+        l.href = href;
+        [links addObject:l];
+      }
     }
+    [MLHTML useFallbackFonts:s];
+    if ([_textScroll documentView] != _text) [_textScroll setDocumentView:_text];
+    [[_text textStorage] setAttributedString:s];
+    [_text scrollRangeToVisible:NSMakeRange(0, 0)];
   }
   _shownLinks = links;
-  [MLHTML useFallbackFonts:s];
-  [[_text textStorage] setAttributedString:s];
-  [_text scrollRangeToVisible:NSMakeRange(0, 0)];
 
   // the controls over the text
-  [_htmlButton setHidden:!(mm.html != nil && mm.plainText != nil)];
-  [_htmlButton setTitle:_showHTML ? _(@"Show Plain Text") : _(@"Show HTML Version")];
+  [_htmlButton setHidden:mm.html == nil];
+  [_htmlButton setTitle:rendered ? _(@"Show Plain Text") : _(@"Show HTML Version")];
   [_attachmentsButton removeAllItems];
   if ([mm.attachments count]) {
     [_attachmentsButton addItemWithTitle:[NSString stringWithFormat:_(@"Attachments (%lu)"),
@@ -852,12 +887,20 @@ static NSString *addressLine(NSString *name, NSString *address)
     [_attachmentsButton setHidden:YES];
   }
   NSMutableArray *notes = [NSMutableArray array];
-  if (html && images > 0) {
+  BOOL askImages = rendered && images > 0 && !_htmlView.remoteImagesLoaded;
+  if (images > 0 && (askImages || !rendered) && html) {
     [notes addObject:[NSString stringWithFormat:_(@"%lu images on the network were not loaded."),
                       (unsigned long)images]];
   }
-  if (html) [notes addObject:_(@"HTML shown as text.")];
+  if (html && !rendered) [notes addObject:_(@"HTML shown as text.")];
+  [_imagesButton setHidden:!askImages];
+  NSRect nf = [_note frame];
+  CGFloat nx = askImages ? NSMaxX([_imagesButton frame]) + 8 : NSMinX([_imagesButton frame]);
+  nf.size.width = NSMaxX(nf) - nx;
+  nf.origin.x = nx;
+  [_note setFrame:nf];
   [_note setStringValue:[notes componentsJoinedByString:@" "]];
+  [[_note superview] setNeedsDisplay:YES];
 }
 
 - (void) toggleFindings: (id)sender
@@ -868,7 +911,7 @@ static NSString *addressLine(NSString *name, NSString *address)
 
 - (void) toggleHTML: (id)sender
 {
-  _showHTML = !_showHTML;
+  _showText = !_showText;
   [self showMessage];
 }
 
@@ -894,6 +937,24 @@ static NSString *addressLine(NSString *name, NSString *address)
                                        ofItemAtPath:[p filename] error:NULL];
     }
   }
+}
+
+- (void) htmlView: (MLHTMLView *)view clickedLink: (NSString *)href
+{
+  [self textView:nil clickedOnLink:href atIndex:0];
+}
+
+// the images on the network of the message shown (only when asked: they
+// tell the sender that the message was read, and where from)
+- (void) loadImages: (id)sender
+{
+  [_htmlView loadRemoteImages];
+  [_imagesButton setHidden:YES];
+  NSRect nf = [_note frame];
+  nf.size.width = NSMaxX(nf) - NSMinX([_imagesButton frame]);
+  nf.origin.x = NSMinX([_imagesButton frame]);
+  [_note setFrame:nf];
+  [_note setStringValue:_(@"Images from the network are shown.")];
 }
 
 // a click on a link: where it really goes, and only on a yes

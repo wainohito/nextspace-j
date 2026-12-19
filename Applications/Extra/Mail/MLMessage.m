@@ -157,6 +157,9 @@ static NSString *textOfPart(CWPart *p)
   if ([a.filename length] == 0) {
     a.filename = [a.contentType isEqualToString:@"message/rfc822"] ? @"message.eml" : @"attachment";
   }
+  NSString *cid = [[part contentID] stringByTrimmingCharactersInSet:
+                    [NSCharacterSet characterSetWithCharactersInString:@"<> \t"]];
+  if ([cid length] > 0) a.contentID = cid;
   if ([c isKindOfClass:[NSData class]]) a.data = c;
   else if ([c isKindOfClass:[CWMessage class]]) a.data = [(CWMessage *)c rawSource] ?: [(CWMessage *)c dataValue];
   else if ([c isKindOfClass:[NSString class]]) a.data = [c dataUsingEncoding:NSUTF8StringEncoding];

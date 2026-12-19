@@ -226,9 +226,9 @@ static NSString *attr(xmlNode *n, const char *name)
       NSString *style = [[[NSString stringWithUTF8String:(const char *)st] lowercaseString]
                           stringByReplacingOccurrencesOfString:@" " withString:@""];
       xmlFree(st);
+      // (not mso-hide:all: Outlook's only)
       if ([style rangeOfString:@"display:none"].location != NSNotFound ||
-          [style rangeOfString:@"visibility:hidden"].location != NSNotFound ||
-          [style rangeOfString:@"mso-hide:all"].location != NSNotFound)
+          [style rangeOfString:@"visibility:hidden"].location != NSNotFound)
         continue;
     }
     xmlChar *hid = xmlGetProp(n, (const xmlChar *)"hidden");

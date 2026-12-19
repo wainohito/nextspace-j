@@ -28,6 +28,9 @@
     Japanese font) in a font that has one, so they don't show as "?". */
 + (void) useFallbackFonts: (NSMutableAttributedString *)text;
 
+/** html without Outlook's conditional comments (<!--[if mso]>...). */
++ (NSString *) withoutConditionalComments: (NSString *)html;
+
 /** The host of a URL (unicode for punycode), or nil. */
 + (NSString *) hostOfURL: (NSString *)url;
 

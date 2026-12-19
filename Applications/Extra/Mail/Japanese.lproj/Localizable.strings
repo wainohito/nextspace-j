@@ -59,6 +59,7 @@
 "HTML shown as text." = "HTML をテキストで表示しています。";
 "Help..." = "ヘルプ...";
 "Hide" = "隠す";
+"Images from the network are shown." = "ネット上の画像を表示しています。";
 "Important" = "重要";
 "Inbox" = "受信箱";
 "Info" = "情報";
@@ -66,6 +67,7 @@
 "It tells of a new account to pay to: check it by telephone or another way before you pay." = "振込先の変更を知らせています。支払う前に電話など別の方法で確かめてください。";
 "Junk" = "迷惑メール";
 "Link" = "リンク";
+"Load Images" = "画像を読み込む";
 "Logging in..." = "ログイン中...";
 "Mail" = "メール";
 "Mail Preferences" = "メールの環境設定";

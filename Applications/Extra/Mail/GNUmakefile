@@ -18,10 +18,11 @@ Mail_OBJC_FILES = \
 	MLMessage.m \
 	MLDKIM.m \
 	MLHTML.m \
+	MLHTMLView.m \
 	MLSafety.m
 
 Mail_HEADER_FILES = MLMailboxController.h MLComposeController.h MLPreferences.h \
-	MLToolButton.h MLAccount.h MLIMAP.h MLOutgoing.h MLMessage.h MLDKIM.h MLHTML.h MLSafety.h
+	MLToolButton.h MLAccount.h MLIMAP.h MLOutgoing.h MLMessage.h MLDKIM.h MLHTML.h MLHTMLView.h MLSafety.h
 
 Mail_RESOURCE_FILES = Mail.tiff $(wildcard Images/*.tiff)
 Mail_LANGUAGES = English Japanese

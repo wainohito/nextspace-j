@@ -12,6 +12,7 @@
 @property (nonatomic, copy) NSString *filename;
 @property (nonatomic, copy) NSString *contentType;
 @property (nonatomic, strong) NSData *data;
+@property (nonatomic, copy) NSString *contentID;  // without <>, nil if none (cid: in HTML)
 @end
 
 @interface MLMessage : NSObject

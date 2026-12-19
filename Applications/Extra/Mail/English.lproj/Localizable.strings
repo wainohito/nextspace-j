@@ -59,6 +59,7 @@
 "HTML shown as text." = "HTML shown as text.";
 "Help..." = "Help...";
 "Hide" = "Hide";
+"Images from the network are shown." = "Images from the network are shown.";
 "Important" = "Important";
 "Inbox" = "Inbox";
 "Info" = "Info";
@@ -66,6 +67,7 @@
 "It tells of a new account to pay to: check it by telephone or another way before you pay." = "It tells of a new account to pay to: check it by telephone or another way before you pay.";
 "Junk" = "Junk";
 "Link" = "Link";
+"Load Images" = "Load Images";
 "Logging in..." = "Logging in...";
 "Mail" = "Mail";
 "Mail Preferences" = "Mail Preferences";
