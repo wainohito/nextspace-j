@@ -111,12 +111,16 @@ panel_build(void)
   gtk_widget_set_name(panel, "nbime-candidates");
   GtkCssProvider *css = gtk_css_provider_new();
   gtk_css_provider_load_from_data(css,
-    "#nbime-candidates { border: 1px solid @borders; background-color: @theme_base_color; }"
-    "#nbime-candidates label { font-size: 11pt; padding: 1px 6px; }"
-    "#nbime-candidates list { background-color: transparent; }"
+    /* white whatever the theme (NEXTSPACE-J prefers Adwaita's dark one),
+       as the GTK 4 module draws it */
+    "#nbime-candidates { border: 1px solid #8c8c8c; background-color: #ffffff; }"
+    "#nbime-candidates label { font-size: 11pt; padding: 1px 6px; color: #000000; }"
+    "#nbime-candidates list, #nbime-candidates row { background-color: transparent; }"
+    "#nbime-candidates separator { background-color: #cccccc; }"
     "#nbime-candidates row:selected, #nbime-candidates row:selected:backdrop"
-    " { background-color: @theme_selected_bg_color; color: @theme_selected_fg_color; }"
-    "#nbime-candidates .dim { color: @insensitive_fg_color; }", -1, NULL);
+    " { background-color: #3060d0; }"
+    "#nbime-candidates row:selected label { color: #ffffff; }"
+    "#nbime-candidates .dim { color: #808080; }", -1, NULL);
   gtk_style_context_add_provider_for_screen(gdk_screen_get_default(),
 					    GTK_STYLE_PROVIDER(css),
 					    GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
