@@ -38,6 +38,7 @@ if [ ! -d ${BUILD_ROOT}/${GIT_PKG_NAME} ]; then
 	patch -p1 < ${SOURCES_DIR}/libs-gui_NSFontManager_localize.patch
 	patch -p1 < ${SOURCES_DIR}/libs-gui_NSAlert_title.patch
 	patch -p1 < ${SOURCES_DIR}/libs-gui_NSMenu_onscreen.patch
+	patch -p1 < ${SOURCES_DIR}/libs-gui_NSMenu_keeptop.patch
 	patch -p1 < ${SOURCES_DIR}/libs-gui_GSHorizontalTypesetter_kinsoku.patch
 	patch -p1 < ${SOURCES_DIR}/libs-gui_GSToolTips_onscreen.patch
 	patch -p1 < ${SOURCES_DIR}/libs-gui_PrintPanels_localize.patch

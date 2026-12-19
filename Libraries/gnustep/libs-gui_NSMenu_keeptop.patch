@@ -1,0 +1,59 @@
+# NEXTSPACE-J: an application menu came up lower than the top left corner.
+#   * Source/NSWindow.m: -setFrameFromString: kept the bottom of a window
+#     that cannot be resized and gave it its present height, so a menu whose
+#     height had changed since it was saved (items added or taken out,
+#     another font or scale factor) moved by the difference.  The menu then
+#     saved that place again, so it went lower at each start.  The top left
+#     corner is kept now, and the top is kept on the screen.
+#   * Source/NSMenu.m: the menu location ends with "T" to tell it from one
+#     saved before; a main menu without it is shown at the top left once.
+
+--- a/Source/NSMenu.m
++++ b/Source/NSMenu.m
+@@ -302,6 +302,13 @@
+ 	  else
+ 	    location = nil;
+      
++	  /* NEXTSPACE-J: a main menu saved before the top was kept (see
++	   * NSWindow -setFrameFromString:) had drifted down the screen.
++	   * Its location has no "T" at the end: show it at the top left
++	   * once, and save it again with the mark. */
++	  if (location && [location isKindOfClass: [NSString class]]
++	      && [self _isMain] && ![location hasSuffix: @"T "])
++	    location = nil;
+ 	  if (location && [location isKindOfClass: [NSString class]])
+ 	    {
+ 	      [_aWindow setFrameFromString: location];
+@@ -353,7 +360,10 @@
+                   menuLocations = AUTORELEASE([[NSMutableDictionary alloc]
+                                                   initWithCapacity: 2]);
+                 }
+-              locString = [[self window] stringWithSavedFrame];
++              /* NEXTSPACE-J: "T" marks a location that keeps the top
++               * of the menu (see _setGeometry). */
++              locString = [[[self window] stringWithSavedFrame]
++                            stringByAppendingString: @"T "];
+               [menuLocations setObject: locString forKey: key];
+             }
+           else
+--- a/Source/NSWindow.m
++++ b/Source/NSWindow.m
+@@ -5269,7 +5269,18 @@
+      we don't change the size. */
+   if (!(_styleMask & NSResizableWindowMask))
+     {
++      /* NEXTSPACE-J: keep the top left corner, not the bottom one.  A
++       * window that cannot be resized but whose height changed since its
++       * frame was saved (a menu with items added or taken out, another
++       * font or scale factor) moved up or down by the difference; a menu
++       * then saved that frame again, so it went further from the top of
++       * the screen each time the application was started. */
++      fRect.origin.y += fRect.size.height - _frame.size.height;
+       fRect.size = _frame.size;
++      if (NSMaxY(fRect) > NSMaxY(nRect) && NSHeight(nRect) > 0)
++        {
++          fRect.origin.y = NSMaxY(nRect) - fRect.size.height;
++        }
+     }
+ 
+   if (NSEqualSizes(fRect.size, _frame.size) == NO)
