@@ -25,7 +25,7 @@
 
   if(row >= 0)
     {
-      module = [[modules allKeys] objectAtIndex: row];
+      module = [[self moduleKeys] objectAtIndex: row];
       [defaults setObject: module forKey: @"currentModule"];
       ASSIGN(currentModuleName, module);
       [self loadModule: module];
@@ -185,8 +185,8 @@
     {
       ASSIGN(currentModuleName, @"Black");
     }
-  row = [[modules allKeys] indexOfObject: currentModuleName];  
-  if(row < [[modules allKeys] count])
+  row = [[self moduleKeys] indexOfObject: currentModuleName];
+  if(row < [[self moduleKeys] count])
     {
       [moduleList reloadColumn: 0];
       [moduleList selectRow: row inColumn: 0];
@@ -197,6 +197,35 @@
 - (NSMutableDictionary *) modules
 {
   return modules;
+}
+
+/* NEXTSPACE-J: the name shown for a module: "Name" in its Module.strings,
+   in the user's language (else the bundle's name) */
+- (NSString *) displayNameOfModule: (NSString *)key
+{
+  NSString *path = [[modules objectForKey: key] objectForKey: @"Path"];
+  NSBundle *b = path ? [NSBundle bundleWithPath: path] : nil;
+  NSString *name = [b localizedStringForKey: @"Name" value: nil table: @"Module"];
+
+  if (name == nil || [name isEqualToString: @"Name"])
+    name = key;
+  return name;
+}
+
+/* NEXTSPACE-J: the modules in the order of their names, as listed */
+- (NSArray *) moduleKeys
+{
+  NSMutableArray *keys = [NSMutableArray arrayWithArray: [modules allKeys]];
+  NSMutableDictionary *names = [NSMutableDictionary dictionary];
+  NSEnumerator *e = [keys objectEnumerator];
+  NSString *k;
+
+  while ((k = [e nextObject]) != nil)
+    [names setObject: [self displayNameOfModule: k] forKey: k];
+  return [keys sortedArrayUsingComparator: ^NSComparisonResult(id a, id b) {
+      return [[names objectForKey: a] compare: [names objectForKey: b]
+                                      options: NSCaseInsensitiveSearch];
+    }];
 }
 
 - (void) findModulesInDirectory: (NSString *) directory
@@ -370,8 +399,17 @@
     [saverWindow close];
     saverWindow = nil;
   }
-  NSRect frame = [[NSScreen mainScreen] frame];
+  NSScreen *screen = [NSScreen mainScreen];
+  NSRect frame = [screen frame];
+  CGFloat scale = [screen userSpaceScaleFactor];
   int store = NSBackingStoreRetained;
+
+  // NEXTSPACE-J: the screen frame is in pixels, a content rect in points
+  if (scale > 0 && scale != 1)
+    {
+      frame = NSMakeRect(frame.origin.x / scale, frame.origin.y / scale,
+                         frame.size.width / scale, frame.size.height / scale);
+    }
 
   // dertermine backing type...
   NS_DURING
@@ -676,7 +714,7 @@
 - (void) browser: (NSBrowser *)sender createRowsForColumn: (int)column
 	inMatrix: (NSMatrix *)matrix
 {
-  NSEnumerator     *e = [[[self modules] allKeys] objectEnumerator];
+  NSEnumerator     *e = [[self moduleKeys] objectEnumerator];
   NSString    *module = nil;
   NSBrowserCell *cell = nil;
   int i = 0;
@@ -687,7 +725,7 @@
       cell = [matrix cellAtRow: i column: 0];
       [cell setLeaf: YES];
       i++;
-      [cell setStringValue: module];
+      [cell setStringValue: [self displayNameOfModule: module]];
     }
 }
 

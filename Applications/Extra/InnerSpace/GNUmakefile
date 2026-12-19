@@ -35,7 +35,17 @@ SUBPROJECTS = \
 Black.subproj \
 NickSpace.subproj \
 Boxes.subproj \
-FlyingDocks.subproj
+FlyingDocks.subproj \
+Lorenz.subproj \
+Hopalong.subproj \
+Qix.subproj \
+Swarm.subproj \
+Spheres.subproj \
+Polyhedra.subproj \
+Fireworks.subproj \
+Clock.subproj \
+Aquarium.subproj \
+SlideShow.subproj
 
 #
 # Resource files
@@ -45,7 +55,17 @@ Resources/InnerSpace.tiff \
 Black.subproj/Black.InnerSpace \
 Boxes.subproj/Boxes.InnerSpace \
 NickSpace.subproj/NickSpace.InnerSpace \
-FlyingDocks.subproj/FlyingDocks.InnerSpace
+FlyingDocks.subproj/FlyingDocks.InnerSpace \
+Lorenz.subproj/Lorenz.InnerSpace \
+Hopalong.subproj/Hopalong.InnerSpace \
+Qix.subproj/Qix.InnerSpace \
+Swarm.subproj/Swarm.InnerSpace \
+Spheres.subproj/Spheres.InnerSpace \
+Polyhedra.subproj/Polyhedra.InnerSpace \
+Fireworks.subproj/Fireworks.InnerSpace \
+Clock.subproj/Clock.InnerSpace \
+Aquarium.subproj/Aquarium.InnerSpace \
+SlideShow.subproj/SlideShow.InnerSpace
 
 InnerSpace_LANGUAGES = English Japanese
 InnerSpace_LOCALIZED_RESOURCE_FILES += Localizable.strings InnerSpace.gorm

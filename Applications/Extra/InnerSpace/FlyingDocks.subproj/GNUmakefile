@@ -9,6 +9,8 @@ PACKAGE_NAME = FlyingDocks
 BUNDLE_NAME = FlyingDocks
 FlyingDocks_PRINCIPAL_CLASS = FlyingDocksView
 BUNDLE_EXTENSION = .InnerSpace
+FlyingDocks_LANGUAGES = English Japanese
+FlyingDocks_LOCALIZED_RESOURCE_FILES = Module.strings
 
 FlyingDocks_HEADER_FILES = FlyingDocksView.h
 FlyingDocks_OBJC_FILES = FlyingDocksView.m

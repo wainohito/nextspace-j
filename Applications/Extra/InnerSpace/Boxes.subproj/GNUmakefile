@@ -27,6 +27,8 @@ PACKAGE_NAME = Boxes
 BUNDLE_NAME = Boxes
 Boxes_PRINCIPAL_CLASS = BoxesView
 BUNDLE_EXTENSION = .InnerSpace
+Boxes_LANGUAGES = English Japanese
+Boxes_LOCALIZED_RESOURCE_FILES = Module.strings
 
 
 #

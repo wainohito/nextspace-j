@@ -1,0 +1,3 @@
+/* the name in the list of modules */
+"Name" = "スライドショー";
+"NoPictures" = "~/Pictures に画像を入れると、ここに順に表示されます";

@@ -47,6 +47,8 @@
 
 // internal methods
 - (NSMutableDictionary *) modules;
+- (NSArray *) moduleKeys;
+- (NSString *) displayNameOfModule: (NSString *)key;
 - (void) createSaverWindow: (BOOL)desktop;
 - (void) startTimer;
 - (void) stopTimer;

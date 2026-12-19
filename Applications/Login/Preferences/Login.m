@@ -222,9 +222,23 @@ static const int saverMinutes[] = {0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60};
   return [[NSWorkspace sharedWorkspace] fullPathForApplication:@"InnerSpace"];
 }
 
+// The name shown for an InnerSpace module: "Name" in its Module.strings, in
+// the user's language (else the bundle's name), as InnerSpace shows it
+- (NSString *)_saverDisplayName:(NSString *)module path:(NSString *)path
+{
+  NSBundle *b = [NSBundle bundleWithPath:path];
+  NSString *name = [b localizedStringForKey:@"Name" value:nil table:@"Module"];
+
+  if (name == nil || [name isEqualToString:@"Name"]) {
+    return module;
+  }
+  return name;
+}
+
 // The names of the InnerSpace modules (NAME.InnerSpace), where InnerSpace
-// looks for them
-- (NSArray *)_saverModules
+// looks for them, in the order of the names shown; their shown names go
+// into "shown" (module -> name)
+- (NSArray *)_saverModules:(NSMutableDictionary *)shown
 {
   NSFileManager *fm = [NSFileManager defaultManager];
   NSMutableArray *dirs = [NSMutableArray array];
@@ -242,11 +256,19 @@ static const int saverMinutes[] = {0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60};
   for (NSString *dir in dirs) {
     for (NSString *item in [fm directoryContentsAtPath:dir]) {
       if ([[item pathExtension] isEqualToString:@"InnerSpace"]) {
-        [names addObject:[item stringByDeletingPathExtension]];
+        NSString *module = [item stringByDeletingPathExtension];
+        if (![names containsObject:module]) {
+          [names addObject:module];
+          [shown setObject:[self _saverDisplayName:module
+                                               path:[dir stringByAppendingPathComponent:item]]
+                    forKey:module];
+        }
       }
     }
   }
-  return [[names allObjects] sortedArrayUsingSelector:@selector(caseInsensitiveCompare:)];
+  return [[names allObjects] sortedArrayUsingComparator:^NSComparisonResult(id a, id b) {
+      return [[shown objectForKey:a] compare:[shown objectForKey:b] options:NSCaseInsensitiveSearch];
+    }];
 }
 
 - (void)_showSaverStep:(int)step
@@ -261,7 +283,8 @@ static const int saverMinutes[] = {0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60};
 - (void)_setupScreenSaver
 {
   OSEDefaults *g = [OSEDefaults globalUserDefaults];
-  NSArray *names = [self _saverModules];
+  NSMutableDictionary *shown = [NSMutableDictionary dictionary];
+  NSArray *names = [self _saverModules:shown];
   NSString *current = [g objectForKey:SaverModuleKey];
   NSInteger minutes = [g objectForKey:SaverDelayKey] ? [g integerForKey:SaverDelayKey] : 0;
   NSRect frame = [customSaverField frame];
@@ -300,7 +323,11 @@ static const int saverMinutes[] = {0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60};
     [saverPopup setEnabled:NO];
     [screenSaverSlider setEnabled:NO];
   } else {
-    [saverPopup addItemsWithTitles:names];
+    // the names shown; the module's own name is kept with each item
+    for (NSString *module in names) {
+      [saverPopup addItemWithTitle:[shown objectForKey:module]];
+      [[saverPopup lastItem] setRepresentedObject:module];
+    }
     if (current == nil || ![names containsObject:current]) {
       // the default: FlyingDocks (NEXTSPACE-J), else Black
       if ([names containsObject:@"FlyingDocks"])
@@ -310,7 +337,7 @@ static const int saverMinutes[] = {0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60};
       [g setObject:current forKey:SaverModuleKey];
       [g synchronize];
     }
-    [saverPopup selectItemWithTitle:current];
+    [saverPopup selectItemAtIndex:[saverPopup indexOfItemWithRepresentedObject:current]];
     [saverPopup setTarget:self];
     [saverPopup setAction:@selector(setSaverModule:)];
   }
@@ -339,7 +366,7 @@ static const int saverMinutes[] = {0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60};
 {
   OSEDefaults *g = [OSEDefaults globalUserDefaults];
 
-  [g setObject:[saverPopup titleOfSelectedItem] forKey:SaverModuleKey];
+  [g setObject:[[saverPopup selectedItem] representedObject] forKey:SaverModuleKey];
   [g synchronize];
 }
 

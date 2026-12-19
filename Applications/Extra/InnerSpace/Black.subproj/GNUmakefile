@@ -27,6 +27,8 @@ PACKAGE_NAME = Black
 BUNDLE_NAME = Black
 Black_PRINCIPAL_CLASS = BlackView
 BUNDLE_EXTENSION = .InnerSpace
+Black_LANGUAGES = English Japanese
+Black_LOCALIZED_RESOURCE_FILES = Module.strings
 
 
 #

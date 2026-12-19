@@ -1,0 +1,4 @@
+/* the name in the list of modules */
+"Name" = "時計";
+"DateFormat" = "M月d日 EEEE";
+"Locale" = "ja_JP";
