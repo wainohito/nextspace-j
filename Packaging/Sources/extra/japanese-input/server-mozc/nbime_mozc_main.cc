@@ -8,6 +8,7 @@
 // session as the preceding text.
 
 #include <poll.h>
+#include <signal.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <sys/stat.h>
@@ -71,6 +72,13 @@ class MozcEngine {
     set.mutable_input()->set_type(Input::SET_CONFIG);
     *set.mutable_input()->mutable_config() = config;
     handler_.EvalCommand(&set);
+  }
+
+  // Mozc's learning (user history) to the profile directory.
+  void Sync() {
+    Command c;
+    c.mutable_input()->set_type(Input::SYNC_DATA);
+    handler_.EvalCommand(&c);
   }
 
   // One conversion: a session that types `romaji` (or `kana`) and converts.
@@ -322,11 +330,20 @@ bool Serve(MozcEngine &engine, const std::string &name, int client,
   return true;
 }
 
+volatile std::sig_atomic_t stopping = 0;
+void Stop(int) { stopping = 1; }
+
 }  // namespace
 
 int main(int argc, char **argv) {
   mozc::InitMozc(argv[0], &argc, &argv);
   std::signal(SIGPIPE, SIG_IGN);
+  // SIGTERM (nbime-start.sh stop, at logout): the learning is saved first.
+  // Without SA_RESTART: poll() returns.
+  struct sigaction stop = {};
+  stop.sa_handler = Stop;
+  sigaction(SIGTERM, &stop, nullptr);
+  sigaction(SIGINT, &stop, nullptr);
   const std::string name = absl::GetFlag(FLAGS_engine_name);
 
   std::string profile = absl::GetFlag(FLAGS_profile);
@@ -363,8 +380,21 @@ int main(int argc, char **argv) {
   // a time (the engine is not shared between threads).
   std::vector<pollfd> fds = {{fd, POLLIN, 0}};
   std::map<int, std::string> buffers;
+  bool unsaved = false;  // conversions since the learning was saved
   for (;;) {
-    if (poll(fds.data(), fds.size(), -1) < 0) continue;
+    // Saved after a minute without requests, as mozc_server does.
+    const int ready = poll(fds.data(), fds.size(), unsaved ? 60 * 1000 : -1);
+    if (stopping) {
+      mozc_engine.Sync();
+      unlink(path.c_str());
+      return 0;
+    }
+    if (ready < 0) continue;
+    if (ready == 0) {
+      mozc_engine.Sync();
+      unsaved = false;
+      continue;
+    }
     std::vector<int> gone;
     for (size_t i = 1; i < fds.size(); ++i) {
       if (fds[i].revents == 0) continue;
@@ -372,6 +402,7 @@ int main(int argc, char **argv) {
           !Serve(mozc_engine, name, fds[i].fd, buffers[fds[i].fd])) {
         gone.push_back(fds[i].fd);
       }
+      unsaved = true;
     }
     for (int g : gone) {
       close(g);

@@ -18,7 +18,12 @@
 #                         gnustep-make, libwraster, libs-base/gui/back
 #   nextspace-j           Frameworks and applications (Login, Workspace...)
 #   nextspace-j-ja        Japanese environment: session scripts, first login
-#                         settings, fcitx5, fonts, system settings
+#                         settings, fonts, system settings, the input method
+#                         (nextspace-j-input on amd64, else fcitx5 + Mozc)
+#   nextspace-j-input     amd64: Japanese input without fcitx5 (NBInputMethod:
+#                         GNUstep, GTK 3, Qt 5/6) with Mozc 3.33 and Mozlumi,
+#                         built from pinned sources (needs the network;
+#                         NBIME=0: not built, fcitx5 as on other architectures)
 #   nextspace-j-extra     Applications/Extra and the browser wrappers
 #   nextspace-j-dockapps  /Applications/Dockapps
 #   nextspace-j-apple-bt-dkms
@@ -254,6 +259,7 @@ B="$P/usr/NextSpace/bin"
 install -D -m 755 "$EXTRA_DIR/nextspace-autostart" "$B/nextspace-autostart"
 install -D -m 755 "$EXTRA_DIR/nextspace-logout" "$B/nextspace-logout"
 install -D -m 755 "$EXTRA_DIR/nextspace-user-setup" "$B/nextspace-user-setup"
+install -D -m 755 "$EXTRA_DIR/nextspace-input-method" "$B/nextspace-input-method"
 install -D -m 755 "$EXTRA_DIR/wm-setup.py" "$B/nextspace-wm-setup"
 install -D -m 755 "$EXTRA_DIR/nextspace-fonts" "$B/nextspace-fonts"
 # The network: NetworkManager takes the interfaces of the Debian installer
@@ -326,10 +332,13 @@ cat > "$STAGE/nextspace-j-ja.debian/postinst" <<'EOF'
 #!/bin/sh
 set -e
 if [ "$1" = configure ]; then
-  # fcitx5 for all applications
-  for kv in XMODIFIERS=@im=fcitx GTK_IM_MODULE=fcitx QT_IM_MODULE=fcitx; do
-    grep -q "^${kv%%=*}=" /etc/environment 2>/dev/null || echo "$kv" >> /etc/environment
-  done
+  # fcitx5 for all applications, where nextspace-j-input (NBInputMethod)
+  # is not installed (its own postinst sets it up)
+  if [ ! -x /usr/lib/nbime/bin/nbime-start.sh ]; then
+    for kv in XMODIFIERS=@im=fcitx GTK_IM_MODULE=fcitx QT_IM_MODULE=fcitx; do
+      grep -q "^${kv%%=*}=" /etc/environment 2>/dev/null || echo "$kv" >> /etc/environment
+    done
+  fi
   # Qt applications in NEXTSPACE's look (the style plugin of this package)
   grep -q "^QT_STYLE_OVERRIDE=" /etc/environment 2>/dev/null ||
     echo "QT_STYLE_OVERRIDE=nextspace" >> /etc/environment
@@ -358,6 +367,94 @@ if [ "$1" = remove ] || [ "$1" = purge ]; then
   sed -i '/^QT_STYLE_OVERRIDE=nextspace$/d' /etc/environment 2>/dev/null || true
 fi
 EOF
+
+#================================================================ input
+# NBInputMethod (Packaging/Sources/extra/japanese-input): Japanese input in
+# GNUstep, GTK 3 and Qt 5/6 applications without fcitx5, with Mozc and
+# Mozlumi (romaji typo fixes), switched in the tray.  amd64 only (the build
+# tools of the engines are pinned for it); the others keep fcitx5 + Mozc.
+WITH_NBIME=""
+[ "$ARCH" = amd64 ] && [ "${NBIME:-1}" != 0 ] && WITH_NBIME=1
+if [ -n "$WITH_NBIME" ]; then
+  info "nextspace-j-input"
+  P="$STAGE/nextspace-j-input"
+  JI="$EXTRA_DIR/japanese-input"
+  MA=$(dpkg-architecture -qDEB_HOST_MULTIARCH)
+  # the engine servers: Bazel builds of Mozc and Mozlumi (long the first
+  # time; the checkouts and Bazel's cache are kept)
+  if ! staged input-engines; then
+    rm -rf "$STAGE/nbime-engines"
+    "$JI/build-engines.sh" "$STAGE/nbime-engines" || die "nbime engines failed"
+    done_staging input-engines
+  fi
+  rm -rf "$P" "$P.debian"
+  L="$P/usr/lib/nbime"
+  install -D -m 755 "$STAGE/nbime-engines/bin/nbime-mozc" "$L/bin/nbime-mozc"
+  install -D -m 755 "$STAGE/nbime-engines/bin/nbime-mozlumi" "$L/bin/nbime-mozlumi"
+  install -D -m 755 "$JI/nbime-start.sh" "$L/bin/nbime-start.sh"
+  # GNUstep applications: the bundle (GSAppKitUserBundles, set by
+  # nextspace-autostart)
+  (. /Developer/Makefiles/GNUstep.sh && make -s -C "$JI/frontend" clean &&
+     make -s -C "$JI/frontend" debug=no) || die "NBInputMethod.bundle failed"
+  cp -R "$JI/frontend/NBInputMethod.bundle" "$L/"
+  (. /Developer/Makefiles/GNUstep.sh && make -s -C "$JI/frontend" clean)
+  # GTK 3 (its cache is updated by libgtk-3's trigger) and Qt 5/6
+  pkgs=""
+  for p in qtbase5-dev qtbase5-private-dev qt6-base-dev qt6-base-private-dev libgtk-3-dev; do
+    dpkg -s "$p" >/dev/null 2>&1 || pkgs="$pkgs $p"
+  done
+  [ -z "$pkgs" ] || sudo apt-get install -y -q $pkgs >/dev/null || die "input: $pkgs"
+  make -s -C "$JI/gtk" clean && make -s -C "$JI/gtk" im-nbime.so || die "im-nbime.so failed"
+  install -D -m 644 "$JI/gtk/im-nbime.so" "$P/usr/lib/$MA/gtk-3.0/3.0.0/immodules/im-nbime.so"
+  make -s -C "$JI/gtk" clean
+  QP=libnbimeplatforminputcontextplugin.so
+  make -s -C "$JI/qt" clean && make -s -C "$JI/qt" qt5/$QP qt6/$QP || die "Qt plugins failed"
+  for v in 5 6; do
+    install -D -m 644 "$JI/qt/qt$v/$QP" "$P/usr/lib/$MA/qt$v/plugins/platforminputcontexts/$QP"
+  done
+  make -s -C "$JI/qt" clean
+  find "$P" -name '*.so' -exec strip --strip-unneeded {} +
+  find "$L/NBInputMethod.bundle" -type f -perm -u+x -exec strip --strip-unneeded {} +
+  # notices
+  DOC="$P/usr/share/doc/nextspace-j-input"
+  mkdir -p "$DOC"
+  cp "$STAGE/nbime-engines/doc/"* "$DOC/"
+  install -m 644 "$JI/copyright" "$DOC/copyright"
+  install -m 644 "$JI/LICENSE" "$DOC/LICENSE.NBInputMethod"
+  install -m 644 "$JI/PROTOCOL.md" "$DOC/PROTOCOL.md"
+  chmod 644 "$DOC"/*
+  mkdir -p "$P.debian"
+  cat > "$P.debian/postinst" <<'EOF'
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+  # GTK and Qt applications use NBInputMethod (fcitx5's settings of older
+  # NEXTSPACE-J are replaced; XIM applications type directly)
+  f=/etc/environment
+  touch "$f"
+  sed -i -e '/^XMODIFIERS=@im=fcitx$/d' \
+         -e 's/^GTK_IM_MODULE=fcitx$/GTK_IM_MODULE=nbime/' \
+         -e 's/^QT_IM_MODULE=fcitx$/QT_IM_MODULE=nbime/' "$f"
+  grep -q '^GTK_IM_MODULE=' "$f" || echo GTK_IM_MODULE=nbime >> "$f"
+  grep -q '^QT_IM_MODULE=' "$f" || echo QT_IM_MODULE=nbime >> "$f"
+fi
+EOF
+  cat > "$P.debian/postrm" <<'EOF'
+#!/bin/sh
+set -e
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+  f=/etc/environment
+  [ -f "$f" ] || exit 0
+  if [ -x /usr/bin/fcitx5 ]; then
+    sed -i -e 's/^GTK_IM_MODULE=nbime$/GTK_IM_MODULE=fcitx/' \
+           -e 's/^QT_IM_MODULE=nbime$/QT_IM_MODULE=fcitx/' "$f"
+    grep -q '^XMODIFIERS=' "$f" || echo XMODIFIERS=@im=fcitx >> "$f"
+  else
+    sed -i -e '/^GTK_IM_MODULE=nbime$/d' -e '/^QT_IM_MODULE=nbime$/d' "$f"
+  fi
+fi
+EOF
+fi
 
 #================================================================ extra
 info "nextspace-j-extra"
@@ -508,7 +605,7 @@ fi
 
 #================================================================ check
 info "Files in more than one package?"
-dups=$(for p in core "" ja extra dockapps; do
+dups=$(for p in core "" ja extra dockapps ${WITH_NBIME:+input}; do
          n=nextspace-j${p:+-$p}
          (cd "$STAGE/$n" && find . ! -type d ! -path './DEBIAN/*')
        done | sort | uniq -d)
@@ -529,10 +626,25 @@ make_deb nextspace-j \
   "nextspace-j-core $V, nextspace-j-ja $V, $( (shlib_deps "$STAGE/nextspace-j"; echo $FRAMEWORKS_RUN_DEPS $APPS_RUN_DEPS) | deplist)" \
   "NEXTSPACE-J desktop: frameworks and applications" \
   "Login window, Workspace (file viewer, Dock and window manager), Preferences, Terminal, TextEdit and the other NEXTSPACE applications, with Japanese localization."
+# The input method: nextspace-j-input (amd64), else fcitx5 + Mozc
+if [ -n "$WITH_NBIME" ]; then
+  JA_INPUT_DEPS="nextspace-j-input $V"
+  JA_DEPS=$(echo $JAPANESE_DEPS | tr ' ' '\n' | grep -v '^fcitx5\|^im-config$')
+  JA_INPUT_DESC="Japanese input in GNUstep, GTK and Qt applications with Mozc or Mozlumi"
+else
+  JA_INPUT_DEPS="" JA_DEPS=$JAPANESE_DEPS JA_INPUT_DESC="fcitx5 + Mozc inline input"
+fi
 make_deb nextspace-j-ja \
-  "nextspace-j-core $V, python3, unattended-upgrades, $( (shlib_deps "$STAGE/nextspace-j-ja"; echo $JAPANESE_DEPS $TRAY_DEPS) | deplist)" \
+  "nextspace-j-core $V, python3, unattended-upgrades, ${JA_INPUT_DEPS:+$JA_INPUT_DEPS, }$( (shlib_deps "$STAGE/nextspace-j-ja"; echo $JA_DEPS $TRAY_DEPS) | deplist)" \
   "NEXTSPACE-J Japanese environment" \
-  "Session scripts and the first login settings of NEXTSPACE-J: Japanese UI and fonts, fcitx5 + Mozc inline input, a Qt style in NEXTSPACE's look, input mode, volume, network and Bluetooth in the Dock, NetworkManager for the network, BlueZ for Bluetooth, fontconfig fonts for NEXTSPACE, time zone changes from Preferences, automatic security updates."
+  "Session scripts and the first login settings of NEXTSPACE-J: Japanese UI and fonts, $JA_INPUT_DESC, a Qt style in NEXTSPACE's look, input mode, volume, network and Bluetooth in the Dock, NetworkManager for the network, BlueZ for Bluetooth, fontconfig fonts for NEXTSPACE, time zone changes from Preferences, automatic security updates."
+if [ -n "$WITH_NBIME" ]; then
+  # (the Qt 5 and 6 plugins are for the Qt installed: no dependency on Qt)
+  make_deb nextspace-j-input \
+    "nextspace-j-core $V, python3, $(shlib_deps "$STAGE/nextspace-j-input" | grep -v '^libqt[56]' | deplist)" \
+    "NEXTSPACE-J Japanese input (Mozc, Mozlumi)" \
+    "NBInputMethod: Japanese input in GNUstep, GTK 3 and Qt 5/6 applications without fcitx5. Its conversion engines are Mozc 3.33 and Mozlumi (Mozc with romaji typo fixes and a larger dictionary), chosen in the tray; only the one in use runs. See /usr/share/doc/nextspace-j-input for the licenses of their dictionaries."
+fi
 make_deb nextspace-j-extra \
   "nextspace-j $V, $( (shlib_deps "$STAGE/nextspace-j-extra"; echo $EXTRA_APPS_RUN_DEPS) | deplist)" \
   "NEXTSPACE-J extra applications" \

@@ -1,0 +1,21 @@
+nextspace-j-input: Japanese input of NEXTSPACE-J (NBInputMethod)
+
+NBInputMethod (the GNUstep bundle, the GTK 3 module, the Qt 5 and 6
+plugins, the engine protocol and nbime-start.sh; /usr/lib/nbime,
+im-nbime.so, libnbimeplatforminputcontextplugin.so)
+  Copyright (c) 2026 wainohito
+  MIT License: LICENSE.NBInputMethod
+  Source: https://github.com/wainohito/nextspace-j (Packaging/Sources/
+  extra/japanese-input), from https://github.com/wainohito/gershwin-japanese-input
+
+nbime-mozc and nbime-mozlumi (/usr/lib/nbime/bin): NBInputMethod's engine
+server (server-mozc/, MIT) built into
+  Mozc 3.33.6133, https://github.com/google/mozc
+    Google Inc., BSD-3-Clause: LICENSE.mozc
+  Mozlumi 1.3.7, https://github.com/Curren-Lumi-Project/mozlumi
+    BSD-3-Clause: LICENSE.mozlumi, THIRD_PARTY_NOTICES.mozlumi.md
+with abseil-cpp (Apache License 2.0, /usr/share/common-licenses/Apache-2.0)
+and Protocol Buffers (BSD-3-Clause) as Mozc uses them.
+
+Their dictionaries, the sources and licenses of their words:
+DICTIONARIES, README.mozc-dictionary, mozlumi-dictionary-*.json.
