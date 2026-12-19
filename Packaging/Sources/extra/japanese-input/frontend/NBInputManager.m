@@ -727,16 +727,17 @@ fallback_segment(NSString *reading)
   _segments = all;
 }
 
-/* The Engine setting changed (the tray or Preferences wrote it): use it.
-   An app's own NBIMEngine default (for tests) wins. Reading the small
-   settings file is cheap next to a conversion. */
+/* The settings changed (the tray or Preferences wrote them): use them,
+   and the Engine setting. An app's own NBIMEngine default (for tests)
+   wins over the engine only. Reading the small settings file is cheap
+   next to a conversion. */
 - (void) _followEngineSetting
 {
   NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+  [self _applySettings];
   if ([[d persistentDomainForName: [[NSProcessInfo processInfo] processName]]
 	objectForKey: @"NBIMEngine"] != nil)
     return;
-  [self _applySettings];
   NSString *e = NBIMESetting(@"Engine");
   if (e != nil && ![e isEqual: _engineName])
     {
@@ -923,6 +924,16 @@ is_toggle_key(NSString *key, unichar c, BOOL ctrl, BOOL shift, BOOL alt, BOOL cm
 /* YES when the key was used. */
 - (BOOL) _handleKey: (NSEvent *)e client: (id)client
 {
+  /* Settings that act on each key (punctuation, the space, the toggle
+     key): changed by another process (the tray, Preferences), they are
+     read again at the next key, not only at the next conversion. */
+  static NSDate *settingsDate;
+  NSDate *d = NBIMESettingsDate();
+  if (d != settingsDate && ![d isEqual: settingsDate])
+    {
+      settingsDate = d;
+      [self _followEngineSetting];
+    }
   NSUInteger mods = [e modifierFlags];
   NSString *plain = [e charactersIgnoringModifiers];
   unichar c = [plain length] > 0 ? [plain characterAtIndex: 0] : 0;

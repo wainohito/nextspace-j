@@ -50,6 +50,16 @@ saved_settings(void)
   return d ? d : [NSDictionary dictionary];
 }
 
+/* When the settings file was last changed (nil when there is none): a
+   process checks it to see another's change. */
+NSDate *
+NBIMESettingsDate(void)
+{
+  return [[[NSFileManager defaultManager]
+	    attributesOfItemAtPath: settings_path() error: NULL]
+	   fileModificationDate];
+}
+
 NSDictionary *
 NBIMESettings(void)
 {

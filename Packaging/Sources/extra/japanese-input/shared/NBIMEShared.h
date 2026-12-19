@@ -51,6 +51,7 @@ NSString *NBIMEPunctuationPeriod(NSInteger style);
 
 /* The settings, read again from disk; with the defaults filled in. */
 NSDictionary *NBIMESettings(void);
+NSDate *NBIMESettingsDate(void);
 id NBIMESetting(NSString *key);
 /* Writes one setting and tells the apps and the Dock. */
 void NBIMESetSetting(NSString *key, id value);
