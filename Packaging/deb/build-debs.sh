@@ -370,7 +370,7 @@ EOF
 
 #================================================================ input
 # NBInputMethod (Packaging/Sources/extra/japanese-input): Japanese input in
-# GNUstep, GTK 3 and Qt 5/6 applications without fcitx5, with Mozc and
+# GNUstep, GTK 3, Qt 5/6 and XIM applications without fcitx5, with Mozc and
 # Mozlumi (romaji typo fixes), switched in the tray.  amd64 only (the build
 # tools of the engines are pinned for it); the others keep fcitx5 + Mozc.
 WITH_NBIME=""
@@ -406,9 +406,10 @@ if [ -n "$WITH_NBIME" ]; then
   mkdir -p "$(dirname "$JP")"
   cp -R "$JI/prefs/JapaneseInput.preferences" "$JP"
   (. /Developer/Makefiles/GNUstep.sh && make -s -C "$JI/prefs" clean)
-  # GTK 3 (its cache is updated by libgtk-3's trigger) and Qt 5/6
+  # GTK 3 (its cache is updated by libgtk-3's trigger), Qt 5/6 and XIM
   pkgs=""
-  for p in qtbase5-dev qtbase5-private-dev qt6-base-dev qt6-base-private-dev libgtk-3-dev; do
+  for p in qtbase5-dev qtbase5-private-dev qt6-base-dev qt6-base-private-dev libgtk-3-dev \
+           libxcb-imdkit-dev libxkbcommon-x11-dev libxcb-res0-dev; do
     dpkg -s "$p" >/dev/null 2>&1 || pkgs="$pkgs $p"
   done
   [ -z "$pkgs" ] || sudo apt-get install -y -q $pkgs >/dev/null || die "input: $pkgs"
@@ -421,8 +422,15 @@ if [ -n "$WITH_NBIME" ]; then
     install -D -m 644 "$JI/qt/qt$v/$QP" "$P/usr/lib/$MA/qt$v/plugins/platforminputcontexts/$QP"
   done
   make -s -C "$JI/qt" clean
+  # XIM applications (xterm, Emacs, the dockapps): the desk, always there,
+  # and the conversion it starts when one is used
+  make -s -C "$JI/xim" clean && make -s -C "$JI/xim" nbime-xim nbime-xim-conv || die "nbime-xim failed"
+  install -m 755 "$JI/xim/nbime-xim" "$JI/xim/nbime-xim-conv" "$L/bin/"
+  strip --strip-unneeded "$L/bin/nbime-xim" "$L/bin/nbime-xim-conv"
+  make -s -C "$JI/xim" clean
   find "$P" -name '*.so' -exec strip --strip-unneeded {} +
   find "$L/NBInputMethod.bundle" "$JP" -type f -perm -u+x -exec strip --strip-unneeded {} +
+  find "$L/NBInputMethod.bundle" "$JP" -name stamp.make -delete	# make's, not the bundles'
   # notices
   DOC="$P/usr/share/doc/nextspace-j-input"
   mkdir -p "$DOC"
@@ -436,13 +444,14 @@ if [ -n "$WITH_NBIME" ]; then
 #!/bin/sh
 set -e
 if [ "$1" = configure ]; then
-  # GTK and Qt applications use NBInputMethod (fcitx5's settings of older
-  # NEXTSPACE-J are replaced; XIM applications type directly)
+  # GTK, Qt and XIM applications use NBInputMethod (fcitx5's settings of
+  # older NEXTSPACE-J are replaced); the XIM server starts at the next login
   f=/etc/environment
   touch "$f"
-  sed -i -e '/^XMODIFIERS=@im=fcitx$/d' \
+  sed -i -e 's/^XMODIFIERS=@im=fcitx$/XMODIFIERS=@im=nbime/' \
          -e 's/^GTK_IM_MODULE=fcitx$/GTK_IM_MODULE=nbime/' \
          -e 's/^QT_IM_MODULE=fcitx$/QT_IM_MODULE=nbime/' "$f"
+  grep -q '^XMODIFIERS=' "$f" || echo XMODIFIERS=@im=nbime >> "$f"
   grep -q '^GTK_IM_MODULE=' "$f" || echo GTK_IM_MODULE=nbime >> "$f"
   grep -q '^QT_IM_MODULE=' "$f" || echo QT_IM_MODULE=nbime >> "$f"
 fi
@@ -455,10 +464,12 @@ if [ "$1" = remove ] || [ "$1" = purge ]; then
   [ -f "$f" ] || exit 0
   if [ -x /usr/bin/fcitx5 ]; then
     sed -i -e 's/^GTK_IM_MODULE=nbime$/GTK_IM_MODULE=fcitx/' \
-           -e 's/^QT_IM_MODULE=nbime$/QT_IM_MODULE=fcitx/' "$f"
+           -e 's/^QT_IM_MODULE=nbime$/QT_IM_MODULE=fcitx/' \
+           -e 's/^XMODIFIERS=@im=nbime$/XMODIFIERS=@im=fcitx/' "$f"
     grep -q '^XMODIFIERS=' "$f" || echo XMODIFIERS=@im=fcitx >> "$f"
   else
-    sed -i -e '/^GTK_IM_MODULE=nbime$/d' -e '/^QT_IM_MODULE=nbime$/d' "$f"
+    sed -i -e '/^GTK_IM_MODULE=nbime$/d' -e '/^QT_IM_MODULE=nbime$/d' \
+           -e '/^XMODIFIERS=@im=nbime$/d' "$f"
   fi
 fi
 EOF
@@ -643,7 +654,7 @@ make_deb nextspace-j \
 if [ -n "$WITH_NBIME" ]; then
   JA_INPUT_DEPS="nextspace-j-input $V"
   JA_DEPS=$(echo $JAPANESE_DEPS | tr ' ' '\n' | grep -v '^fcitx5\|^im-config$')
-  JA_INPUT_DESC="Japanese input in GNUstep, GTK and Qt applications with Mozc or Mozlumi"
+  JA_INPUT_DESC="Japanese input in GNUstep, GTK, Qt and XIM applications with Mozc or Mozlumi"
 else
   JA_INPUT_DEPS="" JA_DEPS=$JAPANESE_DEPS JA_INPUT_DESC="fcitx5 + Mozc inline input"
 fi
@@ -656,7 +667,7 @@ if [ -n "$WITH_NBIME" ]; then
   make_deb nextspace-j-input \
     "nextspace-j-core $V, python3, $(shlib_deps "$STAGE/nextspace-j-input" | grep -v '^libqt[56]' | deplist)" \
     "NEXTSPACE-J Japanese input (Mozc, Mozlumi)" \
-    "NBInputMethod: Japanese input in GNUstep, GTK 3 and Qt 5/6 applications without fcitx5. Its conversion engines are Mozc 3.33 and Mozlumi (Mozc with romaji typo fixes and a larger dictionary), chosen in the tray or in Preferences (Japanese Input, also the keys, the user dictionary and the applications left out); only the one in use runs. See /usr/share/doc/nextspace-j-input for the licenses of their dictionaries."
+    "NBInputMethod: Japanese input in GNUstep, GTK 3, Qt 5/6 and XIM applications (xterm, Emacs, Tk, Java, GTK 2, the dockapps) without fcitx5. Its conversion engines are Mozc 3.33 and Mozlumi (Mozc with romaji typo fixes and a larger dictionary), chosen in the tray or in Preferences (Japanese Input, also the keys, the user dictionary and the applications left out); only the one in use runs. See /usr/share/doc/nextspace-j-input for the licenses of their dictionaries."
 fi
 make_deb nextspace-j-extra \
   "nextspace-j $V, $( (shlib_deps "$STAGE/nextspace-j-extra"; echo $EXTRA_APPS_RUN_DEPS) | deplist)" \

@@ -2,9 +2,17 @@
 # SessionScript (Login): the input method of the session.
 # NBInputMethod (Mozc and Mozlumi, without fcitx5; NEXTSPACE-J for amd64)
 # when it is installed: its engine server starts now (the applications
-# start it too when they can't reach it).  Else fcitx5.
-for s in "$HOME/Library/NBIME/bin/nbime-start.sh" /usr/lib/nbime/bin/nbime-start.sh; do
-  [ -x "$s" ] && exec "$s" >/dev/null 2>&1
+# start it too when they can't reach it), and the desk of its XIM server
+# for the applications that know only XIM (xterm, Emacs, the dockapps;
+# XMODIFIERS=@im=nbime): small, it converts nothing until such an
+# application is used, and ends with the session.  Else fcitx5.
+for d in "$HOME/Library/NBIME" /usr/lib/nbime; do
+  [ -x "$d/bin/nbime-start.sh" ] || continue
+  if [ -x "$d/bin/nbime-xim" ] && [ -n "$DISPLAY" ]; then
+    mkdir -p "$HOME/Library/Logs"
+    setsid "$d/bin/nbime-xim" >>"$HOME/Library/Logs/NBIME-xim.log" 2>&1 </dev/null &
+  fi
+  exec "$d/bin/nbime-start.sh" >/dev/null 2>&1
 done
 [ -x /usr/bin/fcitx5 ] && exec /usr/bin/fcitx5 -d
 exit 0

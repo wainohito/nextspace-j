@@ -30,4 +30,4 @@ install: nbime-xim nbime-xim-conv
 	install -m 755 nbime-xim nbime-xim-conv $(PREFIX)/bin/
 
 clean:
-	rm -f *.o nbime-xim nbime-xim-conv nbimeximtest
+	rm -f *.o $(CORE)/*.o nbime-xim nbime-xim-conv nbimeximtest
