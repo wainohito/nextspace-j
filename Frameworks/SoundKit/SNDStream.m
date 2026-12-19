@@ -41,23 +41,38 @@ void _stream_buffer_ready(pa_stream *stream, size_t length, void *sndStream)
                    withObject:[NSNumber numberWithUnsignedInteger:length]];
   }
 }
+// The callbacks of drain, flush and cork come later on the PulseAudio
+// thread, once for each operation: with success 0 when the stream was
+// disconnected first. Each operation holds the stream until then (NXTSound
+// releases its stream as soon as the sound ended: the callback of the
+// drain still pending used it freed and Workspace crashed).
+static void _hold_until_done(pa_operation *op, SNDStream *sndStream)
+{
+  if (op != NULL)
+    pa_operation_unref(op);
+  else
+    [sndStream release];  // no callback will come
+}
+
 // Stream finished processing bytes in buffer.
 void _stream_buffer_empty(pa_stream *stream, int success, void *sndStream)
 {
-  if (isBufferEmpty != NO)
-    return;
-  
-  isBufferEmpty = YES;
-  [(SNDStream *)sndStream
-      performDelegateSelector:@selector(soundStreamBufferEmpty:)];
+  if (isBufferEmpty == NO) {
+    isBufferEmpty = YES;
+    [(SNDStream *)sndStream
+        performDelegateSelector:@selector(soundStreamBufferEmpty:)];
+  }
+  [(SNDStream *)sndStream release];
 }
 static void _stream_paused(pa_stream *stream, int success, void *sndStream)
 {
   [(SNDStream *)sndStream performDelegateSelector:@selector(soundStreamDidPause:)];
+  [(SNDStream *)sndStream release];
 }
 static void _stream_resumed(pa_stream *stream, int success, void *sndStream)
 {
   [(SNDStream *)sndStream performDelegateSelector:@selector(soundStreamDidResume:)];
+  [(SNDStream *)sndStream release];
 }
 
 @implementation SNDStream
@@ -183,7 +198,7 @@ static void _stream_resumed(pa_stream *stream, int success, void *sndStream)
 - (void)empty:(BOOL)flush
 {
   if (flush == NO) {
-    pa_stream_drain(_pa_stream, _stream_buffer_empty, self);
+    _hold_until_done(pa_stream_drain(_pa_stream, _stream_buffer_empty, [self retain]), self);
   }
   else {
     [self abort:self];
@@ -198,15 +213,15 @@ static void _stream_resumed(pa_stream *stream, int success, void *sndStream)
 }
 - (void)pause:(id)sender
 {
-  pa_stream_cork(_pa_stream, 1, _stream_paused, self);
+  _hold_until_done(pa_stream_cork(_pa_stream, 1, _stream_paused, [self retain]), self);
 }
 - (void)resume:(id)sender
 {
-  pa_stream_cork(_pa_stream, 0, _stream_resumed, self);
+  _hold_until_done(pa_stream_cork(_pa_stream, 0, _stream_resumed, [self retain]), self);
 }
 - (void)abort:(id)sender
 {
-  pa_stream_flush(_pa_stream, _stream_buffer_empty, self);
+  _hold_until_done(pa_stream_flush(_pa_stream, _stream_buffer_empty, [self retain]), self);
 }
 
 
