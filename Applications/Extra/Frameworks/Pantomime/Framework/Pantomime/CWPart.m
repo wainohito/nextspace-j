@@ -31,6 +31,9 @@
 #import <Pantomime/NSString+Extensions.h>
 #import <Pantomime/CWParser.h>
 
+// NEXTSPACE-J: a header name, as a whole (case ignored)
+#define NSJ_IS(name, c) ([(name) caseInsensitiveCompare: @c] == NSOrderedSame)
+
 #import <Foundation/NSAutoreleasePool.h>
 #import <Foundation/NSException.h>
 #import <Foundation/NSValue.h>
@@ -723,6 +726,7 @@ static int currentPartVersion = 2;
   for (i = 0; i < count; i++)
     {
       NSData *aLine = [allLines objectAtIndex: i];
+      NSString *aName = nil;
 
       // We stop if we found the header separator. (\n\n) since someone could
       // have called this method with the entire rawsource of a message.
@@ -731,27 +735,34 @@ static int currentPartVersion = 2;
 	  break;
 	}
 
-      if ([aLine hasCaseInsensitiveCPrefix: "Content-Description"])
+      // NEXTSPACE-J: by the whole name (see -canonicalHeaderLineWithName:)
+      aLine = [aLine canonicalHeaderLineWithName: &aName];
+      if (aLine == nil)
+	{
+	  continue;
+	}
+
+      if (NSJ_IS(aName, "Content-Description"))
 	{
 	  [CWParser parseContentDescription: aLine  inPart: self];
 	}
-      else if ([aLine hasCaseInsensitiveCPrefix: "Content-Disposition"])
+      else if (NSJ_IS(aName, "Content-Disposition"))
 	{
 	  [CWParser parseContentDisposition: aLine  inPart: self];
 	}
-      else if ([aLine hasCaseInsensitiveCPrefix: "Content-ID"])
+      else if (NSJ_IS(aName, "Content-ID"))
 	{
 	  [CWParser parseContentID: aLine  inPart: self];
 	}
-      else if ([aLine hasCaseInsensitiveCPrefix: "Content-Length"])
+      else if (NSJ_IS(aName, "Content-Length"))
 	{
 	  // We just ignore that for now.
 	}
-      else if ([aLine hasCaseInsensitiveCPrefix: "Content-Transfer-Encoding"])
+      else if (NSJ_IS(aName, "Content-Transfer-Encoding"))
 	{
 	  [CWParser parseContentTransferEncoding: aLine  inPart: self];
 	}
-      else if ([aLine hasCaseInsensitiveCPrefix: "Content-Type"])
+      else if (NSJ_IS(aName, "Content-Type"))
 	{
 	  [CWParser parseContentType: aLine  inPart: self];
 	}

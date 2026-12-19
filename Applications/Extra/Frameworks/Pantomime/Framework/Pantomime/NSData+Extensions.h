@@ -163,6 +163,17 @@
 - (NSData *) dataByTrimmingWhiteSpaces;
 
 /*!
+  @method canonicalHeaderLineWithName:
+  @discussion NEXTSPACE-J: an unfolded header line as "Name: value" (no
+              space before the colon, one after it), its name in theName;
+              nil (and theName nil) if the line is not a header field. The
+              header names were matched by their start ("Fromx:" was taken
+              as From:, "Subjectx:" as Subject:), and the parsers count on
+              ": " after the name.
+*/
+- (NSData *) canonicalHeaderLineWithName: (NSString **) theName;
+
+/*!
   @method dataFromQuotedData
   @discussion This method returns an unquoted data if the
               data has a leading AND trailing quote.

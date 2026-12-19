@@ -96,22 +96,27 @@ static struct _timezone {
 //
 //
 //
-int next_word(unsigned char *buf, NSUInteger start, NSUInteger len, unsigned char *word)
+// NEXTSPACE-J: word holds at most size bytes with the '\0' (the letters
+// after are skipped); nothing is read after len (a long Date: header
+// wrote past the end of word).
+static int next_word(unsigned char *buf, NSUInteger start, NSUInteger len,
+                     unsigned char *word, NSUInteger size)
 {
   unsigned char *p;
-  NSUInteger i;
+  NSUInteger i, n = 0;
 
-  for (p = buf+start, i = start; (isspace(*p) || *p == ','); ++p, ++i);
-  
-  if (start >= len) return -1;
+  if (start >= len || size == 0) return -1;
+
+  for (p = buf+start, i = start; i < len && (isspace(*p) || *p == ','); ++p, ++i);
 
   while (i < len && !(isspace(*p) || *p == ','))
     {
-      *word++ = *p++;
+      if (n + 1 < size) word[n++] = *p;
+      p++;
       i++;
     }
-  
-  *word = '\0';
+
+  word[n] = '\0';
 
   return (int)((NSUInteger)(p-buf)-start);
 }
@@ -367,7 +372,7 @@ int next_word(unsigned char *buf, NSUInteger start, NSUInteger len, unsigned cha
     {
       NSData *aData;
       NSUInteger tot;
-      int month, day, year, hours, mins, secs, tz;
+      int month, day, year, hours = 0, mins = 0, secs = 0, tz;
       int len, s;
       unsigned i, j;
       unsigned char *bytes, *word;
@@ -419,14 +424,14 @@ int next_word(unsigned char *buf, NSUInteger start, NSUInteger len, unsigned cha
       //	  i++; bytes++;
       //	}
       
-      len = next_word(bytes, i, tot, word); if (len <= 0) { free(word); return; }
+      len = next_word(bytes, i, tot, word, 256); if (len <= 0) { free(word); return; }
 
       if (isalpha(*word))
 	{
 	  //NSLog(@"UNIX DATE");
 	  
 	  // We skip the first word, no need for it.
-	  i += (unsigned)len+1; len = next_word(bytes, i, tot, word); if (len <= 0) { free(word); return; }
+	  i += (unsigned)len+1; len = next_word(bytes, i, tot, word, 256); if (len <= 0) { free(word); return; }
 	}
 
       
@@ -441,7 +446,7 @@ int next_word(unsigned char *buf, NSUInteger start, NSUInteger len, unsigned cha
       //printf("len = %d |%s| day = %d\n", len, word, day);
       
       // We get the month name and we convert it.
-      i += (unsigned)len+1; len = next_word(bytes, i, tot, word); if (len <= 0) { free(word); return; }
+      i += (unsigned)len+1; len = next_word(bytes, i, tot, word, 256); if (len <= 0) { free(word); return; }
       
       for (j = 0; j < 12; j++)
 	{
@@ -456,7 +461,7 @@ int next_word(unsigned char *buf, NSUInteger start, NSUInteger len, unsigned cha
       //printf("len = %d |%s| month = %d\n", len, word, month);
       
       // We get the year.
-      i += (unsigned)len+1; len = next_word(bytes, i, tot, word); if (len <= 0) { free(word); return; }
+      i += (unsigned)len+1; len = next_word(bytes, i, tot, word, 256); if (len <= 0) { free(word); return; }
       year = atoi((const char*)word);
       
       if (year < 70) year += 2000;
@@ -465,12 +470,12 @@ int next_word(unsigned char *buf, NSUInteger start, NSUInteger len, unsigned cha
       //printf("len = %d |%s| year = %d\n", len, word, year);
       
       // We parse the time using the hh:mm:ss format.
-      i += (unsigned)len+1; len = next_word(bytes, i, tot, word); if (len <= 0) { free(word); return; }
+      i += (unsigned)len+1; len = next_word(bytes, i, tot, word, 256); if (len <= 0) { free(word); return; }
       sscanf((const char*)word, "%d:%d:%d", &hours, &mins, &secs);
       //printf("len = %d |%s| %d:%d:%d\n", len, word, hours, mins, secs);
       
       // We parse the timezone.
-      i += (unsigned)len+1; len = next_word(bytes, i, tot, word);
+      i += (unsigned)len+1; len = next_word(bytes, i, tot, word, 256);
       
       if (len <= 0)
 	{
@@ -490,15 +495,21 @@ int next_word(unsigned char *buf, NSUInteger start, NSUInteger len, unsigned cha
 	  
 	  len = (int)strlen((const char*)p);
 	  
+	  // NEXTSPACE-J: only the digits there are (it read before word for
+	  // "+09" and after the end for "+1")
 	  if (isdigit(*p))
 	    {
-	      if (len == 2)
+	      if (len >= 4 && isdigit(p[1]) && isdigit(p[2]) && isdigit(p[3]))
 		{
-		  tz = (*(p)-48)*36000+*((p+1)-48)*3600;
+		  tz = (*(p)-48)*36000+(*(p+1)-48)*3600+(*(p+2)-48)*600+(*(p+3)-48)*60;   // (the minutes were taken as seconds)
+		}
+	      else if (len >= 2 && isdigit(p[1]))
+		{
+		  tz = (*(p)-48)*36000+(*(p+1)-48)*3600;
 		}
 	      else
 		{
-		  tz = (*(p)-48)*36000+(*(p+1)-48)*3600+(*(p+2)-48)*10+(*(p+3)-48);
+		  tz = 0;
 		}
 	    }
 	  else
@@ -1000,6 +1011,13 @@ int next_word(unsigned char *buf, NSUInteger start, NSUInteger len, unsigned cha
 //
 @implementation CWParser (Private)
 
+// NEXTSPACE-J: the byte at i, 0 after the end (-characterAtIndex: raised
+// an exception for a line that ends with the name: "application/rename")
+static unsigned char byte_at(NSData *d, NSUInteger i)
+{
+  return i < [d length] ? ((const unsigned char *)[d bytes])[i] : 0;
+}
+
 + (id) _parameterValueUsingLine: (NSData *) theLine
 			  range: (NSRange) theRange
 			 decode: (BOOL) theBOOL
@@ -1090,18 +1108,18 @@ int next_word(unsigned char *buf, NSUInteger start, NSUInteger len, unsigned cha
   // value_end if we find a multi-line parameter. We also proceed
   // with data substitution while we loop for parameter values unfolding.
   //
-  if ([theLine characterAtIndex: NSMaxRange(theRange)] == '*')
+  if (byte_at(theLine, NSMaxRange(theRange)) == '*')
     { 
       is_rfc2231 = YES;
       
       // We consider parameter value continuations (Section 3. of the RFC)
       // in order the set the appropriate end boundary.
-      if ([theLine characterAtIndex: NSMaxRange(theRange)+1] == '0')
+      if (byte_at(theLine, NSMaxRange(theRange)+1) == '0')
 	{
 	  // int end;
 	  
 	  // We check if we have a charset, in case of a multiline value.
-	  if ([theLine characterAtIndex: NSMaxRange(theRange)+2] == '*')
+	  if (byte_at(theLine, NSMaxRange(theRange)+2) == '*')
 	    {
 	      has_charset = YES;
 	    }
@@ -1128,7 +1146,7 @@ int next_word(unsigned char *buf, NSUInteger start, NSUInteger len, unsigned cha
 		  // filename*1*=%56%67;
 		  // else it is like
 		  // filename*1="xxxxx";
-		  if ([theLine characterAtIndex: value_start] == '*')
+		  if (byte_at(theLine, value_start) == '*')
 			value_start += 2;
 		  else
 			value_start	+= 1;
@@ -1145,8 +1163,12 @@ int next_word(unsigned char *buf, NSUInteger start, NSUInteger len, unsigned cha
 		      value_end = len;
 		    }
 
-		  [aMutableData appendData: [[[theLine subdataWithRange: NSMakeRange(value_start,value_end-value_start)]
-					       dataFromSemicolonTerminatedData] dataFromQuotedData]];
+		  // NEXTSPACE-J: "filename*1;" (no value) gave a negative length
+		  if (value_start < value_end && value_end <= len)
+		    {
+		      [aMutableData appendData: [[[theLine subdataWithRange: NSMakeRange(value_start,value_end-value_start)]
+						   dataFromSemicolonTerminatedData] dataFromQuotedData]];
+		    }
 		}
 	      else
 		{
@@ -1154,7 +1176,7 @@ int next_word(unsigned char *buf, NSUInteger start, NSUInteger len, unsigned cha
 		}
 	    }
 	}
-      else if ([theLine characterAtIndex: NSMaxRange(theRange)+1] == '=')
+      else if (byte_at(theLine, NSMaxRange(theRange)+1) == '=')
 	{
 	  has_charset = YES;
 	}
@@ -1186,7 +1208,8 @@ int next_word(unsigned char *buf, NSUInteger start, NSUInteger len, unsigned cha
 	      aCharset = [aMutableData subdataToIndex: r1.location];
 
 	      // We strip the charset and the language information from our data
-	      [aMutableData replaceBytesInRange: NSMakeRange(0, NSMaxRange(r2))
+	      // (NEXTSPACE-J: up to the first ' when there is no second one)
+	      [aMutableData replaceBytesInRange: NSMakeRange(0, r2.location != NSNotFound ? NSMaxRange(r2) : NSMaxRange(r1))
 				      withBytes: NULL
 					 length: 0];
 	    }
@@ -1208,7 +1231,7 @@ int next_word(unsigned char *buf, NSUInteger start, NSUInteger len, unsigned cha
 		}
 	    }
 	}
-      else
+      else if (theBOOL)
         {
           NSString *aString;
         
@@ -1216,6 +1239,8 @@ int next_word(unsigned char *buf, NSUInteger start, NSUInteger len, unsigned cha
           
           return aString;
         }
+      // NEXTSPACE-J: without decode, always data (boundary*0=, charset*0=
+      // gave a string, and the callers sent it NSData messages)
     } 
   else
     {

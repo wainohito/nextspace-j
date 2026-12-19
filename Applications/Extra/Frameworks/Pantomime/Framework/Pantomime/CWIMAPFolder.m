@@ -122,7 +122,7 @@
       [_store sendCommand: IMAP_APPEND
 	      info: aDictionary
 	      arguments: @"APPEND \"%@\" (%@) \"%@\" {%d}",                    // IMAP command
-	      [_name modifiedUTF7String],                                      // folder name
+	      [_name imapMailboxString],                                      // folder name
 	      flagsAsString,                                                   // flags
 	      [theDate descriptionWithCalendarFormat:@"%d-%b-%Y %H:%M:%S %z"], // internal date
 	      [aData length]];                                                 // length of the data to write
@@ -132,7 +132,7 @@
       [_store sendCommand: IMAP_APPEND
 	      info: aDictionary
 	      arguments: @"APPEND \"%@\" (%@) {%d}",  // IMAP command
-	      [_name modifiedUTF7String],             // folder name
+	      [_name imapMailboxString],             // folder name
 	      flagsAsString,                          // flags
 	      [aData length]];                        // length of the data to write
     }
@@ -170,7 +170,7 @@
 	  info: [NSDictionary dictionaryWithObjectsAndKeys: theMessages, @"Messages", theFolder, @"Name", self, @"Folder", nil]
 	  arguments: @"UID COPY %@ \"%@\"",
 	  aMutableString,
-	  [theFolder modifiedUTF7String]];
+	  [theFolder imapMailboxString]];
  
   RELEASE(aMutableString);
 }

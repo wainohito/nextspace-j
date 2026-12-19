@@ -34,6 +34,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <errno.h>
+#include <poll.h>
 #ifdef __MINGW32__
 #include <winsock2.h>
 #else
@@ -323,6 +324,21 @@
 
 
 //
+// NEXTSPACE-J
+//
+- (BOOL) waitForData: (int) ms
+{
+  struct pollfd p;
+
+  if (_fd < 0) return NO;
+  if (_ssl && SSL_pending(_ssl) > 0) return YES;
+  p.fd = _fd;
+  p.events = POLLIN;
+  p.revents = 0;
+  return poll(&p, 1, ms) > 0;
+}
+
+//
 //
 //
 - (ssize_t) read: (char *) buf
@@ -333,12 +349,28 @@
       return 0;
     }
 
+  // NEXTSPACE-J: 0 (the end, as for a closed connection) when reading
+  // failed, -1 only for "nothing to read now": an error (a TLS connection
+  // cut without close_notify, a reset) was taken for "nothing yet" and the
+  // readable socket was read again and again (100 % CPU)
   if (_ssl)
     {
-      return SSL_read(_ssl, buf, (int)len);
+      int n, e;
+
+      n = SSL_read(_ssl, buf, (int)len);
+      if (n > 0) return n;
+      e = SSL_get_error(_ssl, n);
+      if (e == SSL_ERROR_WANT_READ || e == SSL_ERROR_WANT_WRITE) return -1;
+      return 0;
     }
 
-  return safe_recv(_fd, buf, len, 0);
+  {
+    ssize_t n;
+
+    n = safe_recv(_fd, buf, len, 0);
+    if (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) return 0;
+    return n;
+  }
 }
 
 
@@ -396,14 +428,27 @@ static NSString *lastSSLFailure = nil;
   // that it is for the host we connect to; TLS 1.2 or later; send the
   // host name (SNI: Gmail needs it). The original code verified nothing,
   // so anyone on the network could read the password.
+  if (_ssl || _ctx)
+    {
+      // (NEXTSPACE-J: once only)
+      return -1;
+    }
   _ctx = SSL_CTX_new(TLS_client_method());
+  if (_ctx == NULL)
+    {
+      return -1;
+    }
   SSL_CTX_set_min_proto_version(_ctx, TLS1_2_VERSION);
   SSL_CTX_set_verify(_ctx, SSL_VERIFY_PEER, NULL);
   SSL_CTX_set_default_verify_paths(_ctx);
-  SSL_CTX_set_mode(_ctx, SSL_MODE_ENABLE_PARTIAL_WRITE);
+  SSL_CTX_set_mode(_ctx, SSL_MODE_ENABLE_PARTIAL_WRITE | SSL_MODE_ACCEPT_MOVING_WRITE_BUFFER);
 
   // We then connect the SSL socket
   _ssl = SSL_new(_ctx);
+  if (_ssl == NULL)
+    {
+      return -1;
+    }
   SSL_set_fd(_ssl, _fd);
   if (_name != nil)
     {
@@ -429,6 +474,9 @@ static NSString *lastSSLFailure = nil;
 	{
 	  // SSL handshake error...
 	  [self _noteSSLFailure];
+	  // (NEXTSPACE-J: -isSSL said YES after this failure)
+	  SSL_free(_ssl);
+	  _ssl = NULL;
 	  return -2;
 	}
       else

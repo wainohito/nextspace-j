@@ -232,6 +232,13 @@ ssize_t read_string(int fd, char *buf, uint16_t *count)
 //
 void write_string(int fd, unsigned char *s, size_t len)
 {
+  // NEXTSPACE-J: the length is 16 bits: longer is cut (it wrote all the
+  // bytes after a length cut to 16 bits, and the reader went astray)
+  if (len > 0xFFFF)
+    {
+      len = 0xFFFF;
+    }
+
   if (s && len > 0)
     { 
       write_uint16(fd, len);

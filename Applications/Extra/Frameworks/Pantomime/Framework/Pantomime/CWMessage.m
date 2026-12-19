@@ -34,6 +34,9 @@
 #import <Pantomime/NSString+Extensions.h>
 #import <Pantomime/CWParser.h>
 
+// NEXTSPACE-J: a header name, as a whole (case ignored)
+#define NSJ_IS(name, c) ([(name) caseInsensitiveCompare: @c] == NSOrderedSame)
+
 #import <Foundation/NSAutoreleasePool.h>
 #import <Foundation/NSBundle.h>
 #import <Foundation/NSEnumerator.h>
@@ -1358,6 +1361,7 @@ static CWRegEx *prefixSubjFwdHdrAndSuffixSubjFwdTrlRegex = nil;
   for (i = 0; i < count; i++)
     {
       NSData *aLine = [allLines objectAtIndex: i];
+      NSString *aName = nil;
 
       // We stop if we found the header separator. (\n\n) since someone could
       // have called this method with the entire rawsource of a message.
@@ -1366,14 +1370,21 @@ static CWRegEx *prefixSubjFwdHdrAndSuffixSubjFwdTrlRegex = nil;
 	  break;
 	}
 
-      if ([aLine hasCaseInsensitiveCPrefix: "Bcc"])
+      // NEXTSPACE-J: by the whole name (see -canonicalHeaderLineWithName:)
+      aLine = [aLine canonicalHeaderLineWithName: &aName];
+      if (aLine == nil)
+	{
+	  continue;
+	}
+
+      if (NSJ_IS(aName, "Bcc"))
 	{
 	  [CWParser parseDestination: aLine
 		    forType: PantomimeBccRecipient
 		    inMessage: self
 		    quick: NO];
 	}
-      else if ([aLine hasCaseInsensitiveCPrefix: "Cc"])
+      else if (NSJ_IS(aName, "Cc"))
 	{
 	  aData = [CWParser parseDestination: aLine
 			    forType: PantomimeCcRecipient
@@ -1381,74 +1392,73 @@ static CWRegEx *prefixSubjFwdHdrAndSuffixSubjFwdTrlRegex = nil;
 			    quick: NO];
 	  if (theRecord) theRecord->cc = aData;
 	}
-      else if ([aLine hasCaseInsensitiveCPrefix: "Date"])
+      else if (NSJ_IS(aName, "Date"))
 	{
 	  [CWParser parseDate: aLine  inMessage: self];
 	  if (theRecord && [self receivedDate]) theRecord->date = [[self receivedDate] timeIntervalSince1970]; 
 	}
-      else if ([aLine hasCaseInsensitiveCPrefix: "From"] &&
-	       ![aLine hasCaseInsensitiveCPrefix: "From "])
+      else if (NSJ_IS(aName, "From"))
 	{
 	  aData = [CWParser parseFrom: aLine  inMessage: self  quick: NO];
 	  if (theRecord) theRecord->from = aData;
 	}
-      else if ([aLine hasCaseInsensitiveCPrefix: "In-Reply-To"])
+      else if (NSJ_IS(aName, "In-Reply-To"))
 	{
 	  aData = [CWParser parseInReplyTo: aLine  inMessage: self  quick: NO];
 	  if (theRecord) theRecord->in_reply_to = aData;
 	}
-      else if ([aLine hasCaseInsensitiveCPrefix: "Message-ID"])
+      else if (NSJ_IS(aName, "Message-ID"))
 	{
 	  aData = [CWParser parseMessageID: aLine  inMessage: self  quick: NO];
 	  if (theRecord) theRecord->message_id = aData;
 	}
-      else if ([aLine hasCaseInsensitiveCPrefix: "MIME-Version"])
+      else if (NSJ_IS(aName, "MIME-Version"))
 	{
 	  [CWParser parseMIMEVersion: aLine  inMessage: self];
 	}
-      else if ([aLine hasCaseInsensitiveCPrefix: "Organization"])
+      else if (NSJ_IS(aName, "Organization"))
 	{
 	  [CWParser parseOrganization: aLine  inMessage: self];
 	}
-      else if ([aLine hasCaseInsensitiveCPrefix: "References"])
+      else if (NSJ_IS(aName, "References"))
 	{
 	  aData = [CWParser parseReferences: aLine  inMessage: self  quick: NO];
 	  if (theRecord) theRecord->references = aData;
 	}
-      else if ([aLine hasCaseInsensitiveCPrefix: "Reply-To"])
+      else if (NSJ_IS(aName, "Reply-To"))
 	{
 	  [CWParser parseReplyTo: aLine  inMessage: self];
 	}
-      else if ([aLine hasCaseInsensitiveCPrefix: "Resent-From"])
+      else if (NSJ_IS(aName, "Resent-From"))
 	{
 	  [CWParser parseResentFrom: aLine  inMessage: self];
 	}
-      else if ([aLine hasCaseInsensitiveCPrefix: "Resent-Bcc"])
+      else if (NSJ_IS(aName, "Resent-Bcc"))
 	{
 	  [CWParser parseDestination: aLine
 		    forType: PantomimeResentBccRecipient
 		    inMessage: self
 		    quick: NO];
 	}
-      else if ([aLine hasCaseInsensitiveCPrefix: "Resent-Cc"])
+      else if (NSJ_IS(aName, "Resent-Cc"))
 	{
 	  [CWParser parseDestination: aLine
 		    forType: PantomimeResentCcRecipient
 		    inMessage: self
 		    quick: NO];
 	}
-      else if ([aLine hasCaseInsensitiveCPrefix: "Resent-To"])
+      else if (NSJ_IS(aName, "Resent-To"))
 	{
 	  [CWParser parseDestination: aLine
 		    forType: PantomimeResentToRecipient
 		    inMessage: self
 		    quick: NO];
 	}
-      else if ([aLine hasCaseInsensitiveCPrefix: "Status"])
+      else if (NSJ_IS(aName, "Status"))
 	{
 	  [CWParser parseStatus: aLine  inMessage: self];
 	}
-      else if ([aLine hasCaseInsensitiveCPrefix: "To"])
+      else if (NSJ_IS(aName, "To"))
 	{
 	  aData = [CWParser parseDestination: aLine
 			    forType: PantomimeToRecipient
@@ -1456,11 +1466,11 @@ static CWRegEx *prefixSubjFwdHdrAndSuffixSubjFwdTrlRegex = nil;
 			    quick: NO];
 	  if (theRecord) theRecord->to = aData;
 	}
-      else if ([aLine hasCaseInsensitiveCPrefix: "X-Status"])
+      else if (NSJ_IS(aName, "X-Status"))
 	{
 	  [CWParser parseXStatus: aLine  inMessage: self];
 	}
-      else if ([aLine hasCaseInsensitiveCPrefix: "Subject"])
+      else if (NSJ_IS(aName, "Subject"))
 	{
 	  aData = [CWParser parseSubject: aLine  inMessage: self  quick: NO];
 	  if (theRecord) theRecord->subject = aData;
@@ -1469,12 +1479,12 @@ static CWRegEx *prefixSubjFwdHdrAndSuffixSubjFwdTrlRegex = nil;
 	{
 	  // We MUST NOT parse the headers that we already parsed in
 	  // Part as "unknown".
-	  if (![aLine hasCaseInsensitiveCPrefix: "Content-Description"] &&
-	      ![aLine hasCaseInsensitiveCPrefix: "Content-Disposition"] &&
-	      ![aLine hasCaseInsensitiveCPrefix: "Content-ID"] &&
-	      ![aLine hasCaseInsensitiveCPrefix: "Content-Length"] &&
-	      ![aLine hasCaseInsensitiveCPrefix: "Content-Transfer-Encoding"] &&
-	      ![aLine hasCaseInsensitiveCPrefix: "Content-Type"])
+	  if (!NSJ_IS(aName, "Content-Description") &&
+	      !NSJ_IS(aName, "Content-Disposition") &&
+	      !NSJ_IS(aName, "Content-ID") &&
+	      !NSJ_IS(aName, "Content-Length") &&
+	      !NSJ_IS(aName, "Content-Transfer-Encoding") &&
+	      !NSJ_IS(aName, "Content-Type"))
 	    {
 	      [CWParser parseUnknownHeader: aLine  inMessage: self];
 	    }

@@ -587,6 +587,21 @@
 //
 //
 //
+- (NSString *) imapMailboxString
+{
+  NSMutableString *s;
+
+  s = [NSMutableString stringWithString: [self modifiedUTF7String]];
+  [s replaceOccurrencesOfString: @"\r" withString: @"" options: 0 range: NSMakeRange(0, [s length])];
+  [s replaceOccurrencesOfString: @"\n" withString: @"" options: 0 range: NSMakeRange(0, [s length])];
+  [s replaceOccurrencesOfString: @"\\" withString: @"\\\\" options: 0 range: NSMakeRange(0, [s length])];
+  [s replaceOccurrencesOfString: @"\"" withString: @"\\\"" options: 0 range: NSMakeRange(0, [s length])];
+  return s;
+}
+
+//
+//
+//
 - (NSString *) modifiedUTF7String
 {
 #ifndef MACOSX

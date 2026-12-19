@@ -31,6 +31,35 @@
 //
 //
 //
+// NEXTSPACE-J: the index of the last '<' outside quotes and comments
+static NSUInteger nsj_last_angle_bracket(NSString *s)
+{
+  NSUInteger i, n = [s length], found = NSNotFound;
+  int depth = 0;
+  BOOL quoted = NO;
+
+  for (i = 0; i < n; i++)
+    {
+      unichar c = [s characterAtIndex: i];
+
+      if (c == '\\')
+	{
+	  i++;
+	  continue;
+	}
+      if (quoted)
+	{
+	  if (c == '"') quoted = NO;
+	  continue;
+	}
+      if (c == '"' && depth == 0) quoted = YES;
+      else if (c == '(') depth++;
+      else if (c == ')' && depth > 0) depth--;
+      else if (c == '<' && depth == 0) found = i;
+    }
+  return found;
+}
+
 @implementation CWInternetAddress : NSObject
 
 - (id) initWithString: (NSString *) theString
@@ -59,7 +88,10 @@
       // "Joe <joe@acme.com>" <joe@acme.com>
 
       // Given the case of address inside quote " <xx>" <xx> we search from the back!
-      idxLeftAngBrk = [theString indexOfLastCharacter:'<'];
+      // NEXTSPACE-J: the last '<' not in a quoted string or a comment:
+      // in "a@evil.example (<ceo@bank.example>)" the address is the first
+      // one (the one the servers check), not the one in the comment
+      idxLeftAngBrk = nsj_last_angle_bracket(theString);
       idxLeftPar = [theString indexOfCharacter: '('];
 
       if (idxLeftAngBrk != NSNotFound)

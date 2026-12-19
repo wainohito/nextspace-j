@@ -486,6 +486,20 @@ void socket_callback(CFSocketRef s, CFSocketCallBackType type, CFDataRef address
 
       [_rbuf appendData: aData];
       RELEASE(aData);
+
+      // NEXTSPACE-J: more than 256 MB not yet taken as lines is not an
+      // answer (endless data without a line end used all the memory): the
+      // connection is closed. (Gmail takes messages of 50 MB at most.)
+      if ([_rbuf length] > 256 * 1024 * 1024)
+	{
+	  AUTORELEASE(RETAIN(self));
+	  [_rbuf setLength: 0];
+	  [self _removeWatchers];
+	  [_connection close];
+	  POST_NOTIFICATION(PantomimeConnectionLost, self, nil);
+	  PERFORM_SELECTOR_1(_delegate, @selector(connectionLost:),  PantomimeConnectionLost);
+	  return;
+	}
     }
 
   if (count == 0)

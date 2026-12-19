@@ -50,6 +50,45 @@ static const char *hexDigit = "0123456789ABCDEF";
 @implementation NSData (PantomimeExtensions)
 
 //
+// NEXTSPACE-J
+//
+- (NSData *) canonicalHeaderLineWithName: (NSString **) theName
+{
+  const unsigned char *b;
+  NSUInteger len, colon, n, v;
+  NSMutableData *aMutableData;
+
+  if (theName) *theName = nil;
+  b = [self bytes];
+  len = [self length];
+
+  for (colon = 0; colon < len && b[colon] != ':'; colon++);
+  if (colon == 0 || colon >= len) return nil;
+
+  // the name: printable US-ASCII (RFC 5322 2.2), blanks before the colon
+  // allowed (obsolete syntax)
+  for (n = colon; n > 0 && (b[n-1] == ' ' || b[n-1] == '\t'); n--);
+  if (n == 0) return nil;
+  for (v = 0; v < n; v++)
+    {
+      if (b[v] < 33 || b[v] > 126) return nil;
+    }
+
+  for (v = colon + 1; v < len && (b[v] == ' ' || b[v] == '\t'); v++);
+
+  aMutableData = [NSMutableData dataWithCapacity: n + 2 + (len - v)];
+  [aMutableData appendBytes: b  length: n];
+  [aMutableData appendBytes: ": "  length: 2];
+  [aMutableData appendBytes: b + v  length: len - v];
+
+  if (theName)
+    {
+      *theName = AUTORELEASE([[NSString alloc] initWithBytes: b  length: n  encoding: NSASCIIStringEncoding]);
+    }
+  return aMutableData;
+}
+
+//
 // FIXME: this should ignore characters in the stream that aren't in
 //        the base64 alphabet (as per the spec). would remove need for
 //        ...removeLinefeeds... too
@@ -74,9 +113,11 @@ static const char *hexDigit = "0123456789ABCDEF";
   bytes = [self bytes];
   pad = 0;
 
+  // NEXTSPACE-J: not before the start ("====")
   for (i = data_len - 1; bytes[i] == '='; i--)
     {
       pad++;
+      if (i == 0) break;
     }
 
   // This could happen for broken encoded base64 content such as the following example:
@@ -102,10 +143,11 @@ static const char *hexDigit = "0123456789ABCDEF";
     {
       NSUInteger j;
 
+      // NEXTSPACE-J: not after the end when the length is not a multiple of 4
       block = (getValue(bytes[i]) << 18) +
-	(getValue(bytes[i+1]) << 12) +
-	(getValue(bytes[i+2]) << 6) +
-	(getValue(bytes[i+3]));
+	(i+1 < data_len ? getValue(bytes[i+1]) << 12 : 0) +
+	(i+2 < data_len ? getValue(bytes[i+2]) << 6 : 0) +
+	(i+3 < data_len ? getValue(bytes[i+3]) : 0);
       
       for (j = 0; j < 3 && rawIndex+j < length; j++)
 	{
@@ -134,11 +176,14 @@ static const char *hexDigit = "0123456789ABCDEF";
   NSUInteger numWordsPerLine = theLength/4;
   NSUInteger wordCounter = 0;
 
-  outBytes = malloc(sizeof(char)*(size_t)inLength*2);
+  // NEXTSPACE-J: 4 bytes for each 3 and a line end after each 4 at most
+  // (inLength*2 was too small for 1 byte and for short lines)
+  size_t outSize = ((size_t)inLength + 2) / 3 * 5 + 1;
+  outBytes = malloc(outSize);
   outBytesPtr = outBytes;
   // We memset 0 our buffer so with are sure to not have
   // any garbage in it.
-  memset(outBytes, 0, sizeof(char)*(size_t)inLength*2);
+  memset(outBytes, 0, outSize);
 
   for (i = 0; i < inLength; i += 3)
     {
@@ -193,6 +238,25 @@ static const char *hexDigit = "0123456789ABCDEF";
 
 
 //
+// NEXTSPACE-J: helpers of -decodeQuotedPrintableInHeader:
+//
+static int hex_value(unsigned char c)
+{
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  return -1;
+}
+
+// b points to "=", n bytes from there: only spaces and tabs, then a line end
+static BOOL soft_break_after(const unsigned char *b, NSUInteger n)
+{
+  NSUInteger k = 1;
+  while (k < n && (b[k] == ' ' || b[k] == '\t')) k++;
+  return k > 1 && k < n && b[k] == '\n';
+}
+
+//
 //
 //
 - (NSData *) decodeQuotedPrintableInHeader: (BOOL) aBOOL
@@ -223,49 +287,20 @@ static const char *hexDigit = "0123456789ABCDEF";
           /* this is the last =, it is a soft-line-break at the end of the message */
           continue;
         }
-      else if (*b=='=' && i+2<len)
+      else if (*b=='=' && soft_break_after(b, len-i))
 	{
+	  // NEXTSPACE-J: "=" with spaces after it at the end of a line (a soft
+	  // line break, the spaces added on the way)
+	  while (i+1 < len && b[1] != '\n') b++,i++;
 	  b++,i++;
-	  if (*b>='A' && *b<='F')
-	    {
-	      ch=16*(*b-'A'+10);
-	    }
-	  else if (*b>='a' && *b<='f')
-	    {
-	      ch=16*(*b-'a'+10);
-	    }
-	  else if (*b>='0' && *b<='9')
-	    {
-	      ch=16*(*b-'0');
-	    }
-          else
-            {
-              [result release];
-              [[NSException exceptionWithName:@"Pantomime Exception" reason:@"Hex data contained invalid char" userInfo:nil] raise];
-              return nil;
-            }
-
-	  b++,i++;
-
-	  if (*b>='A' && *b<='F')
-	    {
-	      ch+=*b-'A'+10;
-	    }
-	  else if (*b>='a' && *b<='f')
-	    {
-	      ch+=*b-'a'+10;
-	    }
-	  else if (*b>='0' && *b<='9')
-	    {
-	      ch+=*b-'0';
-	    }
-          else
-            {
-              [result release];
-              [[NSException exceptionWithName:@"Pantomime Exception" reason:@"Hex data contained invalid char" userInfo:nil] raise];
-              return nil;
-            }
-	  
+	  continue;
+	}
+      else if (*b=='=' && i+2<len && hex_value(b[1]) >= 0 && hex_value(b[2]) >= 0)
+	{
+	  // NEXTSPACE-J: "=" not followed by two hex digits is kept as it is
+	  // (RFC 2045 6.7): it raised an exception nobody caught, and Mail quit
+	  ch = (unsigned char)(hex_value(b[1]) * 16 + hex_value(b[2]));
+	  b += 2, i += 2;
 	  [result appendBytes: &ch length: 1];
 	}
       else if (aBOOL && *b=='_')
@@ -381,6 +416,12 @@ static const char *hexDigit = "0123456789ABCDEF";
   
   slen = [theData length];
   str = [theData bytes];
+
+  // NEXTSPACE-J: len-slen went round to a huge number (it read past the end)
+  if (slen > len)
+    {
+      return NSMakeRange(NSNotFound,0);
+    }
   
   b = bytes;
   
@@ -457,6 +498,12 @@ static const char *hexDigit = "0123456789ABCDEF";
   if (len > theRange.location + theRange.length)
     {
       len = theRange.location + theRange.length;
+    }
+
+  // NEXTSPACE-J: a range shorter than the string (len-slen went round)
+  if (len < slen || theRange.location > len - slen)
+    {
+      return NSMakeRange(NSNotFound,0);
     }
 
 #warning this could be optimized

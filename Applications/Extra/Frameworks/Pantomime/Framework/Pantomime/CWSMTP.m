@@ -30,6 +30,7 @@
 #import <Pantomime/CWTCPConnection.h>
 #import <Pantomime/NSData+Extensions.h>
 
+#import <Foundation/NSException.h>
 #import <Foundation/NSEnumerator.h>
 #import <Foundation/NSNotification.h>
 
@@ -520,7 +521,33 @@ static inline CWInternetAddress *next_recipient(NSMutableArray *theRecipients, B
 //   circumstances, however, multiline replies are allowed for any
 //   command.
 //
+// NEXTSPACE-J: an answer the parser can't take (from a broken or hostile
+// server: "* 0 FETCH", a FLAGS without ")", a too short CAPABILITY...)
+// raised an exception nobody caught, and the application quit. Now the
+// connection is closed.
 - (void) updateRead
+{
+  AUTORELEASE(RETAIN(self));
+  @try
+    {
+      [self _nsjUpdateRead];
+    }
+  @catch (NSException *e)
+    {
+      NSLog(@"%@: a server answer could not be read (%@: %@), closing the connection",
+	    NSStringFromClass([self class]), [e name], [e reason]);
+      [_rbuf setLength: 0];
+      [_responsesFromServer removeAllObjects];
+      if (_connection != nil)
+	{
+	  [self cancelRequest];
+	  POST_NOTIFICATION(PantomimeConnectionLost, self, nil);
+	  PERFORM_SELECTOR_1(_delegate, @selector(connectionLost:), PantomimeConnectionLost);
+	}
+    }
+}
+
+- (void) _nsjUpdateRead
 {
   NSData *aData;
   char *buf;
@@ -746,7 +773,20 @@ static inline CWInternetAddress *next_recipient(NSMutableArray *theRecipients, B
       
       // We first replace all occurences of LF by CRLF in the Message's data.
       //
-      aMutableData = [[NSMutableData dataWithData: _data] replaceLFWithCRLF];
+      // NEXTSPACE-J: and a CR alone as a line end too: "\r.\r" is the end
+      // of the data for some servers (SMTP smuggling)
+      aMutableData = [NSMutableData dataWithData: _data];
+      [aMutableData replaceCRLFWithLF];
+      {
+	unsigned char *b = [aMutableData mutableBytes];
+	NSUInteger k, n = [aMutableData length];
+
+	for (k = 0; k < n; k++)
+	  {
+	    if (b[k] == '\r') b[k] = '\n';
+	  }
+      }
+      aMutableData = [aMutableData replaceLFWithCRLF];
   
       //
       // According to RFC 2821 section 4.5.2, we must check for the character
@@ -769,7 +809,9 @@ static inline CWInternetAddress *next_recipient(NSMutableArray *theRecipients, B
       // Some servers, like qmail, do not remove it automatically.
       //
       r1 = [aMutableData rangeOfCString: "\r\n\r\n"];
-      r1 = [aMutableData rangeOfCString: "\r\nBcc: "
+      // (NEXTSPACE-J: a message without a blank line raised an exception)
+      r1 = r1.location == NSNotFound || r1.location == 0 ? r1 :
+	[aMutableData rangeOfCString: "\r\nBcc: "
 			 options: 0
 			 range: NSMakeRange(0,r1.location-1)];
       
@@ -1045,8 +1087,13 @@ static inline CWInternetAddress *next_recipient(NSMutableArray *theRecipients, B
       // NEXTSPACE-J: when the TLS handshake fails (a certificate that
       // isn't valid for this host, say), stop: going on would send the
       // password over the plain connection.
-      if ([(CWTCPConnection *)_connection startSSL] != 0)
+      // NEXTSPACE-J: and what the server sent after its 220 came before
+      // the encryption (anyone on the way could have put it there): stop.
+      AUTORELEASE(RETAIN(self));
+      if ([_rbuf length] > 0 || [(CWTCPConnection *)_connection startSSL] != 0)
 	{
+	  [_rbuf setLength: 0];
+	  [_responsesFromServer removeAllObjects];
 	  [self cancelRequest];
 	  POST_NOTIFICATION(PantomimeConnectionLost, self, nil);
 	  PERFORM_SELECTOR_1(_delegate, @selector(connectionLost:), PantomimeConnectionLost);

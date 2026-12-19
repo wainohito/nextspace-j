@@ -186,6 +186,16 @@
 - (NSString *) modifiedUTF7String;
 
 /*!
+  @method imapMailboxString
+  @discussion NEXTSPACE-J: the name in modified UTF-7 to put between the
+              quotes of an IMAP command: \ and " escaped, CR and LF
+              taken out (a name with " broke the command, and one with
+              a line end could add commands).
+  @result The string to put in "...".
+*/
+- (NSString *) imapMailboxString;
+
+/*!
   @method stringFromModifiedUTF7
   @discussion This method creates a new string NSString object
               from the modified UTF-7 string which is 7-bit based.

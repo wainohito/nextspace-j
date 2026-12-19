@@ -62,6 +62,8 @@ static NSData *CRLF;
 //
 // "0" means no literal.
 //
+#define MAX_LITERAL (256LL * 1024 * 1024)
+
 static inline int has_literal(char *buf, unsigned c)
 {
   char *s;
@@ -72,22 +74,26 @@ static inline int has_literal(char *buf, unsigned c)
 
   if (*s == '}')
     {
-      int value, d;
+      long long value, d;
 
       value = 0;
       d = 1;
       s--;
       
-      while (isdigit((int)(unsigned char)*s))
+      // NEXTSPACE-J: within the line, and not more than MAX_LITERAL (the
+      // int overflowed: a negative literal raised an exception, a huge one
+      // reserved gigabytes); a larger one is not taken as a literal
+      while (s >= buf && isdigit((int)(unsigned char)*s))
 	{
 	  value += ((*s-48) * d);
+	  if (value > MAX_LITERAL || d > MAX_LITERAL) return 0;
 	  d *= 10;
 	  s--;
 	}
 
       //NSLog(@"LITERAL = %d", value);
 
-      return value;
+      return (int)value;
     }
 
   return 0;
@@ -267,7 +273,34 @@ static inline int has_literal(char *buf, unsigned c)
 // than 400 bytes. This prevent us from reading a '0123 OK' that
 // could occur in a message.
 //
+// NEXTSPACE-J: an answer the parser can't take (from a broken or hostile
+// server: "* 0 FETCH", a FLAGS without ")", a too short CAPABILITY...)
+// raised an exception nobody caught, and the application quit. Now the
+// connection is closed.
 - (void) updateRead
+{
+  AUTORELEASE(RETAIN(self));
+  @try
+    {
+      [self _nsjUpdateRead];
+    }
+  @catch (NSException *e)
+    {
+      NSLog(@"%@: a server answer could not be read (%@: %@), closing the connection",
+	    NSStringFromClass([self class]), [e name], [e reason]);
+      [_rbuf setLength: 0];
+      [_responsesFromServer removeAllObjects];
+      _currentQueueObject = nil;
+      if (_connection != nil)
+	{
+	  [self cancelRequest];
+	  POST_NOTIFICATION(PantomimeConnectionLost, self, nil);
+	  PERFORM_SELECTOR_1(_delegate, @selector(connectionLost:), PantomimeConnectionLost);
+	}
+    }
+}
+
+- (void) _nsjUpdateRead
 {
   id aData;
  
@@ -295,9 +328,13 @@ static inline int has_literal(char *buf, unsigned c)
 	  if (_currentQueueObject->literal < 0)
 	    {
 	      NSUInteger x;
+	      long rest;
 
-              NSAssert(_currentQueueObject->literal <= 2, @"Negative literal too small");
-	      x = (NSUInteger)(-2 - _currentQueueObject->literal);
+	      // NEXTSPACE-J: the line holds the rest of the literal (what was
+	      // left before this line), then the rest of the response; it took
+	      // count - rest (the length of the other part)
+	      rest = (long)_currentQueueObject->literal + (long)count + 2;
+	      x = rest < 0 ? 0 : ((NSUInteger)rest > count ? count : (NSUInteger)rest);
 	      [[_currentQueueObject->info objectForKey: @"NSData"] appendData: [aData subdataToIndex: x]];
 	      [_responsesFromServer addObject: [aData subdataFromIndex: x]];
 	      //NSLog(@"orig = |%@|, chooped = |%@|   |%@|", [aData asciiString], [[aData subdataToIndex: x] asciiString], [[aData subdataFromIndex: x] asciiString]);
@@ -343,10 +380,38 @@ static inline int has_literal(char *buf, unsigned c)
 		  // end of our literal response and we need to call
 		  // [super updateRead] to get more bytes from the socket
 		  // in order to read the rest (")" or " UID 123)" for example).
-		  while (!(aData = split_lines(_rbuf)))
+		  // NEXTSPACE-J: waiting for the socket (it read again and again:
+		  // 100 % CPU, and for ever if the server stopped or the
+		  // connection was closed)
+		  {
+		    NSDate *limit = [NSDate dateWithTimeIntervalSinceNow: 60];
+
+		    // (connectionLost: may let go of us)
+		    AUTORELEASE(RETAIN(self));
+
+		    while (!(aData = split_lines(_rbuf)))
+		      {
+			//SLog(@"NOTHING TO READ! WAITING...");
+			if (_connection == nil || [_connection fd] < 0) break;
+			if (![(CWTCPConnection *)_connection waitForData: 1000])
+			  {
+			    if ([limit timeIntervalSinceNow] < 0) break;
+			    continue;
+			  }
+			[super updateRead];
+		      }
+		  }
+		  if (aData == nil)
 		    {
-		      //SLog(@"NOTHING TO READ! WAITING...");
-		      [super updateRead];
+		      // the connection is gone (or the server stopped)
+		      if (_connection != nil && [_connection fd] >= 0)
+			{
+			  _currentQueueObject = nil;
+			  [self cancelRequest];
+			  POST_NOTIFICATION(PantomimeConnectionLost, self, nil);
+			  PERFORM_SELECTOR_1(_delegate, @selector(connectionLost:), PantomimeConnectionLost);
+			}
+		      return;
 		    }
 		  [_responsesFromServer addObject: aData];
 		}
@@ -869,11 +934,11 @@ static inline int has_literal(char *buf, unsigned c)
 
   if (theMode == PantomimeReadOnlyMode)
     {
-      [self sendCommand: IMAP_EXAMINE  info: nil  arguments: @"EXAMINE \"%@\"", [theName modifiedUTF7String]];
+      [self sendCommand: IMAP_EXAMINE  info: nil  arguments: @"EXAMINE \"%@\"", [theName imapMailboxString]];
     }
   else
     {
-      [self sendCommand: IMAP_SELECT  info: nil  arguments: @"SELECT \"%@\"", [theName modifiedUTF7String]];
+      [self sendCommand: IMAP_SELECT  info: nil  arguments: @"SELECT \"%@\"", [theName imapMailboxString]];
     }
 
   // This folder becomes the selected one. This will have to be improved in the future.
@@ -964,7 +1029,7 @@ static inline int has_literal(char *buf, unsigned c)
 
       [self sendCommand: IMAP_STATUS
 	    info: [NSDictionary dictionaryWithObject: [theArray objectAtIndex: i]  forKey: @"Name"]
-	    arguments: @"STATUS \"%@\" (MESSAGES UNSEEN)", [[theArray objectAtIndex: i] modifiedUTF7String]];
+	    arguments: @"STATUS \"%@\" (MESSAGES UNSEEN)", [[theArray objectAtIndex: i] imapMailboxString]];
     }
 
   return _folderStatus;
@@ -1122,7 +1187,7 @@ static inline int has_literal(char *buf, unsigned c)
       return [o intValue];
     }
 
-  [self sendCommand: IMAP_LIST  info: nil  arguments: @"LIST \"\" \"%@\"", [theName modifiedUTF7String]];
+  [self sendCommand: IMAP_LIST  info: nil  arguments: @"LIST \"\" \"%@\"", [theName imapMailboxString]];
 
   return 0;
 }
@@ -1165,7 +1230,7 @@ static inline int has_literal(char *buf, unsigned c)
 {
   [self sendCommand: IMAP_SUBSCRIBE
 	info: [NSDictionary dictionaryWithObject: theName  forKey: @"Name"]
-	arguments: @"SUBSCRIBE \"%@\"", [theName modifiedUTF7String]];
+	arguments: @"SUBSCRIBE \"%@\"", [theName imapMailboxString]];
 }
 
 
@@ -1176,7 +1241,7 @@ static inline int has_literal(char *buf, unsigned c)
 {
   [self sendCommand: IMAP_UNSUBSCRIBE
 	info: [NSDictionary dictionaryWithObject: theName  forKey: @"Name"]
-	arguments: @"UNSUBSCRIBE \"%@\"", [theName modifiedUTF7String]];
+	arguments: @"UNSUBSCRIBE \"%@\"", [theName imapMailboxString]];
 }
 
 
@@ -1201,7 +1266,7 @@ static inline int has_literal(char *buf, unsigned c)
 {
   [self sendCommand: IMAP_CREATE
 	info: [NSDictionary dictionaryWithObject: theName  forKey: @"Name"]
-	arguments: @"CREATE \"%@\"", [theName modifiedUTF7String]];
+	arguments: @"CREATE \"%@\"", [theName imapMailboxString]];
 }
 
 
@@ -1214,7 +1279,7 @@ static inline int has_literal(char *buf, unsigned c)
 {
   [self sendCommand: IMAP_DELETE
 	info: [NSDictionary dictionaryWithObject: theName  forKey: @"Name"]
-	arguments: @"DELETE \"%@\"", [theName modifiedUTF7String]];
+	arguments: @"DELETE \"%@\"", [theName imapMailboxString]];
 }
 
 
@@ -1247,7 +1312,7 @@ static inline int has_literal(char *buf, unsigned c)
 
   [self sendCommand: IMAP_RENAME
 	info: info
-	arguments: @"RENAME \"%@\" \"%@\"", [theName modifiedUTF7String], [theNewName modifiedUTF7String]];
+	arguments: @"RENAME \"%@\" \"%@\"", [theName imapMailboxString], [theNewName imapMailboxString]];
 }
 
 
@@ -2494,11 +2559,11 @@ static inline int has_literal(char *buf, unsigned c)
 	    {
 	        if ([_selectedFolder mode] == PantomimeReadOnlyMode)
 		  {
-		    [self sendCommand: IMAP_EXAMINE  info: nil  arguments: @"EXAMINE \"%@\"", [[_selectedFolder name] modifiedUTF7String]];
+		    [self sendCommand: IMAP_EXAMINE  info: nil  arguments: @"EXAMINE \"%@\"", [[_selectedFolder name] imapMailboxString]];
 		  }
 		else
 		  {
-		    [self sendCommand: IMAP_SELECT  info: nil  arguments: @"SELECT \"%@\"", [[_selectedFolder name] modifiedUTF7String]];
+		    [self sendCommand: IMAP_SELECT  info: nil  arguments: @"SELECT \"%@\"", [[_selectedFolder name] imapMailboxString]];
 		  }
 		
 		if (_connection_state.opening_mailbox) [_selectedFolder prefetch];
@@ -2588,6 +2653,11 @@ static inline int has_literal(char *buf, unsigned c)
 
     case IMAP_STARTTLS:
       [self _parseSTARTTLS];
+      // NEXTSPACE-J: closed (the TLS failed): its queue object is gone
+      if (_connection == nil || _currentQueueObject == nil)
+	{
+	  return;
+	}
       break;
 
     case IMAP_SUBSCRIBE:
@@ -2915,11 +2985,22 @@ static inline int has_literal(char *buf, unsigned c)
 //
 - (void) _parseSTARTTLS
 {
-      // NEXTSPACE-J: when the TLS handshake fails (a certificate that
-      // isn't valid for this host, say), stop: going on would send the
-      // password over the plain connection.
-      if ([(CWTCPConnection *)_connection startSSL] != 0)
+      // NEXTSPACE-J: the delegate may let go of us on connectionLost:
+      // (we are still in -updateRead)
+      AUTORELEASE(RETAIN(self));
+
+      // NEXTSPACE-J: what the server sent after its OK came before the
+      // encryption: anyone on the way could have put it there (CVE-2011-0411
+      // for others): it was read as answers of the encrypted connection, an
+      // "x OK" as the end of LOGIN. And when the TLS handshake fails (a
+      // certificate that isn't valid for this host, say), stop: going on
+      // would send the password over the plain connection.
+      if ([_rbuf length] > 0 || [(CWTCPConnection *)_connection startSSL] != 0)
 	{
+	  // (the queue object goes with the queue: not used after this)
+	  _currentQueueObject = nil;
+	  [_rbuf setLength: 0];
+	  [_responsesFromServer removeAllObjects];
 	  [self cancelRequest];
 	  POST_NOTIFICATION(PantomimeConnectionLost, self, nil);
 	  PERFORM_SELECTOR_1(_delegate, @selector(connectionLost:), PantomimeConnectionLost);

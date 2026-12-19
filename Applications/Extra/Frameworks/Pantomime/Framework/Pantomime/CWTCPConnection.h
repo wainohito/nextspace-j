@@ -84,6 +84,14 @@
 */
 - (BOOL) isSSL;
 
+/*!
+  @method waitForData:
+  @discussion NEXTSPACE-J: waits at most ms milliseconds for something to
+              read (data TLS already has counts).
+  @result YES if there is something to read (or the end), NO otherwise.
+*/
+- (BOOL) waitForData: (int) ms;
+
 @end
 
 #endif // _Pantomime_H_CWTCPConnection

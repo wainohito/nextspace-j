@@ -614,19 +614,31 @@ static unsigned seed_count = 1;
 //
 //
 //
+// NEXTSPACE-J: how deep the parts being parsed are. Deeper than
+// MAX_MIME_DEPTH, message/rfc822 and multipart are kept as data: tens of
+// thousands of nested parts in a few hundred KB used all the memory (each
+// level copies what is left) or the stack.
+#define MAX_MIME_DEPTH 32
+static __thread int mime_depth = 0;
+
 + (void) setContentFromRawSource: (NSData *) theData
                           inPart: (CWPart *) thePart
 {
   NSAutoreleasePool *pool;
+  BOOL composite;
  
   // We create a temporary autorelease pool since this method can be
   // memory consuming on our default autorelease pool.
   pool = [[NSAutoreleasePool alloc] init];
 
+  composite = mime_depth < MAX_MIME_DEPTH;
+  mime_depth++;
+  @try {
+
   //
   // Composite types (message/multipart).
   //
-  if ([thePart isMIMEType: @"message"  subType: @"rfc822"])
+  if (composite && [thePart isMIMEType: @"message"  subType: @"rfc822"])
     {
       NSData *aData;
 
@@ -646,7 +658,7 @@ static unsigned seed_count = 1;
 
       [thePart setContent: [CWMIMEUtility compositeMessageContentFromRawSource: aData]];
     }
-  else if ([thePart isMIMEType: @"multipart"  subType: @"*"])
+  else if (composite && [thePart isMIMEType: @"multipart"  subType: @"*"])
     {
       [thePart setContent: [CWMIMEUtility compositeMultipartContentFromRawSource: theData
 					  boundary: [thePart boundary]]];
@@ -671,6 +683,10 @@ static unsigned seed_count = 1;
       [thePart setContent: [CWMIMEUtility discreteContentFromRawSource: theData
 					  encoding: [thePart contentTransferEncoding]]];
     }
+
+  } @finally {
+    mime_depth--;
+  }
   
   RELEASE(pool);
 }

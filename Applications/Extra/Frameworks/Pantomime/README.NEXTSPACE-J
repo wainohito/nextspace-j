@@ -19,3 +19,28 @@ Changed for NEXTSPACE-J:
 - CWDNSManager: names are looked up with getaddrinfo() in a thread (the
   system's resolver and /etc/hosts); its own /etc/hosts reader took
   "::1 localhost" for an IPv4 address.
+
+Security fixes (2026-12, from an audit of Mail):
+
+- CWParser: a long Date: field overflowed a buffer on the stack and the
+  heap (next_word); time zones like +0530 were read as +0501; parameters
+  (filename*=, RFC 2231) out of range raised exceptions.
+- NSData+Extensions: quoted-printable with a bad "=XX" raised an exception
+  (it is kept as it is); base64 and search read past the data; header
+  lines are read by their exact name (-canonicalHeaderLineWithName:):
+  "Fromx:" or "Subjectx:" was taken for From: and Subject:.
+- CWInternetAddress: the address is in the last <...> outside quotes and
+  comments: "a@evil (<ceo@bank>)" showed ceo@bank.
+- CWMIMEUtility: messages inside messages at most 32 deep (60000 used all
+  the memory).
+- CWIMAPCacheManager: records of the cache are checked for their length
+  (a field over 64 KB was read into the next one).
+- CWTCPConnection, CWIMAPStore, CWSMTP: what the server sent before TLS
+  starts closes the connection (STARTTLS injection: it was read as if
+  encrypted, and the store was freed while in use); errors of TLS close
+  the connection; IMAP literals are checked against the data; a server
+  answer that cannot be read closes the connection, not the program;
+  answers over 256 MB close it.
+- CWSMTP: a CR alone in the message is made a line end (SMTP smuggling).
+- CWIMAPStore, CWIMAPFolder: folder names in commands with \ and "
+  escaped, CR and LF taken out (-imapMailboxString).

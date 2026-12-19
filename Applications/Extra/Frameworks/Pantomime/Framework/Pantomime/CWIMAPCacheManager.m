@@ -184,14 +184,29 @@ static unsigned short version = 1;
         }
       //NSLog(@"i = %d, len = %d", i, record_length);
 
+      // NEXTSPACE-J: a record is checked against its length (a header
+      // longer than 65535 bytes had its length cut to 16 bits when written:
+      // the next lengths came from the header and the reads went past r).
+      // 20: the length and the four numbers; 14: the seven lengths.
+      if (record_length < 20 + 14 || record_length > 16 * 1024 * 1024)
+        {
+          NSLog(@"CWIMAPCacheManager: a broken record (%u bytes), the cache is not read further", record_length);
+          break;
+        }
+
       r = (unsigned char *)malloc(record_length-4);
 
-      if (r == NULL)	// may be in case len was 4
+      if (r == NULL)
 	{
-	  continue;
+	  break;
 	}
       
-      if (read(_fd, r, record_length-4) < 0) { NSLog(@"read failed"); abort(); }
+      if (read(_fd, r, record_length-4) != (ssize_t)(record_length-4))
+        {
+          NSLog(@"CWIMAPCacheManager: the cache ends in a record");
+          free(r);
+          break;
+        }
       
       cr.flags = read_uint32_memory(r);  // FASTER and _RIGHT_ since we can't call -setFlags: on CWIMAPMessage
       cr.date = read_uint32_memory(r+4);
@@ -199,26 +214,27 @@ static unsigned short version = 1;
       cr.size = read_uint32_memory(r+12);
       tot = 16;
 
-      
-      cr.from = read_data_memory(r+tot, &len);
-      tot += len+2;
-     
-      cr.in_reply_to = read_data_memory(r+tot, &len);
-      tot += len+2;
-      
-      cr.message_id = read_data_memory(r+tot, &len);
-      tot += len+2;
+      {
+        NSData **fields[7] = { &cr.from, &cr.in_reply_to, &cr.message_id, &cr.references,
+                               &cr.subject, &cr.to, &cr.cc };
+        unsigned int k, avail = record_length - 4;
+        BOOL broken = NO;
 
-      cr.references = read_data_memory(r+tot, &len);
-      tot += len+2;
-
-      cr.subject = read_data_memory(r+tot, &len);
-      tot += len+2;
-      
-      cr.to = read_data_memory(r+tot, &len);
-      tot += len+2;
-
-      cr.cc = read_data_memory(r+tot, &len);
+        for (k = 0; k < 7; k++)
+          {
+            if (tot + 2 > avail) { broken = YES; break; }
+            len = (uint16_t)((r[tot] << 8) | r[tot+1]);
+            if (tot + 2 + len > avail) { broken = YES; break; }
+            *fields[k] = read_data_memory(r+tot, &len);
+            tot += len+2;
+          }
+        if (broken)
+          {
+            NSLog(@"CWIMAPCacheManager: a broken record, the cache is not read further");
+            free(r);
+            break;
+          }
+      }
 
       // zero unused fields
       cr.position = 0;
@@ -339,13 +355,13 @@ static unsigned short version = 1;
   // first five fields, which is 20 bytes long and is added
   // at the very end)
   len = 0;
-  len += (unsigned int)[theRecord->from length]+2;
-  len += (unsigned int)[theRecord->in_reply_to length]+2;
-  len += (unsigned int)[theRecord->message_id length]+2;
-  len += (unsigned int)[theRecord->references length]+2;
-  len += (unsigned int)[theRecord->subject length]+2;
-  len += (unsigned int)[theRecord->to length]+2;
-  len += (unsigned int)[theRecord->cc length]+22;
+  len += (unsigned int)MIN([theRecord->from length], 0xFFFF)+2;
+  len += (unsigned int)MIN([theRecord->in_reply_to length], 0xFFFF)+2;
+  len += (unsigned int)MIN([theRecord->message_id length], 0xFFFF)+2;
+  len += (unsigned int)MIN([theRecord->references length], 0xFFFF)+2;
+  len += (unsigned int)MIN([theRecord->subject length], 0xFFFF)+2;
+  len += (unsigned int)MIN([theRecord->to length], 0xFFFF)+2;
+  len += (unsigned int)MIN([theRecord->cc length], 0xFFFF)+22;   // (NEXTSPACE-J: as write_data writes them)
   write_uint32(_fd, len);
   
   // We write the flags, date, position and the size of the message.

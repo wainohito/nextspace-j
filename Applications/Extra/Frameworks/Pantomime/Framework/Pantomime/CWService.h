@@ -55,7 +55,10 @@ static inline NSData *split_lines(NSMutableData *theMutableData)
   end = bytes = (char *)[theMutableData mutableBytes];
   count = [theMutableData length];
 
-  for (i = 0; i < count; i++)
+  // NEXTSPACE-J: from the second byte: it read bytes[-1] for a line
+  // starting with "\n" (a length of -1 if that byte was '\r')
+  if (count > 0) end++;
+  for (i = 1; i < count; i++)
     {
       if (*end == '\n' && *(end-1) == '\r')
 	{
