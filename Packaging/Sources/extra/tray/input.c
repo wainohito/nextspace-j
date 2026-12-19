@@ -7,13 +7,14 @@
  * the GTK module) tell their state with datagrams on
  * /tmp/nbime-<uid>/menu.sock:
  *   STATE <TAB> pid <TAB> enabled <TAB> active <TAB> name [<TAB> engine]
- * and take requests on /tmp/nbime-<uid>/gnustep-<pid>.sock or
- * gtk-<pid>.sock:  ENABLE <TAB> 0|1,  QUERY.
+ * and take requests on /tmp/nbime-<uid>/gnustep-<pid>.sock, gtk-<pid>.sock
+ * or qt-<pid>.sock:  ENABLE <TAB> 0|1,  QUERY.
  * The engine is the Engine setting (defaults domain
  * org.nextbsd.NBInputMethod), which every input method reads again. */
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
+#include <errno.h>
 #include <unistd.h>
 
 #include <glib-unix.h>
@@ -133,10 +134,10 @@ static gboolean on_size(GtkStatusIcon *icon, int size, gpointer u)
 
 static gboolean send_to(int pid, const char *msg)
 {
-  static const char *kinds[] = {"gnustep", "gtk"};
+  static const char *kinds[] = {"gnustep", "gtk", "qt"};
   int fd = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0);
   gboolean sent = FALSE;
-  for (int i = 0; i < 2 && fd >= 0 && !sent; i++) {
+  for (int i = 0; i < 3 && fd >= 0 && !sent; i++) {
     struct sockaddr_un sa = {.sun_family = AF_UNIX};
     snprintf(sa.sun_path, sizeof sa.sun_path, "%s/%s-%d.sock", in.dir, kinds[i], pid);
     sent = sendto(fd, msg, strlen(msg), 0, (struct sockaddr *)&sa, sizeof sa) >= 0;
@@ -171,6 +172,28 @@ static gboolean on_state(gint fd, GIOCondition cond, gpointer u)
   return G_SOURCE_CONTINUE;
 }
 
+/* The tray started after the applications: the one in front tells its
+ * state again. A socket no one reads is an application gone. */
+static void query_all(void)
+{
+  GDir *d = g_dir_open(in.dir, 0, NULL);
+  int fd = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+  const char *name;
+  while (d && fd >= 0 && (name = g_dir_read_name(d))) {
+    if (!g_str_has_suffix(name, ".sock") || strcmp(name, "menu.sock") == 0
+        || !(g_str_has_prefix(name, "gnustep-") || g_str_has_prefix(name, "gtk-") || g_str_has_prefix(name, "qt-")))
+      continue;
+    struct sockaddr_un sa = {.sun_family = AF_UNIX};
+    snprintf(sa.sun_path, sizeof sa.sun_path, "%s/%s", in.dir, name);
+    if (sendto(fd, "QUERY", 5, 0, (struct sockaddr *)&sa, sizeof sa) < 0 && errno == ECONNREFUSED)
+      unlink(sa.sun_path);
+  }
+  if (fd >= 0)
+    close(fd);
+  if (d)
+    g_dir_close(d);
+}
+
 static void listen_states(void)
 {
   in.dir = g_strdup_printf("/tmp/nbime-%u", (unsigned)getuid());
@@ -186,6 +209,7 @@ static void listen_states(void)
   else if (fd >= 0)
     close(fd);
   g_free(path);
+  query_all();
 }
 
 /* --- actions */
