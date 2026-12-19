@@ -92,13 +92,39 @@ static NSRect visibleScreen(void)
   [[NSColor colorWithCalibratedWhite:0.333 alpha:1.0] set];
   NSRectFill(NSMakeRect(0, 0, NSWidth(b), 1));
 
-  NSString *mark = _level == MLSafetyDanger ? @"\u26A0 " : _level == MLSafetyWarning ? @"\u26A0 "
-                 : _level == MLSafetyGood ? @"\u2714 " : @"";
   NSFont *font = _level >= MLSafetyWarning ? [NSFont boldSystemFontOfSize:12] : [NSFont systemFontOfSize:12];
   NSDictionary *a = @{NSFontAttributeName: font, NSForegroundColorAttributeName: fg};
-  NSString *s = [mark stringByAppendingString:_text ?: @""];
+  NSString *s = _text ?: @"";
   NSSize sz = [s sizeWithAttributes:a];
-  [s drawInRect:NSMakeRect(8, floor((NSHeight(b) - sz.height) / 2), NSWidth(b) - 16, sz.height)
+  CGFloat x = 8, h = NSHeight(b);
+  // the mark drawn with lines (not a letter: fonts lack ⚠ and ✔)
+  if (_level >= MLSafetyWarning || _level == MLSafetyGood) {
+    CGFloat d = MIN(h - 8, 16), y0 = floor((h - d) / 2);
+    NSBezierPath *p = [NSBezierPath bezierPath];
+    if (_level == MLSafetyGood) {
+      [p moveToPoint:NSMakePoint(x + d * 0.10, y0 + d * 0.50)];
+      [p lineToPoint:NSMakePoint(x + d * 0.40, y0 + d * 0.15)];
+      [p lineToPoint:NSMakePoint(x + d * 0.92, y0 + d * 0.88)];
+      [p setLineWidth:2.2];
+      [p setLineCapStyle:NSRoundLineCapStyle];
+      [p setLineJoinStyle:NSRoundLineJoinStyle];
+      [[NSColor colorWithCalibratedRed:0.05 green:0.40 blue:0.05 alpha:1] set];
+      [p stroke];
+    } else {
+      [p moveToPoint:NSMakePoint(x, y0)];
+      [p lineToPoint:NSMakePoint(x + d, y0)];
+      [p lineToPoint:NSMakePoint(x + d / 2, y0 + d)];
+      [p closePath];
+      [(_level == MLSafetyDanger ? [NSColor whiteColor] : [NSColor blackColor]) set];
+      [p fill];
+      NSColor *ink = _level == MLSafetyDanger ? bg : [NSColor colorWithCalibratedRed:1.0 green:0.84 blue:0.30 alpha:1.0];
+      [ink set];
+      NSRectFill(NSMakeRect(x + d / 2 - 1, y0 + d * 0.38, 2, d * 0.36));
+      NSRectFill(NSMakeRect(x + d / 2 - 1, y0 + d * 0.14, 2, 2));
+    }
+    x += d + 6;
+  }
+  [s drawInRect:NSMakeRect(x, floor((h - sz.height) / 2), NSWidth(b) - x - 8, sz.height)
  withAttributes:a];
 }
 
@@ -693,7 +719,8 @@ static NSString *addressLine(NSString *name, NSString *address)
                    : f.level == MLSafetyWarning ? [NSColor colorWithCalibratedRed:0.60 green:0.40 blue:0.0 alpha:1]
                    : f.level == MLSafetyGood ? [NSColor colorWithCalibratedRed:0.10 green:0.45 blue:0.10 alpha:1]
                    : [NSColor darkGrayColor];
-        NSString *mark = f.level >= MLSafetyWarning ? @"\u26A0 " : f.level == MLSafetyGood ? @"\u2714 " : @"\u2022 ";
+        // marks of the Japanese fonts (JIS X 0208): ▲ ◎ ・
+        NSString *mark = f.level >= MLSafetyWarning ? @"\u25B2 " : f.level == MLSafetyGood ? @"\u25CE " : @"\u30FB ";
         appendText(s, [mark stringByAppendingFormat:@"%@\n", f.text],
                    @{NSFontAttributeName: f.level >= MLSafetyWarning ? bold : font,
                      NSForegroundColorAttributeName: c});
@@ -759,6 +786,7 @@ static NSString *addressLine(NSString *name, NSString *address)
     }
   }
   _shownLinks = links;
+  [MLHTML useFallbackFonts:s];
   [[_text textStorage] setAttributedString:s];
   [_text scrollRangeToVisible:NSMakeRange(0, 0)];
 

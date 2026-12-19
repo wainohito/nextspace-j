@@ -345,8 +345,8 @@ static NSString *firstLabel(NSString *domain)
   }
 
   // --- words ---
-  NSString *text = [[NSString stringWithFormat:@"%@\n%@\n%@", m.subject ?: @"", m.plainText ?: @"",
-                      m.html ?: @""] lowercaseString];
+  NSString *text = [[MLMessage visibleText:[NSString stringWithFormat:@"%@\n%@\n%@", m.subject ?: @"",
+                      m.plainText ?: @"", m.html ?: @""]] lowercaseString];
   NSArray *urgent = @[@"停止", @"凍結", @"利用制限", @"ロック", @"至急", @"緊急", @"24時間以内",
                       @"48時間以内", @"本日中", @"本人確認", @"確認しない場合", @"永久に", @"削除されます",
                       @"パスワード", @"クレジットカード", @"カード情報", @"暗証番号", @"セキュリティコード",

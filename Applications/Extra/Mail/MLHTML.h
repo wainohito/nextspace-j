@@ -24,6 +24,10 @@
                               links: (NSMutableArray *)links
                        remoteImages: (NSUInteger *)remoteImages;
 
+/** Letters the font of text has no picture for (✔, ➔, emoji with a
+    Japanese font) in a font that has one, so they don't show as "?". */
++ (void) useFallbackFonts: (NSMutableAttributedString *)text;
+
 /** The host of a URL (unicode for punycode), or nil. */
 + (NSString *) hostOfURL: (NSString *)url;
 

@@ -18,6 +18,7 @@
 {
   NSArray *_fields;    // @[name (lower case), value] in order
   NSMutableString *_plain;
+  NSString *_visiblePlain;
   NSMutableString *_htmlText;
   NSMutableArray *_attachments;
 }
@@ -205,7 +206,61 @@ static NSString *textOfPart(CWPart *p)
   return self;
 }
 
-- (NSString *) plainText { return [_plain length] ? _plain : nil; }
+- (NSString *) plainText
+{
+  if ([_plain length] == 0) return nil;
+  if (_visiblePlain == nil) _visiblePlain = [MLMessage visibleText:_plain];
+  return _visiblePlain;
+}
+
+// letters that show nothing (or "?" when the font has no picture for them)
+static BOOL invisible(unichar c)
+{
+  return c == 0x00AD || c == 0x034F || c == 0x061C || c == 0x115F || c == 0x1160 || c == 0x17B4 ||
+         c == 0x17B5 || c == 0x180E || (c >= 0x200B && c <= 0x200F) || (c >= 0x202A && c <= 0x202E) ||
+         (c >= 0x2060 && c <= 0x206F) || c == 0x3164 || c == 0xFEFF || c == 0xFFA0 ||
+         (c >= 0xFE00 && c <= 0xFE0F);
+}
+
+static BOOL oddSpace(unichar c)
+{
+  return c == 0x00A0 || (c >= 0x2000 && c <= 0x200A) || c == 0x202F || c == 0x205F;
+}
+
++ (void) makeVisible: (NSMutableAttributedString *)text
+{
+  NSMutableString *s = [text mutableString];
+  for (NSInteger i = (NSInteger)[s length] - 1; i >= 0; i--) {
+    unichar c = [s characterAtIndex:i];
+    if (invisible(c)) [s deleteCharactersInRange:NSMakeRange(i, 1)];
+    else if (oddSpace(c)) [s replaceCharactersInRange:NSMakeRange(i, 1) withString:@" "];
+  }
+  // blanks at the ends of lines, then at most one empty line
+  NSUInteger i = 0;
+  while (i < [s length]) {
+    NSRange nl = [s rangeOfString:@"\n" options:0 range:NSMakeRange(i, [s length] - i)];
+    NSUInteger end = nl.location == NSNotFound ? [s length] : nl.location;
+    NSUInteger b = end;
+    while (b > i && ([s characterAtIndex:b - 1] == ' ' || [s characterAtIndex:b - 1] == '\t')) b--;
+    if (b < end) {
+      [s deleteCharactersInRange:NSMakeRange(b, end - b)];
+      end = b;
+    }
+    i = end + 1;
+  }
+  NSRange r;
+  while ((r = [s rangeOfString:@"\n\n\n"]).location != NSNotFound) {
+    [s deleteCharactersInRange:NSMakeRange(r.location, 1)];
+  }
+}
+
++ (NSString *) visibleText: (NSString *)text
+{
+  if (text == nil) return nil;
+  NSMutableAttributedString *a = [[NSMutableAttributedString alloc] initWithString:text];
+  [self makeVisible:a];
+  return [a string];
+}
 - (NSString *) html { return [_htmlText length] ? _htmlText : nil; }
 - (NSArray *) attachments { return _attachments; }
 

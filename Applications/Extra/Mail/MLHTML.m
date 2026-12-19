@@ -6,6 +6,7 @@
 */
 
 #import "MLHTML.h"
+#import "MLMessage.h"
 #include <libxml/HTMLparser.h>
 #include <libxml/tree.h>
 
@@ -219,6 +220,22 @@ static NSString *attr(xmlNode *n, const char *name)
       headings = [NSSet setWithObjects:@"h1", @"h2", @"h3", @"h4", @"h5", @"h6", nil];
     }
     if ([skip containsObject:tag]) continue;
+    // hidden (the preview text of mail lists, or text hidden from the reader)
+    xmlChar *st = xmlGetProp(n, (const xmlChar *)"style");
+    if (st) {
+      NSString *style = [[[NSString stringWithUTF8String:(const char *)st] lowercaseString]
+                          stringByReplacingOccurrencesOfString:@" " withString:@""];
+      xmlFree(st);
+      if ([style rangeOfString:@"display:none"].location != NSNotFound ||
+          [style rangeOfString:@"visibility:hidden"].location != NSNotFound ||
+          [style rangeOfString:@"mso-hide:all"].location != NSNotFound)
+        continue;
+    }
+    xmlChar *hid = xmlGetProp(n, (const xmlChar *)"hidden");
+    if (hid) {
+      xmlFree(hid);
+      continue;
+    }
 
     if ([tag isEqualToString:@"br"]) {
       [self newline];
@@ -387,12 +404,66 @@ static NSString *attr(xmlNode *n, const char *name)
     if (root) [w walk:root];
     xmlFreeDoc(doc);
   }
+  [MLMessage makeVisible:w->out];
   // no empty lines at the end
   while ([[w->out string] hasSuffix:@"\n\n"]) {
     [w->out deleteCharactersInRange:NSMakeRange([w->out length] - 1, 1)];
   }
   if (remoteImages) *remoteImages = w->images;
   return w->out;
+}
+
+static NSCharacterSet *coverageOf(NSFont *f)
+{
+  static NSMutableDictionary *cache;
+  if (cache == nil) cache = [NSMutableDictionary dictionary];
+  NSString *name = [f fontName];
+  if (name == nil) return nil;
+  id c = [cache objectForKey:name];
+  if (c == nil) {
+    c = [f coveredCharacterSet] ?: (id)[NSNull null];
+    [cache setObject:c forKey:name];
+  }
+  return c == [NSNull null] ? nil : c;
+}
+
++ (void) useFallbackFonts: (NSMutableAttributedString *)text
+{
+  static NSArray *fallbacks;
+  if (fallbacks == nil) fallbacks = @[@"DejaVuSans", @"VL-PGothic-Regular", @"DejaVuSansMono"];
+  NSString *s = [text string];
+  NSUInteger n = [s length];
+  [text beginEditing];
+  for (NSUInteger i = 0; i < n; ) {
+    unichar c = [s characterAtIndex:i];
+    NSUInteger len = 1;
+    UTF32Char cp = c;
+    if (c >= 0xD800 && c <= 0xDBFF && i + 1 < n) {
+      unichar lo = [s characterAtIndex:i + 1];
+      if (lo >= 0xDC00 && lo <= 0xDFFF) {
+        cp = 0x10000 + (((UTF32Char)c - 0xD800) << 10) + (lo - 0xDC00);
+        len = 2;
+      }
+    }
+    if (cp < 0x80 || cp == '\n') {
+      i += len;
+      continue;
+    }
+    NSFont *f = [text attribute:NSFontAttributeName atIndex:i effectiveRange:NULL] ?: [NSFont userFontOfSize:0];
+    NSCharacterSet *has = coverageOf(f);
+    if (has && ![has longCharacterIsMember:cp]) {
+      for (NSString *name in fallbacks) {
+        NSFont *g = [NSFont fontWithName:name size:[f pointSize]];
+        NSCharacterSet *gc = g ? coverageOf(g) : nil;
+        if (gc && [gc longCharacterIsMember:cp]) {
+          [text addAttribute:NSFontAttributeName value:g range:NSMakeRange(i, len)];
+          break;
+        }
+      }
+    }
+    i += len;
+  }
+  [text endEditing];
 }
 
 @end

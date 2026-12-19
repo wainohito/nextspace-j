@@ -41,6 +41,14 @@
 /** RFC 2047 encoded words of a header value decoded. */
 + (NSString *) decodedHeader: (NSString *)value;
 
+/** text without the letters that show nothing (zero-width, joiners, soft
+    hyphens: the padding of mail previews, or tricks to split words) and
+    with odd spaces as spaces; no lines of blanks only. */
++ (NSString *) visibleText: (NSString *)text;
+
+/** The same, in place. */
++ (void) makeVisible: (NSMutableAttributedString *)text;
+
 /** The domain of an address (lower case), or nil. */
 + (NSString *) domainOfAddress: (NSString *)address;
 
