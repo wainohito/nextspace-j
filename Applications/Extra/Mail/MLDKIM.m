@@ -334,7 +334,7 @@ static NSString *b64String(const unsigned char *b, NSUInteger n)
 // --- verifying ---------------------------------------------------------------
 
 static MLDKIMResult *verifyOne(MLField *sigField, NSArray *fields, NSData *body,
-                               NSMutableDictionary *keyCache)
+                               NSMutableDictionary *keyCache, NSDate *arrived)
 {
   MLDKIMResult *res = [MLDKIMResult new];
   NSString *value;
@@ -355,6 +355,25 @@ static MLDKIMResult *verifyOne(MLField *sigField, NSArray *fields, NSData *body,
   if (![[tags objectForKey:@"v"] isEqualToString:@"1"] || res.domain == nil || res.selector == nil ||
       res.algorithm == nil || [tags objectForKey:@"b"] == nil || [tags objectForKey:@"bh"] == nil ||
       [tags objectForKey:@"h"] == nil) {
+    res.reason = @"bad signature header";
+    return res;
+  }
+
+  // the signature's times (t= when signed, x= until when): numbers, x
+  // after t (RFC 6376 3.5)
+  long long signedAt = -1, expires = -1;
+  for (NSString *k in @[@"t", @"x"]) {
+    NSString *v = [[tags objectForKey:k] stringByTrimmingCharactersInSet:
+                     [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (v == nil) continue;
+    if ([v length] == 0 || [v length] > 12 ||
+        [v rangeOfCharacterFromSet:[[NSCharacterSet decimalDigitCharacterSet] invertedSet]].location != NSNotFound) {
+      res.reason = @"bad signature header";
+      return res;
+    }
+    if ([k isEqualToString:@"t"]) signedAt = [v longLongValue]; else expires = [v longLongValue];
+  }
+  if (signedAt >= 0 && expires >= 0 && expires < signedAt) {
     res.reason = @"bad signature header";
     return res;
   }
@@ -505,6 +524,11 @@ static MLDKIMResult *verifyOne(MLField *sigField, NSArray *fields, NSData *body,
     // RFC 8301: rsa-sha1 is not to be taken as valid (it can be forged)
     res.status = MLDKIMPermError;
     res.reason = @"weak hash (SHA-1)";
+  } else if (ok && expires >= 0 && arrived != nil && [arrived timeIntervalSince1970] > (double)expires) {
+    // a good signature, but sent again after its time (the server's clock)
+    res.status = MLDKIMPermError;
+    res.reason = @"signature expired";
+    res.expired = YES;
   } else if (ok) {
     res.status = MLDKIMPass;
     res.reason = nil;
@@ -519,6 +543,11 @@ static MLDKIMResult *verifyOne(MLField *sigField, NSArray *fields, NSData *body,
 
 + (NSArray *) verifyMessage: (NSData *)raw
 {
+  return [self verifyMessage:raw arrived:nil];
+}
+
++ (NSArray *) verifyMessage: (NSData *)raw arrived: (NSDate *)arrived
+{
   NSData *body = nil;
   NSArray *fields = splitHeader(withCRLF(raw), &body);
   NSMutableArray *results = [NSMutableArray array];
@@ -526,7 +555,7 @@ static MLDKIMResult *verifyOne(MLField *sigField, NSArray *fields, NSData *body,
 
   for (MLField *f in fields) {
     if ([f.name isEqualToString:@"dkim-signature"] && [results count] < 5) {
-      [results addObject:verifyOne(f, fields, body, keyCache)];
+      [results addObject:verifyOne(f, fields, body, keyCache, arrived)];
     }
   }
   return results;

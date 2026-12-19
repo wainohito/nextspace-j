@@ -199,3 +199,4 @@
 "The subject is not covered by the signature of %@: it may have been changed on the way." = "The subject is not covered by the signature of %@: it may have been changed on the way.";
 "The results of the checks (%@) were not written by the receiving server: not used." = "The results of the checks (%@) were not written by the receiving server: not used.";
 "Mail does not open this kind of link:\n%@" = "Mail does not open this kind of link:\n%@";
+"The signature of %@ (DKIM) had expired when the message arrived: it may be an old message sent again." = "The signature of %@ (DKIM) had expired when the message arrived: it may be an old message sent again.";

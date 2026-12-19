@@ -738,7 +738,10 @@ static NSString *sizeString(NSUInteger n)
   if ([_reports objectForKey:key] == nil && ![_verifying containsObject:key]) {
     [_verifying addObject:key];
     // DKIM looks keys up in the DNS: not on the main thread
-    [self performSelectorInBackground:@selector(verifyInBackground:) withObject:@[key, raw]];
+    // with when the server received it (the time of the signature is
+    // checked by the server's clock: this computer's may be wrong)
+    [self performSelectorInBackground:@selector(verifyInBackground:)
+                           withObject:@[key, raw, [message internalDate] ?: [NSNull null]]];
   }
   [self updateButtons];
 }
@@ -746,7 +749,9 @@ static NSString *sizeString(NSUInteger n)
 - (void) verifyInBackground: (NSArray *)args
 {
   @autoreleasepool {
-    NSArray *results = [MLDKIM verifyMessage:[args objectAtIndex:1]];
+    id arrived = [args objectAtIndex:2];
+    NSArray *results = [MLDKIM verifyMessage:[args objectAtIndex:1]
+                                     arrived:[arrived isKindOfClass:[NSDate class]] ? arrived : nil];
     [self performSelectorOnMainThread:@selector(verified:)
                            withObject:@[[args objectAtIndex:0], results ?: @[]]
                         waitUntilDone:NO];

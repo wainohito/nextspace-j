@@ -254,6 +254,9 @@ static NSString *firstLabel(NSString *domain)
         _(@"Signed by %@ (DKIM), not by the sender's domain (a mailing service, perhaps)."), other.domain]);
   } else if (temp != nil) {
     add(MLSafetyInfo, _(@"The signature (DKIM) could not be checked now: the key could not be looked up."));
+  } else if (perm != nil && perm.expired) {
+    add(MLSafetyWarning, [NSString stringWithFormat:
+        _(@"The signature of %@ (DKIM) had expired when the message arrived: it may be an old message sent again."), perm.domain]);
   } else if (perm != nil) {
     add(MLSafetyWarning, [NSString stringWithFormat:_(@"The signature of %@ (DKIM) cannot be checked."), perm.domain]);
   } else if (brandDomains != nil && brandName == nil) {

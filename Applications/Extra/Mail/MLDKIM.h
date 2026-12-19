@@ -21,6 +21,7 @@ typedef NS_ENUM(NSInteger, MLDKIMStatus) {
 @property (nonatomic, copy) NSString *reason;     // why it isn't a pass (English key)
 @property (nonatomic) BOOL partial;               // a pass for only the start of the body (l=)
 @property (nonatomic) BOOL subjectUnsigned;       // a pass that does not cover the Subject
+@property (nonatomic) BOOL expired;               // a good signature, but its time (x=) was over when it arrived
 @end
 
 @interface MLDKIM : NSObject
@@ -29,6 +30,12 @@ typedef NS_ENUM(NSInteger, MLDKIMStatus) {
     most five; empty if it isn't signed. Looks the keys up in the DNS,
     so call it off the main thread. */
 + (NSArray *) verifyMessage: (NSData *)raw;
+
+/** The same, and a signature whose time (x=) was over at arrived (when
+    the server received the message: the server's clock, not this
+    computer's, which may be wrong) is not a pass. arrived nil: not
+    checked. */
++ (NSArray *) verifyMessage: (NSData *)raw arrived: (NSDate *)arrived;
 
 /** YES if a signature of domain vouches for the From address's domain
     (the same organizational domain). */
