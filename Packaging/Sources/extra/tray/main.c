@@ -1,7 +1,7 @@
 /* nextspace-tray: the NEXTSPACE-J tray icons in one small process
  * (instead of one Python interpreter with GTK each).
  *
- *   nextspace-tray [sound] [network] [bluetooth] ...   the modules to run (default: all)
+ *   nextspace-tray [sound] [network] [bluetooth] [input] ...   the modules to run (default: all)
  *
  * One per display: a lock in $XDG_RUNTIME_DIR. */
 #include <errno.h>
@@ -107,13 +107,14 @@ int main(int argc, char **argv)
     return 0;
 
   static const struct { const char *name; void (*start)(void); } modules[] = {
-      {"sound", sound_start}, {"network", network_start}, {"bluetooth", bluetooth_start}, {NULL, NULL}};
+      {"sound", sound_start}, {"network", network_start}, {"bluetooth", bluetooth_start},
+      {"input", input_start}, {NULL, NULL}};
   for (int i = 1; i < argc; i++) {
     int k = 0;
     while (modules[k].name && strcmp(argv[i], modules[k].name) != 0)
       k++;
     if (modules[k].name == NULL) {
-      fprintf(stderr, "usage: %s [sound] [network] [bluetooth]\n", argv[0]);
+      fprintf(stderr, "usage: %s [sound] [network] [bluetooth] [input]\n", argv[0]);
       return 2;
     }
   }

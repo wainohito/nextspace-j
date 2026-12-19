@@ -1,5 +1,5 @@
 /* nextspace-tray: the NEXTSPACE-J tray icons (wmsystemtray) in one process.
- * Each part (network, sound, Bluetooth) is a module with a start function;
+ * Each part (network, sound, Bluetooth, Japanese input) is a module with a start function;
  * they share GTK, the main loop and these helpers. */
 #ifndef NEXTSPACE_TRAY_H
 #define NEXTSPACE_TRAY_H
@@ -25,5 +25,6 @@ GdkPixbuf *draw_icon(int size, void (*draw)(cairo_t *, double, void *), void *da
 void network_start(void);
 void sound_start(void);
 void bluetooth_start(void);
+void input_start(void);   /* Japanese input (NBInputMethod) */
 
 #endif
