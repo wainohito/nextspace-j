@@ -4,6 +4,7 @@
 
 #import "FCDocument.h"
 #import "FCWorksheetView.h"
+#import "MXSeries.h"
 
 /* ---------------------------------------------------------------- formats */
 
@@ -63,6 +64,14 @@ static NSString *grouped(double d, int decimals, BOOL comma)
 /* --------------------------------------------------------------- document */
 
 @interface FCDocument (Private) <NSTableViewDataSource, NSTableViewDelegate>
+@end
+
+/* OK and Cancel of a modal panel */
+@interface FCModal : NSObject
+@end
+@implementation FCModal
+- (void) ok: (id)sender { [NSApp stopModalWithCode:1]; }
+- (void) cancel: (id)sender { [NSApp stopModalWithCode:0]; }
 @end
 
 @implementation FCDocument
@@ -468,21 +477,103 @@ static NSString *cellName(MXCell *cell, FCDocument *d)
   return n;
 }
 
+/* the name of an item put after (before) "at" when "at" is in a series
+   (1月 → 2月, 2026/12/19 → 2026/12/20); nil: none or the name is taken */
+- (NSString *) seriesNameAfter: (MXItem *)at before: (BOOL)before
+{
+  if (!at || [at isGroup]) return nil;
+  NSArray *sib = [([at parent] ? [at parent] : [[at category] root]) children];
+  NSUInteger i = [sib indexOfObjectIdenticalTo:at];
+  MXItem *other = nil;
+  if (!before && i > 0) other = [sib objectAtIndex:i - 1];
+  if (before && i + 1 < [sib count]) other = [sib objectAtIndex:i + 1];
+  if ([other isGroup]) other = nil;
+  /* before: the step from the item after, else one back */
+  NSString *n = MXSeriesName([at name], [other name], other || !before ? 1 : -1);
+  if (!n || [[at category] itemNamed:n] || [sheet categoryNamed:n]) return nil;
+  return n;
+}
+
 - (void) addItemAfter: (BOOL)after
 {
   NSArray *sel = [view selectedItems];
-  MXItem *at = [sel count] ? [sel lastObject] : nil;
+  MXItem *at = [sel count] ? (after ? [sel lastObject] : [sel objectAtIndex:0]) : nil;
   MXCategory *c = at ? [at category] : [view selectedTile];
   if (!c) {
     NSBeep();
     [self showStatus:_(@"Select an item name (or a tile) first")];
     return;
   }
+  NSString *series = [self seriesNameAfter:at before:!after];
   NSString *base = [NSString stringWithFormat:_(@"%@ item"), [c name]];
-  MXItem *n = after ? [c addItemNamed:[self uniqueName:base in:c] after:at]
-                    : [c addItemNamed:[self uniqueName:base in:c] before:at];
+  NSString *name = series ? series : [self uniqueName:base in:c];
+  MXItem *n = after ? [c addItemNamed:name after:at] : [c addItemNamed:name before:at];
   [self changed];
-  [view editItem:n];
+  if (series) {
+    /* the next of a series: selected, so Return again goes on (3月, 4月...) */
+    [view selectItem:n];
+    [self showStatus:[NSString stringWithFormat:_(@"Added %@ (the series goes on with Return; double-click renames)"), name]];
+  } else
+    [view editItem:n];
+}
+
+/* many items in a series at once (Improv's Create Items) */
+- (void) addSeries: (id)sender
+{
+  NSArray *sel = [view selectedItems];
+  MXItem *at = [sel count] ? [sel lastObject] : nil;
+  if (!at || [at isGroup] || ![self seriesNameAfter:at before:NO]) {
+    NSBeep();
+    [self showStatus:_(@"Select an item named in a series (1月, Jan, 月曜日, Q1, 2026, 2026/12/19, 店1...) first")];
+    return;
+  }
+
+  NSPanel *p = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 340, 120)
+                                          styleMask:NSTitledWindowMask backing:NSBackingStoreBuffered defer:NO];
+  [p setTitle:_(@"Add Items in Series")];
+  NSView *v = [p contentView];
+  NSTextField *l = [[NSTextField alloc] initWithFrame:NSMakeRect(12, 78, 316, 22)];
+  [l setStringValue:[NSString stringWithFormat:_(@"Items to add after %@:"), [at name]]];
+  [l setEditable:NO]; [l setBezeled:NO]; [l setDrawsBackground:NO]; [l setSelectable:NO];
+  [v addSubview:l];
+  NSTextField *f = [[NSTextField alloc] initWithFrame:NSMakeRect(12, 48, 80, 24)];
+  [f setIntegerValue:11];
+  [v addSubview:f];
+  static id modal;
+  if (!modal) modal = [[FCModal alloc] init];
+  NSButton *ok = [[NSButton alloc] initWithFrame:NSMakeRect(240, 8, 88, 26)];
+  [ok setTitle:_(@"Add")]; [ok setTarget:modal]; [ok setAction:@selector(ok:)];
+  [ok setKeyEquivalent:@"\r"];
+  [v addSubview:ok];
+  NSButton *cancel = [[NSButton alloc] initWithFrame:NSMakeRect(146, 8, 88, 26)];
+  [cancel setTitle:_(@"Cancel")]; [cancel setTarget:modal]; [cancel setAction:@selector(cancel:)];
+  [v addSubview:cancel];
+  [p setInitialFirstResponder:f];
+  [p center];
+  NSInteger r = [NSApp runModalForWindow:p];
+  NSInteger count = [f integerValue];
+  [p orderOut:nil];
+  if (r != 1) return;
+  if (count < 1 || count > 1000) {
+    NSBeep();
+    [self showStatus:_(@"Give a number from 1 to 1000")];
+    return;
+  }
+
+  MXCategory *c = [at category];
+  MXItem *last = at, *first = nil;
+  NSInteger added = 0;
+  for (NSInteger k = 0; k < count; k++) {
+    NSString *n = [self seriesNameAfter:last before:NO];
+    if (!n) break;           /* round (12月 → 1月 is there): stop */
+    last = [c addItemNamed:n after:last];
+    if (!first) first = last;
+    added++;
+  }
+  [self changed];
+  [view selectItem:last];
+  [self showStatus:[NSString stringWithFormat:_(@"Added %ld items: %@ .. %@"), (long)added,
+                    [first name], [last name]]];
 }
 
 - (void) addItem: (id)sender { [self addItemAfter:YES]; }

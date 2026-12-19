@@ -54,6 +54,7 @@ static NSMenu *submenu(NSMenu *m, NSString *title)
   m = submenu(main, @"Worksheet");
   add(m, @"Add Item", @selector(addItem:), nil);
   add(m, @"Add Item Before", @selector(addItemBefore:), nil);
+  add(m, @"Add Items in Series...", @selector(addSeries:), nil);
   add(m, @"Add Category", @selector(addCategory:), nil);
   add(m, @"Group Items", @selector(groupItems:), @"g");
   add(m, @"Ungroup", @selector(ungroupItems:), @"G");

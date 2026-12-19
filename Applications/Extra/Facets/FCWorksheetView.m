@@ -681,7 +681,7 @@ static void bevel(NSRect r, BOOL raised)
 {
   NSMenu *m = [[NSMenu alloc] initWithTitle:[c name]];
   for (MXItem *i in [c items]) {
-    NSMenuItem *mi = [m addItemWithTitle:[i name] action:@selector(pageChosen:) keyEquivalent:@""];
+    NSMenuItem *mi = (NSMenuItem *)[m addItemWithTitle:[i name] action:@selector(pageChosen:) keyEquivalent:@""];
     [mi setTarget:self];
     [mi setRepresentedObject:i];
     if (i == [doc pageItemOf:c])

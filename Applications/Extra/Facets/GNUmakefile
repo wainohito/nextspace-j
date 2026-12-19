@@ -11,9 +11,10 @@ Facets_OBJC_FILES = \
 	FCDocument.m \
 	FCWorksheetView.m \
 	MXModel.m \
-	MXFormula.m
+	MXFormula.m \
+	MXSeries.m
 
-Facets_HEADER_FILES = FCDocument.h FCWorksheetView.h MXModel.h MXFormula.h
+Facets_HEADER_FILES = FCDocument.h FCWorksheetView.h MXModel.h MXFormula.h MXSeries.h
 
 Facets_RESOURCE_FILES = Facets.tiff FacetsDoc.tiff Examples
 Facets_LANGUAGES = English Japanese
@@ -27,10 +28,12 @@ include $(GNUSTEP_MAKEFILES)/application.make
 TOOL_FLAGS = -fobjc-arc `gnustep-config --objc-flags`
 TOOL_LIBS = `gnustep-config --base-libs`
 
-test: MXModel.m MXFormula.m mxtest.m
+test: MXModel.m MXFormula.m mxtest.m MXSeries.m seriestest.m
 	mkdir -p obj
 	$(CC) $(TOOL_FLAGS) mxtest.m MXModel.m MXFormula.m -o obj/mxtest $(TOOL_LIBS)
 	./obj/mxtest
+	$(CC) $(TOOL_FLAGS) seriestest.m MXSeries.m -o obj/seriestest $(TOOL_LIBS)
+	./obj/seriestest
 
 # the example worksheet: make example
 example: MXModel.m MXFormula.m mkexample.m

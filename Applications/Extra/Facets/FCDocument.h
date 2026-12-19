@@ -60,6 +60,7 @@
 /* actions of the menus (also from the view) */
 - (void) addItem: (id)sender;
 - (void) addItemBefore: (id)sender;
+- (void) addSeries: (id)sender;
 - (void) addCategory: (id)sender;
 - (void) deleteSelection: (id)sender;
 - (void) groupItems: (id)sender;

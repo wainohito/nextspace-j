@@ -1,1 +1,10 @@
 /* English: the keys */
+"Added %@ (the series goes on with Return; double-click renames)" = "Added %@ (the series goes on with Return; double-click renames)";
+"Select an item named in a series (1月, Jan, 月曜日, Q1, 2026, 2026/12/19, 店1...) first" = "Select an item named in a series (1月, Jan, 月曜日, Q1, 2026, 2026/12/19, 店1...) first";
+"Add Items in Series" = "Add Items in Series";
+"Add Items in Series..." = "Add Items in Series...";
+"Items to add after %@:" = "Items to add after %@:";
+"Give a number from 1 to 1000" = "Give a number from 1 to 1000";
+"Added %ld items: %@ .. %@" = "Added %ld items: %@ .. %@";
+"Add" = "Add";
+"Cancel" = "Cancel";

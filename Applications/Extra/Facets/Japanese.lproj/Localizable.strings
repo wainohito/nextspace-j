@@ -76,3 +76,11 @@
 "Hide" = "隠す";
 "Quit" = "終了";
 "Facets Worksheet" = "Facets ワークシート";
+"Added %@ (the series goes on with Return; double-click renames)" = "「%@」を追加しました (Return で続けて追加、ダブルクリックで名前を変更)";
+"Select an item named in a series (1月, Jan, 月曜日, Q1, 2026, 2026/12/19, 店1...) first" = "連続した名前の項目 (1月、Jan、月曜日、Q1、2026、2026/12/19、店1 など) を選んでください";
+"Add Items in Series" = "連続した項目を追加";
+"Add Items in Series..." = "連続した項目を追加...";
+"Items to add after %@:" = "「%@」の後ろに追加する数:";
+"Give a number from 1 to 1000" = "1 から 1000 までの数を入れてください";
+"Added %ld items: %@ .. %@" = "%ld 個の項目を追加しました: %@ 〜 %@";
+"Add" = "追加";
