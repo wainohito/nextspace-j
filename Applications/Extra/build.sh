@@ -39,6 +39,14 @@ make
 install_local
 cd ../..
 
+# Into a staging directory: the applications find the frameworks above
+# there (headers, libraries), not only on the system (Pantomime, new with
+# Mail, was missing where the packages of an older release were installed)
+if [ -n "$DESTDIR" ]; then
+  export AUXILIARY_CPPFLAGS="-I$DESTDIR/Developer/Headers $AUXILIARY_CPPFLAGS"
+  export AUXILIARY_LIB_DIRS="-L$DESTDIR/Library/Libraries $AUXILIARY_LIB_DIRS"
+fi
+
 make
 install_local
 
