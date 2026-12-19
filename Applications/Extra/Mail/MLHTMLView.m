@@ -36,6 +36,9 @@ typedef struct {
 
 static Len noLen(void) { Len l = {0, 0}; return l; }
 
+// the size of the view, for vw and vh (set when a message is read)
+static CGFloat viewportWidth = 600, viewportHeight = 600;
+
 static CGFloat resolve(Len l, CGFloat of)
 {
   if (l.unit == 'p') return l.v;
@@ -60,6 +63,9 @@ static Len parseLen(NSString *s, CGFloat em)
   if ([unit hasPrefix:@"%"]) { l.v = v; l.unit = '%'; }
   else if ([unit hasPrefix:@"em"] || [unit hasPrefix:@"rem"]) { l.v = v * em; l.unit = 'p'; }
   else if ([unit hasPrefix:@"pt"]) { l.v = v * 4.0 / 3.0; l.unit = 'p'; }
+  // (vw and vh were read as px: width:100vw was 100 points wide)
+  else if ([unit hasPrefix:@"vw"]) { l.v = v * viewportWidth / 100.0; l.unit = 'p'; }
+  else if ([unit hasPrefix:@"vh"]) { l.v = v * viewportHeight / 100.0; l.unit = 'p'; }
   else { l.v = v; l.unit = 'p'; }
   if (!isfinite(l.v)) return noLen();
   if (l.unit == 'p') l.v = MAX(-100000, MIN(100000, l.v));
@@ -305,7 +311,7 @@ typedef enum { BoxBlock, BoxText, BoxTable, BoxRow, BoxCell, BoxRule } BoxKind;
   BOOL autoLeft, autoRight;
   CGFloat radius;                // the largest of radii
   CGFloat radii[4];              // top left, top right, bottom right, bottom left
-  Len width, height, maxWidth;
+  Len width, height, maxWidth, minWidth;
   NSTextAlignment align;         // of the text in it; tables in it follow center, right
   int valign;                    // cells: 0 middle, 1 top, 2 bottom
   int colspan;
@@ -348,6 +354,7 @@ typedef enum { BoxBlock, BoxText, BoxTable, BoxRow, BoxCell, BoxRule } BoxKind;
   NSString *href;
   NSTextAlignment align;
   CGFloat lineHeight;
+  CGFloat kern;        // letter-spacing
   int list;            // 0, 1 ul, 2 ol
 }
 @end
@@ -358,7 +365,7 @@ typedef enum { BoxBlock, BoxText, BoxTable, BoxRow, BoxCell, BoxRule } BoxKind;
   MLTextStyle *c = [MLTextStyle new];
   c->size = size; c->bold = bold; c->italic = italic; c->mono = mono;
   c->underline = underline; c->strike = strike; c->pre = pre; c->color = color;
-  c->href = href; c->align = align; c->lineHeight = lineHeight; c->list = list;
+  c->href = href; c->align = align; c->lineHeight = lineHeight; c->kern = kern; c->list = list;
   return c;
 }
 @end
@@ -399,8 +406,9 @@ static NSMutableDictionary *parseDecls(NSString *s)
   return d;
 }
 
-/* The rules of <style> with simple selectors (tag, .class, tag.class,
-   #id); the others, and @media, are left out. */
+/* The rules of <style> whose selectors are made of tags, classes and ids,
+   alone or with descendant and child combinators (".footer a", "td > p");
+   the others (:hover, [attr], +, ~, *) and @media are left out. */
 #define MAX_STYLE_RULES 5000
 #define MAX_STYLE_LENGTH (1024 * 1024)
 
@@ -441,12 +449,126 @@ static void parseStyleSheet(NSString *css, NSMutableArray *rules)
     for (NSString *one in [sel componentsSeparatedByString:@","]) {
       NSString *t = [[one stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] lowercaseString];
       if ([t length] == 0 || [t rangeOfCharacterFromSet:
-            [NSCharacterSet characterSetWithCharactersInString:@" >+~:[*"]].location != NSNotFound) continue;
+            [NSCharacterSet characterSetWithCharactersInString:@"+~:[*"]].location != NSNotFound) continue;
       if ([rules count] >= MAX_STYLE_RULES) return;
       [rules addObject:@[t, decls]];
     }
     i = j + 1;
   }
+}
+
+// --- selectors -------------------------------------------------------------
+
+/* A selector compiled: @[compound, combinator, compound, ...] from the
+   left, a compound @{@"tag": t, @"classes": @[...], @"id": i} (each may be
+   missing), a combinator @" " (descendant) or @">" (child). nil if it is
+   not made of tags, classes and ids. */
+static NSArray *compileSelector(NSString *sel)
+{
+  NSMutableString *t = [[sel lowercaseString] mutableCopy];
+  [t replaceOccurrencesOfString:@">" withString:@" > " options:0 range:NSMakeRange(0, [t length])];
+  NSMutableArray *out = [NSMutableArray array];
+  NSCharacterSet *name = [NSCharacterSet characterSetWithCharactersInString:
+                           @"abcdefghijklmnopqrstuvwxyz0123456789-_"];
+  BOOL child = NO;
+  for (NSString *w in [t componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]) {
+    if ([w length] == 0) continue;
+    if ([w isEqualToString:@">"]) {
+      if ([out count] == 0 || child) return nil;
+      child = YES;
+      continue;
+    }
+    if ([out count]) [out addObject:child ? @">" : @" "];
+    child = NO;
+    NSMutableDictionary *c = [NSMutableDictionary dictionary];
+    NSMutableArray *classes = [NSMutableArray array];
+    NSScanner *sc = [NSScanner scannerWithString:w];
+    [sc setCharactersToBeSkipped:nil];
+    NSString *part = nil;
+    if ([sc scanCharactersFromSet:name intoString:&part]) c[@"tag"] = part;
+    while (![sc isAtEnd]) {
+      unichar k = [w characterAtIndex:[sc scanLocation]];
+      if (k != '.' && k != '#') return nil;
+      [sc setScanLocation:[sc scanLocation] + 1];
+      if (![sc scanCharactersFromSet:name intoString:&part]) return nil;
+      if (k == '.') [classes addObject:part];
+      else if (c[@"id"] == nil) c[@"id"] = part;
+      else return nil;
+    }
+    if ([classes count]) c[@"classes"] = classes;
+    if ([c count] == 0) return nil;
+    [out addObject:c];
+    if ([out count] > 2 * 16) return nil;   // (a long chain: too slow to match)
+  }
+  if ([out count] == 0 || child) return nil;
+  return out;
+}
+
+// CSS specificity: ids, classes, tags
+static NSUInteger specificityOf(NSArray *compiled)
+{
+  NSUInteger s = 0;
+  for (id c in compiled) {
+    if (![c isKindOfClass:[NSDictionary class]]) continue;
+    if (c[@"id"]) s += 10000;
+    s += 100 * [c[@"classes"] count];
+    if (c[@"tag"]) s += 1;
+  }
+  return s;
+}
+
+static BOOL compoundMatches(NSDictionary *c, xmlNode *n)
+{
+  if (n == NULL || n->type != XML_ELEMENT_NODE) return NO;
+  NSString *tag = c[@"tag"];
+  if (tag && xmlStrcasecmp(n->name, (const xmlChar *)[tag UTF8String]) != 0) return NO;
+  NSString *ident = c[@"id"];
+  if (ident) {
+    xmlChar *v = xmlGetProp(n, (const xmlChar *)"id");
+    BOOL ok = v && xmlStrcasecmp(v, (const xmlChar *)[ident UTF8String]) == 0;
+    if (v) xmlFree(v);
+    if (!ok) return NO;
+  }
+  NSArray *classes = c[@"classes"];
+  if ([classes count]) {
+    xmlChar *v = xmlGetProp(n, (const xmlChar *)"class");
+    if (v == NULL) return NO;
+    NSString *s = [[NSString stringWithUTF8String:(const char *)v] lowercaseString];
+    xmlFree(v);
+    NSArray *have = [s componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    for (NSString *k in classes) if (![have containsObject:k]) return NO;
+  }
+  return YES;
+}
+
+static xmlNode *parentElement(xmlNode *n)
+{
+  for (n = n ? n->parent : NULL; n; n = n->parent)
+    if (n->type == XML_ELEMENT_NODE) return n;
+  return NULL;
+}
+
+// whether the compounds 0...last of compiled match n and its ancestors
+// (budget: the compounds tried, "div div div div a" in a deep message
+// would be tried along every path of ancestors)
+static BOOL selectorMatchesIn(NSArray *compiled, NSInteger last, xmlNode *n, NSUInteger *budget)
+{
+  if (*budget == 0) return NO;
+  (*budget)--;
+  if (!compoundMatches(compiled[last], n)) return NO;
+  if (last == 0) return YES;
+  NSString *comb = compiled[last - 1];
+  xmlNode *p = parentElement(n);
+  if ([comb isEqualToString:@">"]) return p && selectorMatchesIn(compiled, last - 2, p, budget);
+  for (; p && *budget; p = parentElement(p))
+    if (selectorMatchesIn(compiled, last - 2, p, budget)) return YES;
+  return NO;
+}
+
+static BOOL selectorMatches(NSArray *compiled, NSInteger last, xmlNode *n)
+{
+  NSUInteger budget = 2000;
+  return selectorMatchesIn(compiled, last, n, &budget);
 }
 
 // --- the builder -----------------------------------------------------------
@@ -619,17 +741,18 @@ static NSString *attr(xmlNode *n, const char *name)
     for (NSString *c in classes) {
       if ([c length] == 0 || ++k > 32) continue;
       [keys addObject:[@".:" stringByAppendingString:c]];
-      [keys addObject:[NSString stringWithFormat:@"tc:%@.%@", tag, c]];
     }
     if ([ident length]) [keys addObject:[@"#:" stringByAppendingString:ident]];
     NSMutableArray *found = [NSMutableArray array];
     for (NSString *key in keys) {
-      NSArray *list = _ruleIndex[key];
-      if (list) [found addObjectsFromArray:list];
+      for (NSArray *rule in _ruleIndex[key])
+        if (selectorMatches(rule[2], [rule[2] count] - 1, n)) [found addObject:rule];
     }
+    // by specificity, then in the order of the style sheet
     if ([found count] > 1) {
       [found sortUsingComparator:^NSComparisonResult(NSArray *a, NSArray *b) {
-        return [a[0] compare:b[0]];
+        NSComparisonResult r = [a[3] compare:b[3]];
+        return r != NSOrderedSame ? r : [a[0] compare:b[0]];
       }];
     }
     NSNumber *last = nil;
@@ -707,6 +830,10 @@ static MLTextStyle *textStyle(MLTextStyle *parent, NSDictionary *d)
     }
   }
   if ((v = [d[@"white-space"] lowercaseString])) ts->pre = [v hasPrefix:@"pre"];
+  if ((v = [d[@"letter-spacing"] lowercaseString])) {
+    CGFloat k = [v isEqualToString:@"normal"] ? 0 : resolve(parseLen(v, ts->size), ts->size);
+    if (isfinite(k) && k > -ts->size / 2 && k < ts->size * 2) ts->kern = k;
+  }
   return ts;
 }
 
@@ -817,6 +944,7 @@ static CGFloat borderWidth(NSString *s, NSColor **color)
   if ((v = d[@"width"])) b->width = parseLen(v, ts->size);
   if ((v = d[@"height"])) b->height = parseLen(v, ts->size);
   if ((v = d[@"max-width"])) b->maxWidth = parseLen(v, ts->size);
+  if ((v = d[@"min-width"])) b->minWidth = parseLen(v, ts->size);
   if ((v = [d[@"vertical-align"] lowercaseString])) b->valign = [v isEqualToString:@"top"] ? 1 : [v isEqualToString:@"bottom"] ? 2 : 0;
   if ((v = d[@"-table-align"])) {
     b->tableAlignSet = YES;
@@ -876,6 +1004,7 @@ static CGFloat borderWidth(NSString *s, NSColor **color)
   if (ts->strike) a[NSStrikethroughStyleAttributeName] = @(NSUnderlineStyleSingle);
   if (ts->href) a[NSLinkAttributeName] = ts->href;
   if (ts->lineHeight > 0) a[@"MLLineHeight"] = @(ts->lineHeight);
+  if (ts->kern != 0) a[NSKernAttributeName] = @(ts->kern);
   return a;
 }
 
@@ -1119,6 +1248,12 @@ static CGFloat borderWidth(NSString *s, NSColor **color)
   [_cells removeAllObjects];
   _rules = [NSMutableArray array];
   _ruleIndex = nil;
+  {
+    NSScrollView *sv = [self enclosingScrollView];
+    NSSize vs = sv ? [sv contentSize] : [self frame].size;
+    if (vs.width > 50) viewportWidth = vs.width;
+    if (vs.height > 50) viewportHeight = vs.height;
+  }
   _remoteLoaded = NO;
   _anchorBox = _focusBox = -1;
   _pending = nil;
@@ -1165,15 +1300,16 @@ static CGFloat borderWidth(NSString *s, NSColor **color)
     _ruleIndex = [NSMutableDictionary dictionary];
     NSUInteger order = 0;
     for (NSArray *rule in _rules) {
-      NSString *sel = rule[0], *key;
-      NSRange dot = [sel rangeOfString:@"."];
-      if ([sel hasPrefix:@"."]) key = [@".:" stringByAppendingString:[sel substringFromIndex:1]];
-      else if ([sel hasPrefix:@"#"]) key = [@"#:" stringByAppendingString:[sel substringFromIndex:1]];
-      else if (dot.location == NSNotFound) key = [@"t:" stringByAppendingString:sel];
-      else key = [@"tc:" stringByAppendingString:sel];
+      // (by the rightmost compound: its id, else its first class, else its tag)
+      NSArray *compiled = compileSelector(rule[0]);
+      if (compiled == nil) continue;
+      NSDictionary *right = [compiled lastObject];
+      NSString *key = right[@"id"] ? [@"#:" stringByAppendingString:right[@"id"]] :
+                      [right[@"classes"] count] ? [@".:" stringByAppendingString:right[@"classes"][0]] :
+                      [@"t:" stringByAppendingString:right[@"tag"]];
       NSMutableArray *list = _ruleIndex[key];
       if (list == nil) _ruleIndex[key] = list = [NSMutableArray array];
-      [list addObject:@[@(order++), rule[1]]];
+      [list addObject:@[@(order++), rule[1], compiled, @(specificityOf(compiled))]];
     }
 
     MLTextStyle *ts = [MLTextStyle new];
@@ -1210,7 +1346,20 @@ static CGFloat borderWidth(NSString *s, NSColor **color)
 
 static CGFloat hsum(CGFloat *e) { return e[1] + e[3]; }
 
+// min-width: the box is at least as wide (over max-width, as in CSS)
 - (void) measure: (MLBox *)b
+{
+  if (b->measured) return;
+  [self measureBox:b];
+  if (b->minWidth.unit == 'p' && b->kind != BoxText) {
+    CGFloat w = b->minWidth.v + (b->kind == BoxCell || b->kind == BoxTable ? 0 :
+                                 hsum(b->pad) + hsum(b->border));
+    b->minW = MAX(b->minW, w);
+    b->maxW = MAX(b->maxW, b->minW);
+  }
+}
+
+- (void) measureBox: (MLBox *)b
 {
   if (b->measured) return;
   b->measured = YES;
@@ -1363,6 +1512,8 @@ static void shift(MLBox *b, CGFloat dy)
   }
   CGFloat mw = resolve(c->maxWidth, avail);
   if (mw >= 0) w = MIN(w, mw + (c->kind == BoxTable ? 0 : extra));
+  CGFloat mnw = resolve(c->minWidth, avail);
+  if (mnw >= 0) w = MAX(w, mnw + (c->kind == BoxTable || c->kind == BoxCell ? 0 : extra));
   return floor(MIN(w, room));
 }
 
