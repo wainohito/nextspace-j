@@ -1,5 +1,6 @@
 #import "NBIMEShared.h"
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/un.h>
 #include <unistd.h>
@@ -50,14 +51,18 @@ saved_settings(void)
   return d ? d : [NSDictionary dictionary];
 }
 
-/* When the settings file was last changed (nil when there is none): a
-   process checks it to see another's change. */
-NSDate *
-NBIMESettingsDate(void)
+/* The settings file's change time in nanoseconds and its inode (a file
+   written atomically is a new one), "" when there is none: a process
+   compares it to see another's change, even one made in the same second. */
+NSString *
+NBIMESettingsStamp(void)
 {
-  return [[[NSFileManager defaultManager]
-	    attributesOfItemAtPath: settings_path() error: NULL]
-	   fileModificationDate];
+  struct stat st;
+  if (stat([settings_path() fileSystemRepresentation], &st) != 0)
+    return @"";
+  return [NSString stringWithFormat: @"%ld.%09ld:%lu",
+		   (long)st.st_mtim.tv_sec, (long)st.st_mtim.tv_nsec,
+		   (unsigned long)st.st_ino];
 }
 
 NSDictionary *

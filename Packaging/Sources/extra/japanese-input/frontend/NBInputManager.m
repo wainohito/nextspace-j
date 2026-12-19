@@ -927,11 +927,11 @@ is_toggle_key(NSString *key, unichar c, BOOL ctrl, BOOL shift, BOOL alt, BOOL cm
   /* Settings that act on each key (punctuation, the space, the toggle
      key): changed by another process (the tray, Preferences), they are
      read again at the next key, not only at the next conversion. */
-  static NSDate *settingsDate;
-  NSDate *d = NBIMESettingsDate();
-  if (d != settingsDate && ![d isEqual: settingsDate])
+  static NSString *settingsStamp;
+  NSString *stamp = NBIMESettingsStamp();
+  if (![stamp isEqual: settingsStamp])
     {
-      settingsDate = d;
+      settingsStamp = [stamp copy];
       [self _followEngineSetting];
     }
   NSUInteger mods = [e modifierFlags];
