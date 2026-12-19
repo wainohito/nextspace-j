@@ -24,6 +24,7 @@
   NSString *_pendingFolder;
   NSMutableSet *_pendingFetches;      // UIDs asked for
   NSArray *_pendingDelete;            // copied to the trash, to delete when the copy is done
+  NSString *_searching;               // -searchBodiesFor:, waiting for the server
   BOOL _tlsStarted, _closing, _failed;
 }
 @end
@@ -215,6 +216,7 @@ static NSString *flatName(NSString *s)
   }
   _messages = @[];
   _folderName = name;
+  _searching = nil;
   [_pendingFetches removeAllObjects];
   [self.delegate imapMessagesChanged:self];
   [self status:[NSString stringWithFormat:_(@"Opening %@..."), [MLIMAP displayNameOfFolder:name]]];
@@ -224,6 +226,38 @@ static NSString *flatName(NSString *s)
   CWIMAPCacheManager *cache = [[CWIMAPCacheManager alloc] initWithPath:path folder:_folder];
   [_folder setCacheManager:cache];
   [cache readAllMessages];
+}
+
+// --- searching ------------------------------------------------------------
+
+- (void) searchBodiesFor: (NSString *)text
+{
+  if (!_connected || _folder == nil || [text length] == 0) {
+    if ([self.delegate respondsToSelector:@selector(imap:found:inBodiesFor:)])
+      [self.delegate imap:self found:nil inBodiesFor:text];
+    return;
+  }
+  _searching = [text copy];
+  [_folder search:text mask:PantomimeContent options:0];
+}
+
+- (void) folderSearchCompleted: (NSNotification *)n
+{
+  NSString *text = [[n userInfo] objectForKey:@"SearchString"];
+  if (_searching == nil || ![text isEqualToString:_searching]) return;   // (an older one)
+  _searching = nil;
+  NSArray *found = [[n userInfo] objectForKey:@"Results"] ?: @[];
+  if ([self.delegate respondsToSelector:@selector(imap:found:inBodiesFor:)])
+    [self.delegate imap:self found:found inBodiesFor:text];
+}
+
+- (void) folderSearchFailed: (NSNotification *)n
+{
+  NSString *text = _searching;
+  if (text == nil) return;
+  _searching = nil;
+  if ([self.delegate respondsToSelector:@selector(imap:found:inBodiesFor:)])
+    [self.delegate imap:self found:nil inBodiesFor:text];
 }
 
 - (void) folderOpenCompleted: (NSNotification *)n

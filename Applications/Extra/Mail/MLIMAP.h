@@ -14,6 +14,10 @@
 - (void) imapFoldersChanged: (MLIMAP *)imap;
 - (void) imapMessagesChanged: (MLIMAP *)imap;
 - (void) imap: (MLIMAP *)imap fetched: (CWIMAPMessage *)message raw: (NSData *)raw;
+@optional
+/** The messages of the open folder with text in their bodies (the server
+    searched them), nil if the server could not. */
+- (void) imap: (MLIMAP *)imap found: (NSArray *)messages inBodiesFor: (NSString *)text;
 @end
 
 @interface MLIMAP : NSObject
@@ -35,6 +39,10 @@
 /** The whole message; -imap:fetched:raw: when it has come (at once if it
     was fetched before). Marks it read. */
 - (void) fetchRaw: (CWIMAPMessage *)message;
+
+/** Asks the server for the messages of the open folder with text in
+    their bodies: -imap:found:inBodiesFor:. */
+- (void) searchBodiesFor: (NSString *)text;
 
 /** Asks the server for new messages. */
 - (void) checkForNewMail;

@@ -45,7 +45,10 @@
 "Drafts" = "下書き";
 "Edit" = "編集";
 "Find" = "検索";
-"Find (sender, subject)" = "検索 (差出人・件名)";
+"Find (sender, subject; Return: text)" = "検索 (差出人・件名・本文)";
+"Searching the text of the messages..." = "本文を検索しています...";
+"The text of the messages could not be searched (not connected?)." = "本文を検索できませんでした (接続していない?)。";
+"In the text: %lu messages with \"%@\"." = "本文に一致: %lu 通 (「%@」)。";
 "Find..." = "検索...";
 "Fonts..." = "フォント...";
 "For Gmail: an app password (16 letters), not your Google password. Turn on 2-Step Verification in your Google account, then make an app password for Mail. The password is kept in ~/Library/Mail, readable by you only." = "Gmail では Google のパスワードではなく、アプリ パスワード (16 文字) を使います。Google アカウントで 2 段階認証を有効にしてから、メール用のアプリ パスワードを作ってください。パスワードは ~/Library/Mail に、本人だけが読める形で保存します。";

@@ -4,6 +4,7 @@
 //   nettest badpass   a wrong password
 //   nettest badhost   a host the certificate isn't for (127.0.0.1)
 //   nettest folder F  opens the folder F (named with " or \\, say)
+//   nettest search W  searches the bodies of INBOX for W
 #import <Foundation/Foundation.h>
 #import "MLAccount.h"
 #import "MLIMAP.h"
@@ -22,6 +23,7 @@
   BOOL done;
   NSUInteger countBefore;
   NSString *folder;   // nettest folder F
+  NSString *search;   // nettest search W
 }
 @end
 
@@ -49,6 +51,10 @@
     return;
   }
   if ([i.messages count] == 0) return;
+  if (search != nil) {
+    if (step == 0) { step = 20; [i searchBodiesFor:search]; }
+    return;
+  }
   if (step == 0 && folder == nil) {
     step = 1;
     for (CWIMAPMessage *m in i.messages)
@@ -103,6 +109,15 @@
   }
 }
 - (void) check { [imap checkForNewMail]; }
+- (void) imap: (MLIMAP *)i found: (NSArray *)messages inBodiesFor: (NSString *)text
+{
+  if (messages == nil) printf("search for [%s] failed\n", [text UTF8String]);
+  else {
+    printf("found %lu for [%s]:\n", (unsigned long)[messages count], [text UTF8String]);
+    for (CWIMAPMessage *m in messages) printf("   %s\n", [[m subject] UTF8String]);
+  }
+  done = YES;
+}
 @end
 
 int main(int argc, char **argv)
@@ -123,6 +138,7 @@ int main(int argc, char **argv)
     [a setPassword:[mode isEqualToString:@"badpass"] ? @"wrong\"pass\\" : @"testpass"];
     t->acct = a;
     if ([mode isEqualToString:@"folder"] && argc > 2) t->folder = [NSString stringWithUTF8String:argv[2]];
+    if ([mode isEqualToString:@"search"] && argc > 2) t->search = [NSString stringWithUTF8String:argv[2]];
     t->imap = [[MLIMAP alloc] initWithAccount:a];
     t->imap.delegate = t;
     [t->imap connectAndOpen:nil];

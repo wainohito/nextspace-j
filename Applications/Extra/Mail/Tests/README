@@ -32,4 +32,5 @@ and the DKIM keys of the samples are found in the file named by
 written by its organization or by the server of the top Received: line). nettest ok | implicit | badpass | badhost: the
 whole round (STARTTLS / TLS for SMTP), a wrong password, a host name the
 certificate is not for (must fail).  nettest folder F opens the folder
-F (a name with " or \, say).
+F (a name with " or \, say).  nettest search W searches the bodies
+of the messages of INBOX for W (Japanese, " or %, say).

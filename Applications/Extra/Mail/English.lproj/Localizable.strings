@@ -45,7 +45,10 @@
 "Drafts" = "Drafts";
 "Edit" = "Edit";
 "Find" = "Find";
-"Find (sender, subject)" = "Find (sender, subject)";
+"Find (sender, subject; Return: text)" = "Find (sender, subject, text)";
+"Searching the text of the messages..." = "Searching the text of the messages...";
+"The text of the messages could not be searched (not connected?)." = "The text of the messages could not be searched (not connected?).";
+"In the text: %lu messages with \"%@\"." = "In the text: %lu messages with \"%@\".";
 "Find..." = "Find...";
 "Fonts..." = "Fonts...";
 "For Gmail: an app password (16 letters), not your Google password. Turn on 2-Step Verification in your Google account, then make an app password for Mail. The password is kept in ~/Library/Mail, readable by you only." = "For Gmail: an app password (16 letters), not your Google password. Turn on 2-Step Verification in your Google account, then make an app password for Mail. The password is kept in ~/Library/Mail, readable by you only.";

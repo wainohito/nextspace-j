@@ -211,6 +211,9 @@ static NSRect visibleScreen(void)
   NSTextField *_note;
   NSTextField *_status;
   NSTextField *_find;
+  NSString *_bodyQuery;        // searched in the bodies by the server (Return)
+  NSSet *_bodyHits;            // keys of the messages found, nil while searching
+  BOOL _bodyByReturn;          // the search was asked with Return: select the first found
   NSDictionary *_buttons;        // MLIcon -> MLToolButton
   NSArray *_rows;                // CWIMAPMessage, newest first
   NSMutableDictionary *_parsed;  // "uid" -> MLMessage
@@ -320,7 +323,7 @@ static NSRect place(CGFloat x, CGFloat y, CGFloat w, CGFloat h)
   [_find setTarget:self];
   [_find setAction:@selector(filterChanged:)];
   [_find setDelegate:(id)self];
-  [[_find cell] setPlaceholderString:_(@"Find (sender, subject)")];
+  [[_find cell] setPlaceholderString:_(@"Find (sender, subject; Return: text)")];
 
   // the list over the message
   NSSplitView *split = [[NSSplitView alloc] initWithFrame:place(0, 0, W, H - 66)];
@@ -529,7 +532,8 @@ static NSRect place(CGFloat x, CGFloat y, CGFloat w, CGFloat h)
   for (CWIMAPMessage *m in [_imap.messages reverseObjectEnumerator]) {
     if ([find length]) {
       NSString *s = [NSString stringWithFormat:@"%@ %@", [[m from] stringValue] ?: @"", [m subject] ?: @""];
-      if ([[s lowercaseString] rangeOfString:find].location == NSNotFound) continue;
+      if ([[s lowercaseString] rangeOfString:find].location == NSNotFound &&
+          ![_bodyHits containsObject:keyOf(m)]) continue;
     }
     [rows addObject:m];
   }
@@ -671,16 +675,88 @@ static NSString *sizeString(NSUInteger n)
 
 - (void) controlTextDidChange: (NSNotification *)n
 {
-  if ([n object] == _find) [self reloadRows];
+  if ([n object] != _find) return;
+  // (the text searched for changed: what the server found is not for it)
+  if (_bodyQuery && ![[_find stringValue] isEqualToString:_bodyQuery]) {
+    _bodyQuery = nil;
+    _bodyHits = nil;
+    [_status setStringValue:@""];
+  }
+  [self reloadRows];
+  // the bodies too, once the typing stops (Japanese: when the input is
+  // committed; Return was needed twice, for the input method and the find)
+  [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(searchBodiesWhenIdle) object:nil];
+  [self performSelector:@selector(searchBodiesWhenIdle) withObject:nil afterDelay:0.6];
 }
 
+- (void) searchBodiesWhenIdle
+{
+  NSText *editor = [_window fieldEditor:NO forObject:_find];
+  if ([editor respondsToSelector:@selector(hasMarkedText)] && [(id)editor hasMarkedText]) {
+    // (still converting: not what will be searched for)
+    [self performSelector:@selector(searchBodiesWhenIdle) withObject:nil afterDelay:0.6];
+    return;
+  }
+  NSString *text = [[_find stringValue] stringByTrimmingCharactersInSet:
+                     [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  if ([text length] < 2) return;                                // (one letter: most of the messages)
+  if (_bodyQuery && [[_find stringValue] isEqualToString:_bodyQuery]) return;   // (asked already)
+  [self searchBodies:text byReturn:NO];
+}
+
+- (void) searchBodies: (NSString *)text byReturn: (BOOL)byReturn
+{
+  _bodyHits = nil;
+  _bodyQuery = [_find stringValue];
+  _bodyByReturn = byReturn;
+  [_status setStringValue:_(@"Searching the text of the messages...")];
+  [_imap searchBodiesFor:text];
+}
+
+// Return in the find field: the senders and subjects at once, the bodies
+// by the server (-imap:found:inBodiesFor:), and the first one selected
 - (void) filterChanged: (id)sender
 {
+  [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(searchBodiesWhenIdle) object:nil];
+  NSString *text = [[_find stringValue] stringByTrimmingCharactersInSet:
+                     [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  if (_bodyQuery && [[_find stringValue] isEqualToString:_bodyQuery]) {
+    // (searched already, when the typing stopped)
+    _bodyByReturn = YES;
+    [self selectFirstFound];
+    return;
+  }
+  _bodyHits = nil;
+  _bodyQuery = nil;
   [self reloadRows];
-  if ([_rows count] > 0) {
+  if ([text length] > 0) [self searchBodies:text byReturn:YES];
+  [self selectFirstFound];
+}
+
+- (void) selectFirstFound
+{
+  if ([_rows count] > 0 && [[_table selectedRowIndexes] count] == 0) {
     [_table selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
     [_window makeFirstResponder:_table];
   }
+}
+
+- (void) imap: (MLIMAP *)imap found: (NSArray *)messages inBodiesFor: (NSString *)text
+{
+  NSString *q = [_bodyQuery stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  if (_bodyQuery == nil || ![q isEqualToString:text]) return;
+  if (messages == nil) {
+    _bodyQuery = nil;
+    [_status setStringValue:_(@"The text of the messages could not be searched (not connected?).")];
+    return;
+  }
+  NSMutableSet *keys = [NSMutableSet set];
+  for (CWIMAPMessage *m in messages) [keys addObject:keyOf(m)];
+  _bodyHits = keys;
+  [self reloadRows];
+  [_status setStringValue:[NSString stringWithFormat:_(@"In the text: %lu messages with \"%@\"."),
+                           (unsigned long)[keys count], text]];
+  if (_bodyByReturn) [self selectFirstFound];
 }
 
 // --- the message -----------------------------------------------------------------
