@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
 #include <map>
 #include <memory>
 #include <string>
@@ -35,9 +36,11 @@
 #include "base/init_mozc.h"
 #include "base/system_util.h"
 #include "base/util.h"
+#include "dictionary/user_dictionary_storage.h"
 #include "engine/engine_factory.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
+#include "protocol/user_dictionary_storage.pb.h"
 #include "session/session_handler.h"
 
 ABSL_FLAG(std::string, engine_name, "mozc",
@@ -75,10 +78,18 @@ class MozcEngine {
   }
 
   // Mozc's learning (user history) to the profile directory.
-  void Sync() {
-    Command c;
-    c.mutable_input()->set_type(Input::SYNC_DATA);
-    handler_.EvalCommand(&c);
+  void Sync() { Eval(Input::SYNC_DATA); }
+
+  // The dictionaries again (the user dictionary written by ApplyUserDict),
+  // before the next request.
+  void Reload() { Eval(Input::RELOAD_AND_WAIT); }
+
+  // Mozc's own learning forgotten (the IME's, learning.plist, is the
+  // client's).
+  void Forget() {
+    Eval(Input::CLEAR_USER_HISTORY);
+    Eval(Input::CLEAR_USER_PREDICTION);
+    Sync();
   }
 
   // One conversion: a session that types `romaji` (or `kana`) and converts.
@@ -244,8 +255,60 @@ class MozcEngine {
   }
 
  private:
+  void Eval(Input::CommandType type) {
+    Command c;
+    c.mutable_input()->set_type(type);
+    handler_.EvalCommand(&c);
+  }
+
   mozc::SessionHandler handler_;
 };
+
+// The user dictionary (PROTOCOL.md USERDICT): ~/Library/NBIME/userdict.tsv,
+// "reading <TAB> word <TAB> kind" (名詞, 人名 or 地名), shared by the
+// engines, is written into this engine's Mozc user dictionary
+// (user_dictionary.db in its profile) as one dictionary of its own; the
+// others there are kept.  Returns the words taken, or -1.
+constexpr absl::string_view kUserDictName = "NBInputMethod";
+
+int ApplyUserDict(const std::string &tsv) {
+  using mozc::user_dictionary::UserDictionary;
+  mozc::UserDictionaryStorage storage;
+  storage.Load().IgnoreError();  // none yet: empty
+  auto &proto = storage.GetProto();
+  uint64_t id = 0;
+  for (int i = 0; i < proto.dictionaries_size(); ++i) {
+    if (proto.dictionaries(i).name() == kUserDictName) {
+      id = proto.dictionaries(i).id();
+      proto.mutable_dictionaries()->DeleteSubrange(i, 1);
+      break;
+    }
+  }
+  UserDictionary *dict = proto.add_dictionaries();
+  dict->set_id(id != 0 ? id : 0x4e42494d45ULL);  // "NBIME"
+  dict->set_name(std::string(kUserDictName));
+  int n = 0;
+  std::ifstream in(tsv);
+  std::string line;
+  while (std::getline(in, line)) {
+    if (!line.empty() && line.back() == '\r') line.pop_back();
+    if (line.empty() || line[0] == '#') continue;
+    std::vector<std::string> f = absl::StrSplit(line, '\t');
+    if (f.size() < 2 || f[0].empty() || f[1].empty()) continue;
+    UserDictionary::Entry *e = dict->add_entries();
+    e->set_key(f[0]);
+    e->set_value(f[1]);
+    const std::string kind = f.size() > 2 ? f[2] : "";
+    e->set_pos(kind == "人名"   ? UserDictionary::PERSONAL_NAME
+               : kind == "地名" ? UserDictionary::PLACE_NAME
+                                : UserDictionary::NOUN);
+    ++n;
+  }
+  if (!storage.Lock()) return -1;
+  const bool saved = storage.Save().ok();
+  storage.UnLock();
+  return saved ? n : -1;
+}
 
 std::string Clean(absl::string_view s) {
   std::string out(s);
@@ -262,14 +325,23 @@ std::string Reply(const std::vector<std::string> &lines) {
 }
 
 std::string Handle(MozcEngine &engine, const std::string &name,
-                   absl::string_view line) {
+                   const std::string &userdict, absl::string_view line) {
   std::vector<absl::string_view> f = absl::StrSplit(line, '\t');
   const absl::string_view cmd = f[0];
   auto field = [&](size_t i) -> absl::string_view {
     return i < f.size() ? f[i] : absl::string_view();
   };
   if (cmd == "PING") return absl::StrCat("OK\t", name, "\n");
-  if (cmd == "USERDICT") return "OK\t0\n";
+  if (cmd == "USERDICT") {
+    const int n = ApplyUserDict(userdict);
+    if (n < 0) return "ERR\tcan't write the user dictionary\n";
+    engine.Reload();
+    return absl::StrCat("OK\t", n, "\n");
+  }
+  if (cmd == "FORGET") {
+    engine.Forget();
+    return "OK\n";
+  }
   if (cmd == "STATUS") return "OK\tzenzai=none\n";
   if (cmd == "CONVERT" || cmd == "CANDIDATES") {
     // CONVERT/CANDIDATES <ctx> <kana> [<romaji>]
@@ -310,8 +382,8 @@ int Listen(const std::string &path) {
 
 // Reads what `client` sent and answers every whole line; false when the
 // client went away.
-bool Serve(MozcEngine &engine, const std::string &name, int client,
-           std::string &buffer) {
+bool Serve(MozcEngine &engine, const std::string &name,
+           const std::string &userdict, int client, std::string &buffer) {
   char chunk[4096];
   const ssize_t n = read(client, chunk, sizeof(chunk));
   if (n <= 0) return false;
@@ -322,7 +394,7 @@ bool Serve(MozcEngine &engine, const std::string &name, int client,
     std::string line = buffer.substr(0, nl);
     buffer.erase(0, nl + 1);
     if (!line.empty() && line.back() == '\r') line.pop_back();
-    const std::string reply = Handle(engine, name, line);
+    const std::string reply = Handle(engine, name, userdict, line);
     if (send(client, reply.data(), reply.size(), MSG_NOSIGNAL) < 0) {
       return false;
     }
@@ -369,6 +441,11 @@ int main(int argc, char **argv) {
     return 1;
   }
   MozcEngine mozc_engine(*std::move(engine));
+  // The user dictionary as it is now (changed while the server was not
+  // running).
+  const std::string userdict =
+      absl::StrCat(mozc::FileUtil::Dirname(profile), "/userdict.tsv");
+  if (ApplyUserDict(userdict) > 0) mozc_engine.Reload();
 
   const int fd = Listen(path);
   if (fd < 0) {
@@ -399,7 +476,7 @@ int main(int argc, char **argv) {
     for (size_t i = 1; i < fds.size(); ++i) {
       if (fds[i].revents == 0) continue;
       if ((fds[i].revents & POLLIN) == 0 ||
-          !Serve(mozc_engine, name, fds[i].fd, buffers[fds[i].fd])) {
+          !Serve(mozc_engine, name, userdict, fds[i].fd, buffers[fds[i].fd])) {
         gone.push_back(fds[i].fd);
       }
       unsaved = true;

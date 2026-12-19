@@ -70,7 +70,20 @@ starts a comment). Servers also read it when they start. azooKey takes
 the words as its dynamic user dictionary (and prefers a conversion that
 has one over Zenzai's choice when Zenzai left it out); anthy puts them in
 its private dictionary, and takes out the ones it put there before
-(listed in `~/Library/NBIME/anthy-userdict.applied`).
+(listed in `~/Library/NBIME/anthy-userdict.applied`). nbime-mozc and
+nbime-mozlumi put them in a dictionary named NBInputMethod of Mozc's
+user dictionary (`user_dictionary.db` in their profile; the kinds become
+名詞, 人名 and 地名), replacing it whole, and reload it: `<n>` is the
+number of words. Preferences (Japanese Input, Words...) writes the file
+and sends USERDICT to both engines.
+
+## FORGET (NEXTSPACE-J)
+
+    FORGET -> OK
+
+Clears the engine's own learning (Mozc: its user history and
+predictions). The IME's learning (`~/Library/NBIME/learning.plist`) is
+the client's: Preferences removes it and sends FORGET to both engines.
 
 ## Errors
 
@@ -97,8 +110,7 @@ differs (Mozc gives letters left in a reading half width).
 One source (server-mozc/), built in each tree. A server answers several
 connections (every app keeps one open). Only the engine chosen runs:
 nbime-start.sh starts it when an app can't reach it, `only ENGINE` when
-the tray switches. STATUS answers `zenzai=none`, USERDICT `OK 0` (not
-yet).
+the tray or Preferences switches. STATUS answers `zenzai=none`.
 
 ## The tray and the applications (NEXTSPACE-J)
 
@@ -114,5 +126,6 @@ The tray, when it starts, sends QUERY to every app socket (the app in
 front answers with STATE) and removes those no one reads.
 
 The engine is the Engine setting (~/Library/Preferences/
-org.nextbsd.NBInputMethod.plist): the input methods read it again before
-converting (GNUstep) or when the file changes (GTK).
+org.nextbsd.NBInputMethod.plist): the input methods read the file again
+at the next key when it has changed (its time in nanoseconds and its
+inode), so a change in Preferences or the tray acts at once.
