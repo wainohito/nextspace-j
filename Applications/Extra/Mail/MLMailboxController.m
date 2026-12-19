@@ -268,7 +268,6 @@ static NSRect place(CGFloat x, CGFloat y, CGFloat w, CGFloat h)
                                           backing:NSBackingStoreBuffered defer:NO];
   [_window setMinSize:NSMakeSize(640, 420)];
   [_window setReleasedWhenClosed:NO];
-  [_window setFrameAutosaveName:@"MailboxWindow"];
   [_window setDelegate:(id)self];
   NSView *cv = [_window contentView];
 
@@ -428,6 +427,8 @@ static NSRect place(CGFloat x, CGFloat y, CGFloat w, CGFloat h)
   [split addSubview:mv];
   [cv addSubview:split];
 
+  // the size it had (after the views: they follow it)
+  [_window setFrameAutosaveName:@"MailboxWindow"];
 
   [self showNothing];
   [self updateButtons];
@@ -688,6 +689,29 @@ static NSString *sizeString(NSUInteger n)
   return _shown ? [_parsed objectForKey:keyOf(_shown)] : nil;
 }
 
+// the row over the message: the buttons shown, from the left; the note
+// after them, up to the find field
+- (void) layoutControls
+{
+  CGFloat x = 4;
+  for (NSControl *c in @[_htmlButton, _attachmentsButton, _imagesButton]) {
+    if ([c isHidden]) continue;
+    NSRect f = [c frame];
+    if (c != _attachmentsButton) {
+      [c sizeToFit];
+      f.size.width = MAX(120, NSWidth([c frame]) + 20);
+    }
+    f.origin.x = x;
+    [c setFrame:f];
+    x = NSMaxX(f) + 6;
+  }
+  NSRect nf = [_note frame];
+  nf.origin.x = x + 2;
+  nf.size.width = MAX(0, NSMinX([_find frame]) - 8 - nf.origin.x);
+  [_note setFrame:nf];
+  [[_note superview] setNeedsDisplay:YES];
+}
+
 - (void) showNothing
 {
   [[_text textStorage] setAttributedString:[[NSAttributedString alloc] initWithString:@""]];
@@ -697,6 +721,7 @@ static NSString *sizeString(NSUInteger n)
   [_imagesButton setHidden:YES];
   [_note setStringValue:@""];
   if ([_textScroll documentView] != _text) [_textScroll setDocumentView:_text];
+  [self layoutControls];
   _shownLinks = nil;
 }
 
@@ -897,19 +922,15 @@ static NSString *addressLine(NSString *name, NSString *address)
   }
   NSMutableArray *notes = [NSMutableArray array];
   BOOL askImages = rendered && images > 0 && !_htmlView.remoteImagesLoaded;
-  if (images > 0 && (askImages || !rendered) && html) {
+  [_imagesButton setTitle:[NSString stringWithFormat:_(@"Load Images (%lu)"), (unsigned long)images]];
+  if (images > 0 && !rendered && html) {
     [notes addObject:[NSString stringWithFormat:_(@"%lu images on the network were not loaded."),
                       (unsigned long)images]];
   }
   if (html && !rendered) [notes addObject:_(@"HTML shown as text.")];
   [_imagesButton setHidden:!askImages];
-  NSRect nf = [_note frame];
-  CGFloat nx = askImages ? NSMaxX([_imagesButton frame]) + 8 : NSMinX([_imagesButton frame]);
-  nf.size.width = NSMaxX(nf) - nx;
-  nf.origin.x = nx;
-  [_note setFrame:nf];
   [_note setStringValue:[notes componentsJoinedByString:@" "]];
-  [[_note superview] setNeedsDisplay:YES];
+  [self layoutControls];
 }
 
 - (void) toggleFindings: (id)sender
@@ -959,11 +980,8 @@ static NSString *addressLine(NSString *name, NSString *address)
 {
   [_htmlView loadRemoteImages];
   [_imagesButton setHidden:YES];
-  NSRect nf = [_note frame];
-  nf.size.width = NSMaxX(nf) - NSMinX([_imagesButton frame]);
-  nf.origin.x = NSMinX([_imagesButton frame]);
-  [_note setFrame:nf];
   [_note setStringValue:_(@"Images from the network are shown.")];
+  [self layoutControls];
 }
 
 // a click on a link: where it really goes, and only on a yes

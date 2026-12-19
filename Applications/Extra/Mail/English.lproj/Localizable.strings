@@ -68,6 +68,7 @@
 "Junk" = "Junk";
 "Link" = "Link";
 "Load Images" = "Load Images";
+"Load Images (%lu)" = "Load Images (%lu)";
 "Logging in..." = "Logging in...";
 "Mail" = "Mail";
 "Mail Preferences" = "Mail Preferences";

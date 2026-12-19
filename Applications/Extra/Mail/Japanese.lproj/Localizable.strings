@@ -68,6 +68,7 @@
 "Junk" = "迷惑メール";
 "Link" = "リンク";
 "Load Images" = "画像を読み込む";
+"Load Images (%lu)" = "画像を読み込む (%lu)";
 "Logging in..." = "ログイン中...";
 "Mail" = "メール";
 "Mail Preferences" = "メールの環境設定";
