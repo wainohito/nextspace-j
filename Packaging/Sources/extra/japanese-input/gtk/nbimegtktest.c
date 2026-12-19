@@ -3,7 +3,7 @@
  * the GNUstep bundle. Run it on a spare server (Xvfb), with
  *   GTK_IM_MODULE=nbime GTK_IM_MODULE_FILE=<a cache naming the module>
  *   HOME=<an empty directory> (default settings; learning kept apart)
- *   NBIME_ENGINE=anthy|azookey
+ *   NBIME_ENGINE=mozc|mozlumi
  */
 #include <gtk/gtk.h>
 #include <gdk/gdkx.h>
