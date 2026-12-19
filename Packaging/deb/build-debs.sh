@@ -461,6 +461,11 @@ info "nextspace-j-extra"
 P="$STAGE/nextspace-j-extra"
 if ! staged extra; then
   rm -rf "$P"
+  # their build packages (Pantomime needs libssl-dev: not on a machine set up
+  # before Mail)
+  missing=$(for p in $EXTRA_APPS_BUILD_DEPS; do dpkg -s "$p" >/dev/null 2>&1 || echo "$p"; done)
+  [ -z "$missing" ] || sudo apt-get install -y -q $missing >/dev/null ||
+    die "Applications/Extra: $missing"
   DESTDIR="$P" NO_DOCKAPPS=1 "$ROOT/Applications/Extra/build.sh" || die "Applications/Extra failed"
   done_staging extra
 fi
