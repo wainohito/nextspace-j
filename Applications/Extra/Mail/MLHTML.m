@@ -381,12 +381,43 @@ static NSString *attr(xmlNode *n, const char *name)
   return [s length] > 0 ? [self unicodeHost:s] : nil;
 }
 
+/* Outlook's conditional comments: <!--[if mso]>...<![endif]--> is for
+   Outlook only (taken away); <!--[if !mso]><!-->...<!--<![endif]--> is
+   for the others (the markers taken away). libxml2 would leave some of the
+   markers as text. */
++ (NSString *) withoutConditionalComments: (NSString *)html
+{
+  if ([html rangeOfString:@"[endif]" options:NSCaseInsensitiveSearch].location == NSNotFound &&
+      [html rangeOfString:@"[if " options:NSCaseInsensitiveSearch].location == NSNotFound)
+    return html;
+  static NSArray *rules = nil;
+  if (rules == nil) {
+    NSArray *patterns = @[
+      @"<!--\\[if [^\\]]*\\]><!-->",            // revealed: start
+      @"<!--<!\\[endif\\]-->",                     // revealed: end
+      @"<!--\\[if [^\\]]*\\]>.*?<!\\[endif\\]-->", // hidden: all
+      @"<!\\[if [^\\]]*\\]>",                    // downlevel-revealed
+      @"<!\\[endif\\]-?-?>",
+    ];
+    NSMutableArray *r = [NSMutableArray array];
+    for (NSString *p in patterns)
+      [r addObject:[NSRegularExpression regularExpressionWithPattern:p
+                     options:NSRegularExpressionCaseInsensitive | NSRegularExpressionDotMatchesLineSeparators
+                       error:NULL]];
+    rules = r;
+  }
+  NSString *s = html;
+  for (NSRegularExpression *re in rules)
+    s = [re stringByReplacingMatchesInString:s options:0 range:NSMakeRange(0, [s length]) withTemplate:@""];
+  return s;
+}
+
 + (NSAttributedString *) textOfHTML: (NSString *)html
                                font: (NSFont *)font
                               links: (NSMutableArray *)links
                        remoteImages: (NSUInteger *)remoteImages
 {
-  NSData *data = [html dataUsingEncoding:NSUTF8StringEncoding];
+  NSData *data = [[self withoutConditionalComments:html] dataUsingEncoding:NSUTF8StringEncoding];
   htmlDocPtr doc = htmlReadMemory([data bytes], (int)[data length], NULL, "UTF-8",
                                   HTML_PARSE_RECOVER | HTML_PARSE_NOERROR | HTML_PARSE_NOWARNING |
                                   HTML_PARSE_NONET | HTML_PARSE_NOBLANKS);
