@@ -16,7 +16,8 @@
   環境設定の「言語」で Japanese を選べます。
 - **日本語のインライン入力**: 変換中の文字を入力欄の中に表示し、変換候補も入力位置に
   出ます (GNUstep アプリ、Terminal とも)。amd64 は NEXTSPACE-J の入力メソッド
-  NBInputMethod (fcitx5 なし) で、GNUstep・GTK 3・Qt 5/6 のアプリで使えます。変換エンジンは
+  NBInputMethod (fcitx5 なし) で、GNUstep・GTK 3/4・Qt 5/6・XIM (xterm、Dockapps など) の
+  アプリで使えます。変換エンジンは
   Mozc 3.33 と Mozlumi (ローマ字の打ち間違いを直す Mozc) から選べ、環境設定の「日本語入力」で
   キーや単語登録を設定します。i386 と arm64 は fcitx5 + Mozc です。
 - **Dock の入力モード・音量・ネットワーク・Bluetooth の表示**: wmsystemtray のトレイ。
