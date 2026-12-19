@@ -1407,10 +1407,27 @@ _set_op(cairo_t *ct, NSCompositingOperation op)
   cpattern = cairo_pattern_create_for_surface(src);
   cairo_matrix_init_scale(&source_matrix, 1, -1);
   //cairo_matrix_translate(&source_matrix, 0,  -[_surface size].height);
-  cairo_matrix_translate(&source_matrix, minx - x + dx, miny - y + dy - ssize.height);
-  cairo_pattern_set_matrix(cpattern, &source_matrix);
-  cairo_pattern_set_filter(cpattern, 
-                           cairoFilterFromNSImageInterpolation([drawcontext imageInterpolation]));
+  if (copyOnSelf)
+    {
+      /* NEXTSPACE-J: copying within a window (scrolling). With a scale
+         factor (GSScaleFactor 1.5) the offset may miss a whole pixel by a
+         rounding error (1.0000000000000111); cairo then interpolates and
+         the text gets blurred. Snap it to whole pixels and copy them as
+         they are. */
+      x = floor(x + 0.5);
+      y = floor(y + 0.5);
+      cairo_matrix_translate(&source_matrix, floor(minx - x + dx + 0.5),
+                             floor(miny - y + dy - ssize.height + 0.5));
+      cairo_pattern_set_matrix(cpattern, &source_matrix);
+      cairo_pattern_set_filter(cpattern, CAIRO_FILTER_NEAREST);
+    }
+  else
+    {
+      cairo_matrix_translate(&source_matrix, minx - x + dx, miny - y + dy - ssize.height);
+      cairo_pattern_set_matrix(cpattern, &source_matrix);
+      cairo_pattern_set_filter(cpattern, 
+                               cairoFilterFromNSImageInterpolation([drawcontext imageInterpolation]));
+    }
   cairo_set_source(_ct, cpattern);
   cairo_pattern_destroy(cpattern);
   cairo_rectangle(_ct, x, y, width, height);
