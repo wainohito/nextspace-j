@@ -223,6 +223,7 @@ learn(const char *word, const char *reading)
 /* The context                                                          */
 
 struct NBCore {
+  NBApp *app;
   const NBCoreHost *ops;
   void *host;
   gboolean use_preedit;
@@ -240,21 +241,35 @@ struct NBCore {
 typedef NBCore NBIMContext;
 
 /* Japanese input on or off: one setting for the whole application, as
-   in the GNUstep applications. */
-static gboolean enabled;
-static gboolean enabled_set;
+   in the GNUstep applications. An input method inside the application
+   (GTK, Qt) has one NBApp, the process; the XIM server one for each
+   client it serves. */
+struct NBApp {
+  int id;			/* the pid the tray knows it by */
+  char *name;
+  gboolean enabled, enabled_set;
+  NBIMContext *focused;		/* its context with the focus, if any */
+  char *control_path;
+  int control_fd;
+};
+static NBApp process_app = { 0, NULL, FALSE, FALSE, NULL, NULL, -1 };
 static void commit_all(NBIMContext *c);
+
+static NBApp *
+the_process_app(void)
+{
+  if (process_app.id == 0)
+    process_app.id = (int)getpid();
+  return &process_app;
+}
 
 /* -- the tray's input menu ---------------------------------------
    The menu extra (menuextra/) shows the mode of the application in
    front. GNUstep applications tell it with distributed notifications;
    here, datagrams on /tmp/nbime-<uid>/menu.sock:
      STATE <TAB> pid <TAB> enabled <TAB> active <TAB> name
-   and it asks back on /tmp/nbime-<uid>/gtk-<pid>.sock:
+   and it asks back on /tmp/nbime-<uid>/<kind>-<pid>.sock:
      ENABLE <TAB> 0|1      QUERY                                       */
-
-static NBIMContext *focused;	/* the context with the focus, if any */
-static char *control_path;
 
 static char *
 nbime_tmp(const char *name)
@@ -266,8 +281,14 @@ nbime_tmp(const char *name)
   return p;
 }
 
+static const char *
+app_display_name(NBApp *a)
+{
+  return (a != &process_app && a->name != NULL) ? a->name : the_app_name();
+}
+
 static void
-report_state(gboolean active)
+report_state(NBApp *a, gboolean active)
 {
   static int fd = -1;
   if (fd < 0)
@@ -280,26 +301,108 @@ report_state(gboolean active)
   char *p = nbime_tmp("menu.sock");
   g_strlcpy(sa.sun_path, p, sizeof sa.sun_path);
   g_free(p);
-  char *msg = g_strdup_printf("STATE\t%d\t%d\t%d\t%s", (int)getpid(), enabled ? 1 : 0,
-			      active ? 1 : 0, the_app_name());
+  char *msg = g_strdup_printf("STATE\t%d\t%d\t%d\t%s", a->id, a->enabled ? 1 : 0,
+			      active ? 1 : 0, app_display_name(a));
   sendto(fd, msg, strlen(msg), 0, (struct sockaddr *)&sa, sizeof sa);
   g_free(msg);
 }
 
 static void
+start_state(NBApp *a)
+{
+  load_settings();
+  if (!a->enabled_set)
+    {
+      a->enabled = settings.start_in_japanese;
+      a->enabled_set = TRUE;
+    }
+}
+
+static void
 set_enabled(NBIMContext *c, gboolean flag)
 {
-  if (flag == enabled)
+  NBApp *a = c->app;
+  if (flag == a->enabled)
     return;
-  if (!flag && c != NULL)
+  if (!flag)
     commit_all(c);
-  enabled = flag;
-  nblog("mode %s", flag ? "Japanese" : "direct");
-  report_state(TRUE);
+  a->enabled = flag;
+  nblog("mode %s (%s)", flag ? "Japanese" : "direct", app_display_name(a));
+  report_state(a, TRUE);
+}
+
+static void
+app_set_enabled(NBApp *a, gboolean flag)
+{
+  a->enabled_set = TRUE;
+  if (a->focused != NULL)
+    set_enabled(a->focused, flag);
+  else
+    a->enabled = flag;
+}
+
+NBApp *
+nb_app_new(int id, const char *name)
+{
+  NBApp *a = g_new0(NBApp, 1);
+  a->id = id;
+  a->name = g_strdup(name);
+  a->control_fd = -1;
+  return a;
 }
 
 void
-nb_core_control_input(int fd)
+nb_app_free(NBApp *a)
+{
+  if (a == NULL || a == &process_app)
+    return;
+  if (a->focused != NULL)
+    report_state(a, FALSE);
+  if (a->control_path != NULL)
+    unlink(a->control_path);
+  if (a->control_fd >= 0)
+    close(a->control_fd);
+  g_free(a->control_path);
+  g_free(a->name);
+  g_free(a);
+}
+
+void
+nb_app_set_name(NBApp *a, const char *name)
+{
+  if (a == &process_app)
+    {
+      nb_core_set_app_name(name);
+      return;
+    }
+  if (name != NULL && *name)
+    {
+      g_free(a->name);
+      a->name = g_strdup(name);
+    }
+}
+
+int
+nb_app_id(NBApp *a)
+{
+  return a->id;
+}
+
+void
+nb_app_set_enabled(NBApp *a, gboolean flag)
+{
+  app_set_enabled(a, flag);
+}
+
+gboolean
+nb_app_enabled(NBApp *a)
+{
+  start_state(a);
+  return a->enabled;
+}
+
+void
+nb_app_control_input(NBApp *a, int fd)
 {
   char buf[256];
   ssize_t n = recv(fd, buf, sizeof buf - 1, 0);
@@ -308,42 +411,59 @@ nb_core_control_input(int fd)
   buf[n] = 0;
   if (g_str_has_prefix(buf, "ENABLE\t"))
     {
-      enabled_set = TRUE;
-      set_enabled(focused, buf[7] == '1');
-      report_state(focused != NULL);
+      app_set_enabled(a, buf[7] == '1');
+      report_state(a, a->focused != NULL);
     }
-  else if (g_str_has_prefix(buf, "QUERY") && focused != NULL)
-    report_state(TRUE);
+  else if (g_str_has_prefix(buf, "QUERY") && a->focused != NULL)
+    report_state(a, TRUE);
+}
+
+void
+nb_core_control_input(int fd)
+{
+  nb_app_control_input(the_process_app(), fd);
 }
 
 static void
 remove_control(void)
 {
-  if (control_path)
-    unlink(control_path);
+  if (process_app.control_path)
+    unlink(process_app.control_path);
 }
 
 int
-nb_core_open_control(const char *kind)
+nb_app_open_control(NBApp *a, const char *kind)
 {
-  if (control_path != NULL)
+  if (a->control_path != NULL)
     return -1;
   char name[64];
-  snprintf(name, sizeof name, "%s-%d.sock", kind, (int)getpid());
-  control_path = nbime_tmp(name);
+  snprintf(name, sizeof name, "%s-%d.sock", kind, a->id);
+  a->control_path = nbime_tmp(name);
   int fd = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
   struct sockaddr_un sa;
   memset(&sa, 0, sizeof sa);
   sa.sun_family = AF_UNIX;
-  g_strlcpy(sa.sun_path, control_path, sizeof sa.sun_path);
-  unlink(control_path);
+  g_strlcpy(sa.sun_path, a->control_path, sizeof sa.sun_path);
+  unlink(a->control_path);
   if (fd < 0 || bind(fd, (struct sockaddr *)&sa, sizeof sa) != 0)
     {
       if (fd >= 0)
 	close(fd);
       return -1;
     }
-  atexit(remove_control);
+  a->control_fd = fd;
+  return fd;
+}
+
+int
+nb_core_open_control(const char *kind)
+{
+  NBApp *a = the_process_app();
+  if (a->control_path != NULL)
+    return -1;
+  int fd = nb_app_open_control(a, kind);
+  if (fd >= 0)
+    atexit(remove_control);
   return fd;
 }
 /* -- preedit -------------------------------------------------------- */
@@ -891,7 +1011,7 @@ handle_mode_keyval(NBIMContext *c, guint keyval)
     {
     case XK_Zenkaku_Hankaku:
     case XK_Kanji:
-      set_enabled(c, !enabled);
+      set_enabled(c, !c->app->enabled);
       return TRUE;
     case XK_Hangul:		/* the Mac's かな (LANG1) */
     case XK_Hiragana_Katakana:
@@ -933,10 +1053,10 @@ handle_key(NBIMContext *c, guint mods, gunichar ch, gunichar t)
 
   if (is_toggle_key(settings.toggle_key, ch, ctrl, shift, alt, cmd))
     {
-      set_enabled(c, !enabled);
+      set_enabled(c, !c->app->enabled);
       return TRUE;
     }
-  if (!enabled)
+  if (!c->app->enabled)
     return FALSE;
 
   if (c->state != ST_IDLE && !cmd && !alt)
@@ -1104,12 +1224,7 @@ static guint32 tap_time;
 int
 nb_core_key(NBCore *c, const NBKey *e)
 {
-  load_settings();
-  if (!enabled_set)
-    {
-      enabled = settings.start_in_japanese;
-      enabled_set = TRUE;
-    }
+  start_state(c->app);
   gboolean press = e->press;
   guint mods = e->mods & (NB_CONTROL | NB_ALT | NB_COMMAND);
 
@@ -1143,7 +1258,7 @@ nb_core_key(NBCore *c, const NBKey *e)
     {
       if (!press)
 	return NB_KEY_USED;
-      if (e->keysym == XK_Henkan && enabled && c->state != ST_IDLE)
+      if (e->keysym == XK_Henkan && c->app->enabled && c->state != ST_IDLE)
 	{
 	  /* as Space: convert, or the next candidate */
 	  handle_key(c, 0, ' ', ' ');
@@ -1173,9 +1288,10 @@ nb_core_key(NBCore *c, const NBKey *e)
 /* ------------------------------------------------------------------ */
 
 NBCore *
-nb_core_new(const NBCoreHost *ops, void *host)
+nb_core_new_in_app(NBApp *app, const NBCoreHost *ops, void *host)
 {
   NBCore *c = g_new0(NBCore, 1);
+  c->app = app ? app : the_process_app();
   c->ops = ops;
   c->host = host;
   c->romaji = romaji_new();
@@ -1189,8 +1305,8 @@ nb_core_free(NBCore *c)
 {
   if (c == NULL)
     return;
-  if (focused == c)
-    focused = NULL;
+  if (c->app->focused == c)
+    c->app->focused = NULL;
   if (c->segs)
     g_ptr_array_unref(c->segs);
   romaji_free(c->romaji);
@@ -1219,14 +1335,9 @@ nb_core_uses_preedit(NBCore *c)
 void
 nb_core_focus_in(NBCore *c)
 {
-  load_settings();
-  if (!enabled_set)
-    {
-      enabled = settings.start_in_japanese;
-      enabled_set = TRUE;
-    }
-  focused = c;
-  report_state(TRUE);
+  start_state(c->app);
+  c->app->focused = c;
+  report_state(c->app, TRUE);
 }
 
 void
@@ -1234,10 +1345,10 @@ nb_core_focus_out(NBCore *c)
 {
   commit_all(c);
   panel_hide(c);
-  if (focused == c)
+  if (c->app->focused == c)
     {
-      focused = NULL;
-      report_state(FALSE);
+      c->app->focused = NULL;
+      report_state(c->app, FALSE);
     }
 }
 
@@ -1245,4 +1356,10 @@ void
 nb_core_commit_all(NBCore *c)
 {
   commit_all(c);
+}
+
+NBCore *
+nb_core_new(const NBCoreHost *ops, void *host)
+{
+  return nb_core_new_in_app(NULL, ops, host);
 }

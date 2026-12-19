@@ -22,6 +22,13 @@ extern "C" {
 
 typedef struct NBCore NBCore;
 
+/* An application: Japanese input on or off, the context with the
+   focus, and the tray's requests. An input method inside the
+   application (GTK, Qt) uses the process's own (nb_core_new); the XIM
+   server makes one for each client (nb_app_new, nb_core_new_in_app),
+   id being the client's pid as the tray knows it. */
+typedef struct NBApp NBApp;
+
 /* A part of the preedit: bytes start..end, underlined; the focused
    one is the clause being converted. */
 typedef struct {
@@ -77,6 +84,21 @@ void nb_core_commit_all(NBCore *c);
 
 /* The application's name, for the tray and the log. */
 void nb_core_set_app_name(const char *name);
+
+/* An application of its own (the XIM server's clients). */
+NBApp *nb_app_new(int id, const char *name);
+void nb_app_free(NBApp *a);
+void nb_app_set_name(NBApp *a, const char *name);
+int nb_app_id(NBApp *a);
+gboolean nb_app_enabled(NBApp *a);
+/* Japanese input on or off, as known from before (the XIM server's
+   conversion started again). */
+void nb_app_set_enabled(NBApp *a, gboolean flag);
+/* Its socket for the tray (<kind>-<id>.sock; -1 when it can't): read
+   it with nb_app_control_input(). nb_app_free closes it. */
+int nb_app_open_control(NBApp *a, const char *kind);
+void nb_app_control_input(NBApp *a, int fd);
+NBCore *nb_core_new_in_app(NBApp *a, const NBCoreHost *host_ops, void *host);
 
 /* The tray's requests: the socket (the first call opens it; -1 after,
    or when it can't), which the toolkit watches, calling
