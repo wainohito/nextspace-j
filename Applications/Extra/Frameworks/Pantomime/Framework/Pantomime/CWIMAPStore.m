@@ -491,6 +491,14 @@ static inline int has_literal(char *buf, unsigned c)
 		  [self writeData: CRLF];
 		  break;
 		}
+	      // NEXTSPACE-J: the string searched for, as a literal (UTF-8)
+	      else if (_currentQueueObject && _lastCommand == IMAP_UID_SEARCH_ALL &&
+		       [_currentQueueObject->info objectForKey: @"NSDataToSearch"])
+		{
+		  [self writeData: [_currentQueueObject->info objectForKey: @"NSDataToSearch"]];
+		  [self writeData: CRLF];
+		  break;
+		}
 	      else if (_lastCommand == IMAP_AUTHENTICATE_CRAM_MD5)
 		{
 		  [self _parseAUTHENTICATE_CRAM_MD5];
@@ -1090,7 +1098,9 @@ static inline int has_literal(char *buf, unsigned c)
       for (i = 0; i < count; i++)
 	{
 	  aQueueObject = [_queue objectAtIndex: i];
-	  if (aQueueObject->command == theCommand && theCommand != IMAP_APPEND && [aQueueObject->arguments isEqualToString: aString])
+	  // (NEXTSPACE-J: nor searches: the string of "SEARCH ... {6}" is sent after)
+	  if (aQueueObject->command == theCommand && theCommand != IMAP_APPEND &&
+	      theCommand != IMAP_UID_SEARCH_ALL && [aQueueObject->arguments isEqualToString: aString])
 	    {
 	      RELEASE(aString);
 	      //NSLog(@"A COMMAND ALREADY EXIST!!!!");
@@ -2776,11 +2786,17 @@ static NSCalendarDate *nsj_internal_date(NSString *theLine)
       // * SEARCH
       // 000d OK UID SEARCH completed^
       //
-      if ([_currentQueueObject->info objectForKey: @"Results"])
+      // (NEXTSPACE-J: with no "* SEARCH" too, nothing found: the delegate
+      // waited for ever; and with the string searched for)
+      if ([aData hasCPrefix: "*"] == NO)
 	{
-	  NSDictionary *userInfo;
+	  NSMutableDictionary *userInfo;
 
-	  userInfo = [NSDictionary dictionaryWithObjectsAndKeys: _selectedFolder, @"Folder", [_currentQueueObject->info objectForKey: @"Results"], @"Results", nil];
+	  userInfo = [NSMutableDictionary dictionaryWithObjectsAndKeys: _selectedFolder, @"Folder",
+					   ([_currentQueueObject->info objectForKey: @"Results"] ?
+					    [_currentQueueObject->info objectForKey: @"Results"] : [NSArray array]), @"Results", nil];
+	  if ([_currentQueueObject->info objectForKey: @"SearchString"])
+	    [userInfo setObject: [_currentQueueObject->info objectForKey: @"SearchString"]  forKey: @"SearchString"];
 	  POST_NOTIFICATION(PantomimeFolderSearchCompleted, self, userInfo);
 	  PERFORM_SELECTOR_3(_delegate, @selector(folderSearchCompleted:), PantomimeFolderSearchCompleted, userInfo);
 	}

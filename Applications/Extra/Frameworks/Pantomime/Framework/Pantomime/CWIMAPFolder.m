@@ -388,29 +388,54 @@
 	   mask: (PantomimeSearchMask) theMask
 	options: (PantomimeSearchOption) theOptions
 {
-  NSString *aString;  
-   
+  /* NEXTSPACE-J: the string was put in the command as it was, and the
+     command used as a format (a " broke the command, a %@ crashed); now
+     CHARSET UTF-8, quoted with \ and " escaped when ASCII, else sent as
+     a literal (Japanese: -[CWIMAPStore] sends the bytes after the "+") */
+  NSMutableString *clean;
+  NSString *key, *aString;
+  NSMutableDictionary *info;
+  NSData *utf8;
+  NSUInteger i;
+  BOOL ascii;
+
   switch (theMask)
     {
-    case PantomimeFrom:
-      aString = [NSString stringWithFormat: @"UID SEARCH ALL FROM \"%@\"", theString];
-      break;
-     
-    case PantomimeTo:
-      aString = [NSString stringWithFormat: @"UID SEARCH ALL TO \"%@\"", theString];
-      break;
-
-    case PantomimeContent:
-      aString = [NSString stringWithFormat: @"UID SEARCH ALL BODY \"%@\"", theString];
-      break;
-      
+    case PantomimeFrom:    key = @"FROM";    break;
+    case PantomimeTo:      key = @"TO";      break;
+    case PantomimeContent: key = @"BODY";    break;
     case PantomimeSubject:
-    default:
-      aString = [NSString stringWithFormat: @"UID SEARCH ALL SUBJECT \"%@\"", theString];
+    default:               key = @"SUBJECT";
+    }
+
+  clean = [NSMutableString stringWithString: (theString ? theString : @"")];
+  [clean replaceOccurrencesOfString: @"\r" withString: @" " options: 0 range: NSMakeRange(0, [clean length])];
+  [clean replaceOccurrencesOfString: @"\n" withString: @" " options: 0 range: NSMakeRange(0, [clean length])];
+  [clean replaceOccurrencesOfString: [NSString stringWithFormat: @"%C", (unichar)0] withString: @"" options: 0 range: NSMakeRange(0, [clean length])];
+  utf8 = [clean dataUsingEncoding: NSUTF8StringEncoding];
+  ascii = YES;
+  for (i = 0; i < [utf8 length]; i++)
+    {
+      unsigned char c = ((const unsigned char *)[utf8 bytes])[i];
+      if (c < 0x20 || c > 0x7e) { ascii = NO; break; }
+    }
+
+  info = [NSMutableDictionary dictionaryWithObjectsAndKeys: self, @"Folder", clean, @"SearchString", nil];
+  if (ascii)
+    {
+      NSMutableString *q = [NSMutableString stringWithString: clean];
+      [q replaceOccurrencesOfString: @"\\" withString: @"\\\\" options: 0 range: NSMakeRange(0, [q length])];
+      [q replaceOccurrencesOfString: @"\"" withString: @"\\\"" options: 0 range: NSMakeRange(0, [q length])];
+      aString = [NSString stringWithFormat: @"UID SEARCH CHARSET UTF-8 %@ \"%@\"", key, q];
+    }
+  else
+    {
+      [info setObject: utf8  forKey: @"NSDataToSearch"];
+      aString = [NSString stringWithFormat: @"UID SEARCH CHARSET UTF-8 %@ {%lu}", key, (unsigned long)[utf8 length]];
     }
 
   // We send our SEARCH command. Store->searchResponse will have the result.
-  [_store sendCommand: IMAP_UID_SEARCH_ALL  info: [NSDictionary dictionaryWithObject: self  forKey: @"Folder"]  arguments: aString];
+  [_store sendCommand: IMAP_UID_SEARCH_ALL  info: info  arguments: @"%@", aString];
 }
 
 @end

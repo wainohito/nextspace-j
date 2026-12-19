@@ -52,3 +52,9 @@ Security fixes (2026-12, from an audit of Mail):
   a\"b and could not be opened); a quoted separator "\\" or "\"" is
   read; a folder list without separator (NIL) no longer stops the
   program (the name was read past its end).
+- CWIMAPFolder -search:mask:options:: the string searched for was put
+  in the command as it was, and the command used as a format (a " broke
+  it, a %@ crashed); now CHARSET UTF-8, quoted when ASCII, else a literal
+  sent after the server's "+" (Japanese); searches are not taken for
+  duplicates in the queue; a search the server ends without "* SEARCH"
+  is reported as finding nothing (the delegate waited for ever).
