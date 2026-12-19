@@ -1,0 +1,6 @@
+obj/
+*.bundle/
+*.o
+*.so
+gtk/nbimegtktest
+gtk/immodules.cache

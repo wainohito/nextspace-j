@@ -1,0 +1,19 @@
+
+# NEXTSPACE-J: the NBInputMethod engine server (nbime-mozc / nbime-mozlumi).
+mozc_cc_binary(
+    name = "nbime_mozc",
+    srcs = ["nbime_mozc_main.cc"],
+    tags = ["noandroid"],
+    deps = [
+        ":session_handler",
+        "//base:file_util",
+        "//base:init_mozc",
+        "//base:system_util",
+        "//base:util",
+        "//engine:engine_factory",
+        "//protocol:commands_cc_proto",
+        "//protocol:config_cc_proto",
+        "@com_google_absl//absl/flags:flag",
+        "@com_google_absl//absl/strings",
+    ],
+)
