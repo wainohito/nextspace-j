@@ -168,7 +168,40 @@ static NSString *textOfPart(CWPart *p)
 
 + (instancetype) messageWithData: (NSData *)raw
 {
-  return [[self alloc] initWithData:raw];
+  // a message Pantomime can't read (an exception in its parser) is shown
+  // as its source: the application quit, again on each start
+  @try {
+    return [[self alloc] initWithData:raw];
+  } @catch (NSException *e) {
+    NSLog(@"Mail: a message could not be read (%@: %@)", [e name], [e reason]);
+    return [[self alloc] initUnreadable:raw];
+  }
+}
+
+- (instancetype) initUnreadable: (NSData *)raw
+{
+  if ((self = [super init]) == nil) return nil;
+  _raw = raw;
+  NSData *lf = withLF(raw);
+  _fields = headerFields(lf);
+  NSString *from = [[self headerValues:@"From"] firstObject] ?: @"";
+  NSRange lt = [from rangeOfString:@"<" options:NSBackwardsSearch];
+  NSRange gt = [from rangeOfString:@">" options:NSBackwardsSearch];
+  _fromAddress = (lt.location != NSNotFound && gt.location != NSNotFound && gt.location > lt.location)
+    ? [from substringWithRange:NSMakeRange(lt.location + 1, gt.location - lt.location - 1)] : from;
+  _fromName = @"";
+  _fromDomain = [MLMessage domainOfAddress:_fromAddress];
+  _subject = [MLMessage decodedHeader:[[self headerValues:@"Subject"] firstObject] ?: @""] ?: @"";
+  _to = [[self headerValues:@"To"] componentsJoinedByString:@", "];
+  _cc = [[self headerValues:@"Cc"] componentsJoinedByString:@", "];
+  _replyToAddresses = @[];
+  NSString *text = [[NSString alloc] initWithData:lf encoding:NSUTF8StringEncoding]
+                   ?: [[NSString alloc] initWithData:lf encoding:NSISOLatin1StringEncoding];
+  _plain = [NSMutableString stringWithFormat:@"%@\n\n%@",
+            _(@"(Mail could not read this message: its source is shown.)"), text ?: @""];
+  _htmlText = [NSMutableString string];
+  _attachments = [NSMutableArray array];
+  return self;
 }
 
 - (instancetype) initWithData: (NSData *)raw

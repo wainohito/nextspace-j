@@ -359,7 +359,19 @@ static NSString *attr(xmlNode *n, const char *name)
 + (NSString *) hostOfURL: (NSString *)url
 {
   NSString *s = [url stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  // as a browser reads it (WHATWG URL): tabs and line ends taken out, and
+  // for http(s) any number of / and \ after the colon ("https:/\\evil.example",
+  // "https:///evil.example" and "https:evil.example" go to evil.example:
+  // no host was found, and the link was not checked)
+  s = [[s componentsSeparatedByCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"\t\r\n"]]
+        componentsJoinedByString:@""];
+  NSString *lower = [s lowercaseString];
   NSRange r = [s rangeOfString:@"://"];
+  if ([lower hasPrefix:@"http:"] || [lower hasPrefix:@"https:"]) {
+    NSUInteger i = [s rangeOfString:@":"].location + 1, n = [s length];
+    while (i < n && ([s characterAtIndex:i] == '/' || [s characterAtIndex:i] == '\\')) i++;
+    r = NSMakeRange(0, i);
+  }
 
   if (r.location == NSNotFound) {
     if ([s hasPrefix:@"//"]) r = NSMakeRange(0, 2);

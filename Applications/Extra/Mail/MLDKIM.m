@@ -263,19 +263,36 @@ static NSArray *txtRecords(NSString *name, BOOL *temporary)
   }
 
   struct __res_state rs;
-  unsigned char answer[8192];
+  // (the largest DNS message: a key does not fit in 8 KB for some)
+  static const int answerSize = 65536;
+  unsigned char *answer = malloc(answerSize);
   int len;
+
+  if (answer == NULL) {
+    *temporary = YES;
+    return records;
+  }
 
   memset(&rs, 0, sizeof(rs));
   if (res_ninit(&rs) != 0) {
     *temporary = YES;
+    free(answer);
     return records;
   }
-  len = res_nquery(&rs, [name UTF8String], ns_c_in, ns_t_txt, answer, sizeof(answer));
+  len = res_nquery(&rs, [name UTF8String], ns_c_in, ns_t_txt, answer, answerSize);
   if (len < 0) {
     // no such name: no key; other errors: try again later
     *temporary = (rs.res_h_errno == TRY_AGAIN || rs.res_h_errno == NO_RECOVERY);
     res_nclose(&rs);
+    free(answer);
+    return records;
+  }
+  // a cut answer: res_nquery gives the length it should have had (more
+  // than the buffer: ns_initparse read past it)
+  if (len > answerSize) {
+    *temporary = YES;
+    res_nclose(&rs);
+    free(answer);
     return records;
   }
   ns_msg msg;
@@ -298,6 +315,7 @@ static NSArray *txtRecords(NSString *name, BOOL *temporary)
     }
   }
   res_nclose(&rs);
+  free(answer);
   return records;
 }
 
@@ -377,8 +395,11 @@ static MLDKIMResult *verifyOne(MLField *sigField, NSArray *fields, NSData *body,
       res.reason = @"body shorter than signed";
       return res;
     }
+    // what comes after the signed part can be anything (added on the way)
+    res.partial = limit < [cb length];
     cb = [cb subdataWithRange:NSMakeRange(0, (NSUInteger)limit)];
   }
+  res.subjectUnsigned = ![names containsObject:@"subject"];
   unsigned char hash[EVP_MAX_MD_SIZE];
   unsigned int hlen = 0;
   EVP_Digest([cb bytes], [cb length], hash, &hlen, md, NULL);
@@ -480,9 +501,13 @@ static MLDKIMResult *verifyOne(MLField *sigField, NSArray *fields, NSData *body,
   EVP_MD_CTX_free(ctx);
   EVP_PKEY_free(pkey);
 
-  if (ok) {
+  if (ok && sha1) {
+    // RFC 8301: rsa-sha1 is not to be taken as valid (it can be forged)
+    res.status = MLDKIMPermError;
+    res.reason = @"weak hash (SHA-1)";
+  } else if (ok) {
     res.status = MLDKIMPass;
-    res.reason = sha1 ? @"weak hash (SHA-1)" : nil;
+    res.reason = nil;
   } else {
     res.status = MLDKIMFail;
     res.reason = @"signature mismatch";

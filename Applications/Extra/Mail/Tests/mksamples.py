@@ -35,8 +35,10 @@ def headers(m, frm, subject, days_ago, auth=None):
     m["Date"] = date(days_ago)
     m["Message-ID"] = email.utils.make_msgid(domain="sample.test")
     if auth:
-        # as the receiving server writes it (top of the message)
+        # as the receiving server writes it (top of the message), with the
+        # Received: line of that server (Mail uses the results only then)
         m["Authentication-Results"] = auth
+        m["Received"] = "from sender.invalid by %s with ESMTP; %s" % (auth.split(";")[0].strip(), date(days_ago))
 
 
 # DKIM key (kept between runs)

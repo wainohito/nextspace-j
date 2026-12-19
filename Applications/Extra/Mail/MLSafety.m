@@ -151,6 +151,17 @@ static NSString *firstLabel(NSString *domain)
   };
 
   // --- the sender ---
+  // (a second From: or Subject: line: programs show one or the other, and
+  // the servers may check the one not shown)
+  NSUInteger froms = [[m headerValues:@"From"] count], subjects = [[m headerValues:@"Subject"] count];
+  if (froms != 1) {
+    add(MLSafetyDanger, [NSString stringWithFormat:
+        _(@"This message has %lu From: lines: the sender shown may not be the one that was checked."), (unsigned long)froms]);
+  }
+  if (subjects > 1) {
+    add(MLSafetyWarning, [NSString stringWithFormat:
+        _(@"This message has %lu Subject: lines: the subject shown may not be the one that was signed."), (unsigned long)subjects]);
+  }
   NSString *name = [m.fromName lowercaseString];
   NSArray *brandDomains = nil;
   NSString *brandName = nil;
@@ -228,7 +239,11 @@ static NSString *firstLabel(NSString *domain)
     else if (r.status == MLDKIMTempError) temp = temp ?: r;
     else perm = perm ?: r;
   }
-  if (aligned != nil) {
+  if (aligned != nil && aligned.partial) {
+    report.signedBy = aligned.domain;
+    add(MLSafetyWarning, [NSString stringWithFormat:
+        _(@"Signed by %@ (DKIM), but only the start of the text: what comes after it may have been added on the way."), aligned.domain]);
+  } else if (aligned != nil) {
     report.signedBy = aligned.domain;
     add(MLSafetyGood, [NSString stringWithFormat:_(@"Signed by %@ (DKIM): it was sent by them and not changed on the way."), aligned.domain]);
   } else if (failed != nil) {
@@ -247,6 +262,11 @@ static NSString *firstLabel(NSString *domain)
     add(MLSafetyInfo, _(@"No signature (DKIM)."));
   }
 
+  if (aligned != nil && aligned.subjectUnsigned) {
+    add(MLSafetyInfo, [NSString stringWithFormat:
+        _(@"The subject is not covered by the signature of %@: it may have been changed on the way."), aligned.domain]);
+  }
+
   report.dkim = aligned ? MLCheckPass : failed ? MLCheckFail : MLCheckNone;
 
   // a known name with an address that isn't theirs (only a warning when the
@@ -258,6 +278,41 @@ static NSString *firstLabel(NSString *domain)
 
   // what the receiving server found (the top Authentication-Results)
   NSString *ar = [[m headerValues:@"Authentication-Results"] firstObject];
+  if (ar != nil) {
+    NSString *server = [[[ar componentsSeparatedByString:@";"] firstObject]
+                          stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    // only the receiving server's: anyone can write this header, and when
+    // the server adds none the sender's is the top one ("dmarc=pass" from
+    // the sender made a forged mail look checked). Its name (authserv-id)
+    // must be of the domain of a server that received the message (the
+    // "by" of the top Received: lines, 3 for the hops inside the provider:
+    // Gmail's top one is "by 2002:a05:..."). (A sender who knows the
+    // receiver's server name can still write it: only a hint.)
+    NSString *serverName = [[[server componentsSeparatedByCharactersInSet:
+                               [NSCharacterSet whitespaceCharacterSet]] firstObject] lowercaseString];
+    BOOL byReceiver = NO;
+    NSArray *received = [m headerValues:@"Received"];
+    for (NSUInteger i = 0; i < [received count] && i < 3 && !byReceiver; i++) {
+      NSString *rcvd = [received[i] lowercaseString], *byHost = nil;
+      NSRange r = [rcvd rangeOfString:@"by "];
+      while (r.location != NSNotFound && r.location > 0 &&
+             ![[NSCharacterSet whitespaceAndNewlineCharacterSet] characterIsMember:[rcvd characterAtIndex:r.location - 1]])
+        r = [rcvd rangeOfString:@"by " options:0 range:NSMakeRange(NSMaxRange(r), [rcvd length] - NSMaxRange(r))];
+      if (r.location == NSNotFound) continue;
+      NSScanner *sc = [NSScanner scannerWithString:[rcvd substringFromIndex:NSMaxRange(r)]];
+      [sc scanUpToCharactersFromSet:[NSCharacterSet characterSetWithCharactersInString:@" \t\r\n;()"] intoString:&byHost];
+      if (byHost && serverName && sameOrg(serverName, byHost)) byReceiver = YES;
+    }
+    if (!byReceiver) {
+      add(MLSafetyInfo, [NSString stringWithFormat:
+          _(@"The results of the checks (%@) were not written by the receiving server: not used."), server]);
+      // (what failed is still told: a false "fail" harms only the sender)
+      NSMutableString *t = [ar mutableCopy];
+      for (NSString *ok in @[@"=pass", @"=Pass", @"=PASS"])
+        [t replaceOccurrencesOfString:ok withString:@"=untrusted" options:0 range:NSMakeRange(0, [t length])];
+      ar = t;
+    }
+  }
   if (ar != nil) {
     NSString *server = [[[ar componentsSeparatedByString:@";"] firstObject]
                           stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
@@ -296,7 +351,22 @@ static NSString *firstLabel(NSString *domain)
       add(MLSafetyWarning, [NSString stringWithFormat:
           _(@"The receiving server (%@) found that the signature (DKIM) does not match."), server]);
     }
-    if ([dmarc isEqualToString:@"pass"] && aligned == nil) {
+    // the domain the server checked (header.from=) must be the sender's
+    NSString *checked = nil;
+    {
+      NSString *lower = [ar lowercaseString];
+      NSRange d = [lower rangeOfString:@"dmarc="];
+      NSRange h = d.location == NSNotFound ? d :
+        [lower rangeOfString:@"header.from=" options:0 range:NSMakeRange(d.location, [lower length] - d.location)];
+      if (h.location != NSNotFound) {
+        NSScanner *s = [NSScanner scannerWithString:[lower substringFromIndex:NSMaxRange(h)]];
+        [s scanUpToCharactersFromSet:[NSCharacterSet characterSetWithCharactersInString:@" \t;)"] intoString:&checked];
+      }
+    }
+    if ([dmarc isEqualToString:@"pass"] && checked != nil && from != nil && ![checked isEqualToString:from]) {
+      add(MLSafetyDanger, [NSString stringWithFormat:
+          _(@"The receiving server (%@) checked %@, but the sender shown is %@."), server, checked, from]);
+    } else if ([dmarc isEqualToString:@"pass"] && aligned == nil && froms == 1) {
       add(MLSafetyGood, [NSString stringWithFormat:
           _(@"The receiving server (%@) found that the sender's domain sent it (DMARC pass)."), server]);
     }
@@ -412,7 +482,16 @@ static NSString *firstLabel(NSString *domain)
       add(MLSafetyInfo, [NSString stringWithFormat:
           _(@"The attachment %@ is an archive: check what is in it before you open those files."), a.filename]);
     }
-    if ([a.filename rangeOfString:@"\u202E"].location != NSNotFound) {
+    // (all the letters that change the direction, not only U+202E)
+    static NSCharacterSet *bidi;
+    if (bidi == nil) {
+      NSMutableCharacterSet *b = [NSMutableCharacterSet characterSetWithRange:NSMakeRange(0x202A, 5)];
+      [b addCharactersInRange:NSMakeRange(0x2066, 4)];
+      [b addCharactersInRange:NSMakeRange(0x200E, 2)];
+      [b addCharactersInRange:NSMakeRange(0x061C, 1)];
+      bidi = b;
+    }
+    if (a.filename && [a.filename rangeOfCharacterFromSet:bidi].location != NSNotFound) {
       add(MLSafetyDanger, [NSString stringWithFormat:
           _(@"The name of the attachment %@ is written backwards in part to hide what it is."), a.filename]);
     }

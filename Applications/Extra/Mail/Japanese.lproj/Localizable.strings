@@ -191,3 +191,11 @@
 "\n\nBe careful: this message has signs of a fraud." = "\n\n注意: このメッセージには詐欺の兆候があります。";
 "\n\nThis message looks like a fraud: do not enter a password or a card number on the page." = "\n\nこのメッセージは詐欺の疑いがあります。開いたページでパスワードやカード番号を入力しないでください。";
 "“%@” is not a mail address." = "「%@」はメールアドレスではありません。";
+"This message has %lu From: lines: the sender shown may not be the one that was checked." = "このメールには From: (差出人) の行が %lu 行あります: 表示している差出人は、確かめられたものではないかもしれません。";
+"This message has %lu Subject: lines: the subject shown may not be the one that was signed." = "このメールには Subject: (件名) の行が %lu 行あります: 表示している件名は、署名されたものではないかもしれません。";
+"The receiving server (%@) checked %@, but the sender shown is %@." = "受信サーバー (%@) が確かめたのは %@ ですが、表示している差出人は %@ です。";
+"(Mail could not read this message: its source is shown.)" = "(このメールは Mail で読み取れなかったため、元のテキストを表示しています。)";
+"Signed by %@ (DKIM), but only the start of the text: what comes after it may have been added on the way." = "%@ の署名 (DKIM) がありますが、本文の初めの部分だけです: その後ろは途中で書き足されたかもしれません。";
+"The subject is not covered by the signature of %@: it may have been changed on the way." = "件名は %@ の署名に含まれていません: 途中で変えられたかもしれません。";
+"The results of the checks (%@) were not written by the receiving server: not used." = "確認結果のヘッダー (%@) は受信サーバーが書いたものではないため、使っていません。";
+"Mail does not open this kind of link:\n%@" = "Mail はこの種類のリンクを開きません:\n%@";

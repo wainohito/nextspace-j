@@ -32,6 +32,15 @@
 /** Shows header (the From, To... lines; may be nil) over html. */
 - (void) setHeader: (NSAttributedString *)header html: (NSString *)html;
 
+/** The links as shown (MLLink: the text drawn, where it goes), for what
+    Mail checks: what the reader sees, not what another reading of the
+    HTML finds. */
+@property (nonatomic, readonly) NSArray *links;
+
+/** The links html shows (as -links), without laying it out or decoding
+    its images. */
++ (NSArray *) linksOfHTML: (NSString *)html;
+
 /** The selected text ("" if none). */
 - (NSString *) selectedText;
 

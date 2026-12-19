@@ -8,6 +8,7 @@
 */
 
 #import "MLMailboxController.h"
+#include <sys/stat.h>
 #import "MLAccount.h"
 #import "MLMessage.h"
 #import "MLHTML.h"
@@ -762,6 +763,14 @@ static NSString *sizeString(NSUInteger n)
   if (mm.html) {
     NSUInteger images = 0;
     [MLHTML textOfHTML:mm.html font:[NSFont userFontOfSize:0] links:links remoteImages:&images];
+    // and the links as drawn: the two readings of the HTML differ (what one
+    // hides the other may show: style="display:none;display:block")
+    for (MLLink *l in [MLHTMLView linksOfHTML:mm.html]) {
+      BOOL known = NO;
+      for (MLLink *k in links)
+        if ([k.href isEqualToString:l.href] && [k.text isEqualToString:l.text]) known = YES;
+      if (!known) [links addObject:l];
+    }
   }
   MLSafetyReport *r = [MLSafety reportOn:mm dkim:[args objectAtIndex:1] links:links];
   [_reports setObject:r forKey:key];
@@ -857,6 +866,9 @@ static NSString *addressLine(NSString *name, NSString *address)
   appendText(s, _(@"Subject: "), label);
   appendText(s, [mm.subject ?: @"" stringByAppendingString:@"\n"], @{NSFontAttributeName: bold});
   appendText(s, @"\n", plain);
+  // the header without the letters that show nothing or turn the text
+  // around (as the HTML view does it)
+  [MLMessage makeVisible:s];
 
   // the text: the HTML with its layout, or the text
   NSUInteger images = 0;
@@ -911,7 +923,8 @@ static NSString *addressLine(NSString *name, NSString *address)
                                           (unsigned long)[mm.attachments count]]];
     NSInteger tag = 0;
     for (MLAttachment *a in mm.attachments) {
-      NSString *t = [NSString stringWithFormat:_(@"Save %@ (%@)..."), a.filename ?: _(@"(no name)"),
+      NSString *t = [NSString stringWithFormat:_(@"Save %@ (%@)..."),
+                     a.filename ? [MLMessage visibleText:a.filename] : _(@"(no name)"),
                      sizeString([a.data length])];
       [_attachmentsButton addItemWithTitle:t];
       [[_attachmentsButton lastItem] setTag:tag++];
@@ -955,6 +968,12 @@ static NSString *addressLine(NSString *name, NSString *address)
   MLAttachment *a = [mm.attachments objectAtIndex:tag];
   NSString *name = [[a.filename ?: @"attachment" lastPathComponent]
                      stringByReplacingOccurrencesOfString:@"/" withString:@"_"];
+  // no control letters, no letters that turn the text around (a name like
+  // "invoice<RLO>fdp.exe"), and not hidden (a leading ".")
+  name = [[[MLMessage visibleText:name] componentsSeparatedByCharactersInSet:
+             [NSCharacterSet controlCharacterSet]] componentsJoinedByString:@"_"];
+  while ([name hasPrefix:@"."]) name = [name substringFromIndex:1];
+  if ([name length] == 0) name = @"attachment";
   NSSavePanel *p = [NSSavePanel savePanel];
   [p setTitle:_(@"Save Attachment")];
   if ([p runModalForDirectory:[NSHomeDirectory() stringByAppendingPathComponent:@"Downloads"]
@@ -962,8 +981,12 @@ static NSString *addressLine(NSString *name, NSString *address)
     if (![a.data writeToFile:[p filename] atomically:YES]) {
       NSRunAlertPanel(_(@"Save Attachment"), _(@"Could not write %@."), _(@"OK"), nil, nil, [p filename]);
     } else {
-      // never runnable: a program sent by mail is not started by a double click
-      [[NSFileManager defaultManager] setAttributes:@{NSFilePosixPermissions: @(0644)}
+      // never runnable: a program sent by mail is not started by a double
+      // click; readable by others only if the user's umask says so (0644
+      // made it readable by everyone)
+      mode_t mask = umask(0);
+      umask(mask);
+      [[NSFileManager defaultManager] setAttributes:@{NSFilePosixPermissions: @(0666 & ~mask)}
                                        ofItemAtPath:[p filename] error:NULL];
     }
   }
@@ -1000,7 +1023,19 @@ static NSString *addressLine(NSString *name, NSString *address)
     NSRunAlertPanel(_(@"Link"), _(@"Mail does not open this kind of link:\n%@"), _(@"OK"), nil, nil, url);
     return YES;
   }
-  NSString *host = [MLHTML hostOfURL:url] ?: @"?";
+  NSString *host = [MLHTML hostOfURL:url];
+  if (host == nil) {
+    // (a browser would find a host Mail does not see: not checked)
+    NSRunAlertPanel(_(@"Link"), _(@"Mail does not open this kind of link:\n%@"), _(@"OK"), nil, nil, url);
+    return YES;
+  }
+  // international letters: the xn-- form too (letters that look alike)
+  NSRange xn = [[url lowercaseString] rangeOfString:@"xn--"];
+  if (xn.location != NSNotFound) {
+    NSURL *parsed = [NSURL URLWithString:url];
+    NSString *ascii = [[parsed host] lowercaseString];
+    if ([ascii length] && ![ascii isEqualToString:host]) host = [NSString stringWithFormat:@"%@ (%@)", host, ascii];
+  }
   MLSafetyReport *r = _shown ? [_reports objectForKey:keyOf(_shown)] : nil;
   NSString *warn = r.level >= MLSafetyDanger ? _(@"\n\nThis message looks like a fraud: do not enter a password or a card number on the page.")
                  : r.level >= MLSafetyWarning ? _(@"\n\nBe careful: this message has signs of a fraud.") : @"";

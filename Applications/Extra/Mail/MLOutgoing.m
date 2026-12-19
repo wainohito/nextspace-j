@@ -21,9 +21,27 @@ static BOOL isASCII(NSString *s)
   return [s canBeConvertedToEncoding:NSASCIIStringEncoding];
 }
 
+// a header value on one line: line ends and the other control letters as
+// spaces. What goes in a header comes also from received mail (the subject
+// and the names of a reply, the "To" of a mailto: link with %0D%0A): a line
+// end in it started a header (or the text) of the sender's choosing, in a
+// message sent and signed by the user.
+static NSString *oneLine(NSString *s)
+{
+  if (s == nil) return nil;
+  NSMutableString *m = [NSMutableString stringWithCapacity:[s length]];
+  for (NSUInteger i = 0; i < [s length]; i++) {
+    unichar c = [s characterAtIndex:i];
+    if (c < 0x20 || c == 0x7F || c == 0x85 || c == 0x2028 || c == 0x2029) c = ' ';
+    [m appendString:[NSString stringWithCharacters:&c length:1]];
+  }
+  return m;
+}
+
 // "=?UTF-8?B?...?=" words (at most 75 characters each), folded
 static NSString *encodedWords(NSString *s)
 {
+  s = oneLine(s);
   if (isASCII(s)) return s;
   NSMutableArray *words = [NSMutableArray array];
   NSUInteger i = 0, n = [s length];
@@ -97,6 +115,7 @@ static BOOL looksLikeAddress(NSString *a)
   NSRange at = [a rangeOfString:@"@"];
   if (at.location == NSNotFound || at.location == 0 || NSMaxRange(at) >= [a length]) return NO;
   if ([a rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@" \t<>()[],;:\"\\"]].location != NSNotFound) return NO;
+  if ([a rangeOfCharacterFromSet:[NSCharacterSet controlCharacterSet]].location != NSNotFound) return NO;   // (RCPT TO:)
   if (!isASCII(a)) return NO;
   NSString *domain = [a substringFromIndex:NSMaxRange(at)];
   return [domain rangeOfString:@"."].location != NSNotFound ||
@@ -106,7 +125,7 @@ static BOOL looksLikeAddress(NSString *a)
 static NSString *headerAddresses(NSString *list)
 {
   NSMutableArray *out = [NSMutableArray array];
-  for (NSString *item in addressItems(list)) {
+  for (NSString *item in addressItems(oneLine(list))) {
     NSString *name, *address;
     splitItem(item, &name, &address);
     if ([name length] == 0) {
@@ -408,8 +427,8 @@ static NSMutableSet *sessions;
     [m appendFormat:@"Cc: %@\n", headerAddresses(self.cc)];
   [m appendFormat:@"Subject: %@\n", encodedWords(self.subject ?: @"")];
   [m appendFormat:@"Message-ID: %@\n", messageID];
-  if ([self.inReplyTo length]) [m appendFormat:@"In-Reply-To: %@\n", self.inReplyTo];
-  if ([self.references length]) [m appendFormat:@"References: %@\n", self.references];
+  if ([self.inReplyTo length]) [m appendFormat:@"In-Reply-To: %@\n", oneLine(self.inReplyTo)];
+  if ([self.references length]) [m appendFormat:@"References: %@\n", oneLine(self.references)];
   [m appendString:@"MIME-Version: 1.0\n"];
   [m appendString:@"User-Agent: NEXTSPACE-J Mail\n"];
 
@@ -422,7 +441,7 @@ static NSMutableSet *sessions;
     [m appendFormat:@"\n--%@\n%@", boundary, textPart(self.body ?: @"")];
     for (id a in self.attachments) {
       NSString *name = [a filename] ?: @"attachment";
-      NSString *type = [[a contentType] length] ? [a contentType] : mimeTypeOf(name);
+      NSString *type = [[a contentType] length] ? oneLine([a contentType]) : mimeTypeOf(name);
       [m appendFormat:@"\n--%@\n", boundary];
       [m appendFormat:@"Content-Type: %@\n", type];
       [m appendString:@"Content-Transfer-Encoding: base64\n"];

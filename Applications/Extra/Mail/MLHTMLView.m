@@ -51,12 +51,18 @@ static Len parseLen(NSString *s, CGFloat em)
   NSScanner *sc = [NSScanner scannerWithString:s];
   double v;
   if (![sc scanDouble:&v]) return l;
+  // (1e400 is inf, and height:99999999999px made a view 100 billion points
+  // high: lengths are kept to what a page can use)
+  if (!isfinite(v)) return l;
+  v = MAX(-100000, MIN(100000, v));
   NSString *unit = [[s substringFromIndex:[sc scanLocation]]
                      stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
   if ([unit hasPrefix:@"%"]) { l.v = v; l.unit = '%'; }
   else if ([unit hasPrefix:@"em"] || [unit hasPrefix:@"rem"]) { l.v = v * em; l.unit = 'p'; }
   else if ([unit hasPrefix:@"pt"]) { l.v = v * 4.0 / 3.0; l.unit = 'p'; }
   else { l.v = v; l.unit = 'p'; }
+  if (!isfinite(l.v)) return noLen();
+  if (l.unit == 'p') l.v = MAX(-100000, MIN(100000, l.v));
   return l;
 }
 
@@ -131,6 +137,75 @@ static NSColor *colorIn(NSString *s)
 }
 
 // --- images ----------------------------------------------------------------
+
+/* The size an image says it has, from its first bytes (PNG, GIF, JPEG,
+   WebP), before it is decoded: a small file can say 20000 x 20000 pixels
+   (1.6 GB once decoded: four of them used all the memory). Other kinds
+   (TIFF...) are not shown: less code that reads what anyone sends. */
+static BOOL imageSize(NSData *d, unsigned long *w, unsigned long *h)
+{
+  const unsigned char *b = [d bytes];
+  NSUInteger n = [d length];
+  *w = *h = 0;
+  if (n >= 24 && memcmp(b, "\x89PNG\r\n\x1a\n", 8) == 0 && memcmp(b + 12, "IHDR", 4) == 0) {
+    *w = ((unsigned long)b[16] << 24) | (b[17] << 16) | (b[18] << 8) | b[19];
+    *h = ((unsigned long)b[20] << 24) | (b[21] << 16) | (b[22] << 8) | b[23];
+    return YES;
+  }
+  if (n >= 10 && (memcmp(b, "GIF87a", 6) == 0 || memcmp(b, "GIF89a", 6) == 0)) {
+    *w = b[6] | (b[7] << 8);
+    *h = b[8] | (b[9] << 8);
+    // (the frames are not larger than the screen in GIFs that work)
+    return YES;
+  }
+  if (n >= 4 && b[0] == 0xFF && b[1] == 0xD8) {
+    NSUInteger i = 2;
+    while (i + 9 < n) {
+      if (b[i] != 0xFF) { i++; continue; }
+      unsigned char m = b[i + 1];
+      if (m == 0xFF) { i++; continue; }
+      if (m == 0xD8 || m == 0x01 || (m >= 0xD0 && m <= 0xD7)) { i += 2; continue; }
+      NSUInteger len = (b[i + 2] << 8) | b[i + 3];
+      if ((m >= 0xC0 && m <= 0xCF) && m != 0xC4 && m != 0xC8 && m != 0xCC) {
+        *h = (b[i + 5] << 8) | b[i + 6];
+        *w = (b[i + 7] << 8) | b[i + 8];
+        return YES;
+      }
+      if (len < 2) return NO;
+      i += 2 + len;
+    }
+    return NO;
+  }
+  if (n >= 30 && memcmp(b, "RIFF", 4) == 0 && memcmp(b + 8, "WEBP", 4) == 0) {
+    if (memcmp(b + 12, "VP8 ", 4) == 0) {
+      *w = (b[26] | (b[27] << 8)) & 0x3FFF;
+      *h = (b[28] | (b[29] << 8)) & 0x3FFF;
+      return YES;
+    }
+    if (memcmp(b + 12, "VP8L", 4) == 0 && n >= 25) {
+      unsigned long v = b[21] | (b[22] << 8) | ((unsigned long)b[23] << 16) | ((unsigned long)b[24] << 24);
+      *w = (v & 0x3FFF) + 1;
+      *h = ((v >> 14) & 0x3FFF) + 1;
+      return YES;
+    }
+    if (memcmp(b + 12, "VP8X", 4) == 0) {
+      *w = (b[24] | (b[25] << 8) | ((unsigned long)b[26] << 16)) + 1;
+      *h = (b[27] | (b[28] << 8) | ((unsigned long)b[29] << 16)) + 1;
+      return YES;
+    }
+  }
+  return NO;
+}
+
+// an image of a message, or nil if it is too large or of another kind
+static NSImage *safeImage(NSData *d)
+{
+  unsigned long w, h;
+  if (d == nil || [d length] > 16 * 1024 * 1024) return nil;
+  if (!imageSize(d, &w, &h) || w == 0 || h == 0 || w > 10000 || h > 10000 || w * h > 25000000UL)
+    return nil;
+  return [[NSImage alloc] initWithData:d];
+}
 
 @interface MLImageCell : NSTextAttachmentCell
 {
@@ -326,14 +401,26 @@ static NSMutableDictionary *parseDecls(NSString *s)
 
 /* The rules of <style> with simple selectors (tag, .class, tag.class,
    #id); the others, and @media, are left out. */
+#define MAX_STYLE_RULES 5000
+#define MAX_STYLE_LENGTH (1024 * 1024)
+
 static void parseStyleSheet(NSString *css, NSMutableArray *rules)
 {
-  NSMutableString *s = [css mutableCopy];
-  // comments
-  NSRange r;
-  while ((r = [s rangeOfString:@"/*"]).location != NSNotFound) {
-    NSRange e = [s rangeOfString:@"*/" options:0 range:NSMakeRange(r.location, [s length] - r.location)];
-    [s deleteCharactersInRange:NSMakeRange(r.location, (e.location == NSNotFound ? [s length] : NSMaxRange(e)) - r.location)];
+  // comments (in one pass: a delete for each comment was slow for many)
+  if ([css length] > MAX_STYLE_LENGTH) css = [css substringToIndex:MAX_STYLE_LENGTH];
+  NSMutableString *s = [NSMutableString stringWithCapacity:[css length]];
+  {
+    NSUInteger i = 0, n = [css length];
+    while (i < n) {
+      NSRange r = [css rangeOfString:@"/*" options:0 range:NSMakeRange(i, n - i)];
+      if (r.location == NSNotFound) {
+        [s appendString:[css substringFromIndex:i]];
+        break;
+      }
+      [s appendString:[css substringWithRange:NSMakeRange(i, r.location - i)]];
+      NSRange e = [css rangeOfString:@"*/" options:0 range:NSMakeRange(NSMaxRange(r), n - NSMaxRange(r))];
+      i = e.location == NSNotFound ? n : NSMaxRange(e);
+    }
   }
   NSUInteger i = 0, n = [s length];
   while (i < n) {
@@ -355,6 +442,7 @@ static void parseStyleSheet(NSString *css, NSMutableArray *rules)
       NSString *t = [[one stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] lowercaseString];
       if ([t length] == 0 || [t rangeOfCharacterFromSet:
             [NSCharacterSet characterSetWithCharactersInString:@" >+~:[*"]].location != NSNotFound) continue;
+      if ([rules count] >= MAX_STYLE_RULES) return;
       [rules addObject:@[t, decls]];
     }
     i = j + 1;
@@ -378,7 +466,9 @@ static NSString *attr(xmlNode *n, const char *name)
   NSMutableArray *_texts;          // the text boxes, in order
   NSMutableArray *_cells;          // MLImageCell
   NSMutableArray *_rules;          // <style>: @[selector, decls]
+  NSMutableDictionary *_ruleIndex; // "t:tag", ".:class", "#:id", "tc:tag.class" -> @[@[order, decls]...]
   BOOL _remoteLoaded;
+  BOOL _linksOnly;                 // +linksOfHTML: no images decoded, no layout
   CGFloat _laidOutWidth;
   // the pending text of the block being built
   NSMutableAttributedString *_pending;
@@ -413,6 +503,44 @@ static NSString *attr(xmlNode *n, const char *name)
 }
 
 - (BOOL) remoteImagesLoaded { return _remoteLoaded; }
+
++ (NSArray *) linksOfHTML: (NSString *)html
+{
+  MLHTMLView *v = [[MLHTMLView alloc] initWithFrame:NSMakeRect(0, 0, 600, 400)];
+  v->_linksOnly = YES;
+  [v setHeader:nil html:html];
+  return [v links];
+}
+
+- (NSArray *) links
+{
+  NSMutableArray *out = [NSMutableArray array];
+  NSString *attachment = [NSString stringWithFormat:@"%C", (unichar)NSAttachmentCharacter];
+  for (MLBox *t in _texts) {
+    __block NSString *href = nil;
+    __block NSMutableString *text = nil;
+    void (^done)(void) = ^{
+      if (href == nil) return;
+      MLLink *l = [MLLink new];
+      l.href = href;
+      l.text = [[text stringByReplacingOccurrencesOfString:attachment withString:@""]
+                 stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+      [out addObject:l];
+    };
+    eachRun(t->storage, NSLinkAttributeName, ^(id v, NSRange r) {
+      NSString *h = [v isKindOfClass:[NSURL class]] ? [v absoluteString] : v;
+      if (h != nil && [h isEqual:href]) {
+        [text appendString:[[t->storage string] substringWithRange:r]];
+        return;
+      }
+      done();
+      href = h;
+      text = h ? [[[t->storage string] substringWithRange:r] mutableCopy] : nil;
+    });
+    done();
+  }
+  return out;
+}
 
 // the declarations of an element: its tag, its attributes, <style>, style=
 - (NSMutableDictionary *) declsFor: (xmlNode *)n tag: (NSString *)tag
@@ -479,22 +607,36 @@ static NSString *attr(xmlNode *n, const char *name)
     if ((v = attr(n, "background"))) {} // images: not shown
   }
   // <style>
-  if ([_rules count]) {
+  // (looked up by tag, class and id, then in the order of the style
+  // sheet: each element went through every rule, rules x elements was
+  // minutes for a large message)
+  if ([_ruleIndex count]) {
     NSString *cls = attr(n, "class"), *ident = [attr(n, "id") lowercaseString];
     NSArray *classes = cls ? [[cls lowercaseString] componentsSeparatedByCharactersInSet:
                                [NSCharacterSet whitespaceCharacterSet]] : @[];
-    for (NSArray *rule in _rules) {
-      NSString *sel = rule[0];
-      BOOL match = NO;
-      if ([sel hasPrefix:@"."]) match = [classes containsObject:[sel substringFromIndex:1]];
-      else if ([sel hasPrefix:@"#"]) match = ident && [ident isEqualToString:[sel substringFromIndex:1]];
-      else {
-        NSRange dot = [sel rangeOfString:@"."];
-        if (dot.location == NSNotFound) match = [sel isEqualToString:tag];
-        else match = [[sel substringToIndex:dot.location] isEqualToString:tag] &&
-                     [classes containsObject:[sel substringFromIndex:NSMaxRange(dot)]];
-      }
-      if (match) [d addEntriesFromDictionary:rule[1]];
+    NSMutableArray *keys = [NSMutableArray arrayWithObject:[@"t:" stringByAppendingString:tag]];
+    NSUInteger k = 0;
+    for (NSString *c in classes) {
+      if ([c length] == 0 || ++k > 32) continue;
+      [keys addObject:[@".:" stringByAppendingString:c]];
+      [keys addObject:[NSString stringWithFormat:@"tc:%@.%@", tag, c]];
+    }
+    if ([ident length]) [keys addObject:[@"#:" stringByAppendingString:ident]];
+    NSMutableArray *found = [NSMutableArray array];
+    for (NSString *key in keys) {
+      NSArray *list = _ruleIndex[key];
+      if (list) [found addObjectsFromArray:list];
+    }
+    if ([found count] > 1) {
+      [found sortUsingComparator:^NSComparisonResult(NSArray *a, NSArray *b) {
+        return [a[0] compare:b[0]];
+      }];
+    }
+    NSNumber *last = nil;
+    for (NSArray *rule in found) {
+      if ([rule[0] isEqual:last]) continue;   // (a class given twice)
+      last = rule[0];
+      [d addEntriesFromDictionary:rule[1]];
     }
   }
   if ((v = attr(n, "style"))) [d addEntriesFromDictionary:parseDecls(v)];
@@ -561,6 +703,7 @@ static MLTextStyle *textStyle(MLTextStyle *parent, NSDictionary *d)
         ts->lineHeight = x * ts->size;
       else
         ts->lineHeight = resolve(parseLen(v, ts->size), ts->size);
+      if (!isfinite(ts->lineHeight) || ts->lineHeight > 500) ts->lineHeight = 0;
     }
   }
   if ((v = [d[@"white-space"] lowercaseString])) ts->pre = [v hasPrefix:@"pre"];
@@ -774,11 +917,13 @@ static CGFloat borderWidth(NSString *s, NSColor **color)
   if ((v = d[@"width"])) { Len l = parseLen(v, ts->size); if (l.unit) cell->w = l; }
   if ((v = d[@"height"])) { Len l = parseLen(v, ts->size); if (l.unit) cell->h = l; }
   NSString *lower = [cell->src lowercaseString];
-  if ([lower hasPrefix:@"cid:"]) {
+  if (_linksOnly) {
+    // (only the links are wanted)
+  } else if ([lower hasPrefix:@"cid:"]) {
     NSString *cid = [[cell->src substringFromIndex:4] lowercaseString];
     for (NSString *k in _inlineImages) {
       if ([[k lowercaseString] isEqualToString:cid]) {
-        cell->picture = [[NSImage alloc] initWithData:_inlineImages[k]];
+        cell->picture = safeImage(_inlineImages[k]);
         break;
       }
     }
@@ -788,7 +933,7 @@ static CGFloat borderWidth(NSString *s, NSColor **color)
         [cell->src length] < 8 * 1024 * 1024) {
       NSData *data = [[NSData alloc] initWithBase64EncodedString:[cell->src substringFromIndex:NSMaxRange(comma)]
                                                          options:NSDataBase64DecodingIgnoreUnknownCharacters];
-      if (data) cell->picture = [[NSImage alloc] initWithData:data];
+      if (data) cell->picture = safeImage(data);
     }
   } else if ([lower hasPrefix:@"http://"] || [lower hasPrefix:@"https://"] || [lower hasPrefix:@"//"]) {
     cell->remote = YES;
@@ -906,9 +1051,11 @@ static CGFloat borderWidth(NSString *s, NSColor **color)
   MLBox *t = [[MLBox alloc] initWithKind:BoxTable];
   [self applyBox:t decls:d style:ts];
   NSString *v;
-  t->spacing = (v = attr(n, "cellspacing")) ? MAX(0, [v doubleValue]) : 2;
+  t->spacing = (v = attr(n, "cellspacing")) ? MAX(0, MIN(100, [v doubleValue])) : 2;
+  if (!isfinite(t->spacing)) t->spacing = 2;
   if ([[d[@"border-collapse"] lowercaseString] isEqualToString:@"collapse"]) t->spacing = 0;
-  CGFloat padding = (v = attr(n, "cellpadding")) ? MAX(0, [v doubleValue]) : 1;
+  CGFloat padding = (v = attr(n, "cellpadding")) ? MAX(0, MIN(100, [v doubleValue])) : 1;
+  if (!isfinite(padding)) padding = 1;
   xmlChar *bv = xmlGetProp(n, (const xmlChar *)"border");
   CGFloat cellBorder = bv ? MIN(1, MAX(0, atof((const char *)bv))) : 0;
   if (bv) xmlFree(bv);
@@ -971,6 +1118,7 @@ static CGFloat borderWidth(NSString *s, NSColor **color)
   [_texts removeAllObjects];
   [_cells removeAllObjects];
   _rules = [NSMutableArray array];
+  _ruleIndex = nil;
   _remoteLoaded = NO;
   _anchorBox = _focusBox = -1;
   _pending = nil;
@@ -1003,12 +1151,31 @@ static CGFloat borderWidth(NSString *s, NSColor **color)
         if (c->type != XML_ELEMENT_NODE) continue;
         if (xmlStrcasecmp(c->name, (const xmlChar *)"style") == 0) {
           xmlChar *css = xmlNodeGetContent(c);
-          if (css) { parseStyleSheet([NSString stringWithUTF8String:(const char *)css] ?: @"", _rules); xmlFree(css); }
+          if (css) {
+            if ([_rules count] < MAX_STYLE_RULES)
+              parseStyleSheet([NSString stringWithUTF8String:(const char *)css] ?: @"", _rules);
+            xmlFree(css);
+          }
         } else {
           [stack addObject:[NSValue valueWithPointer:c]];
         }
       }
     }
+    // the rules by what they select
+    _ruleIndex = [NSMutableDictionary dictionary];
+    NSUInteger order = 0;
+    for (NSArray *rule in _rules) {
+      NSString *sel = rule[0], *key;
+      NSRange dot = [sel rangeOfString:@"."];
+      if ([sel hasPrefix:@"."]) key = [@".:" stringByAppendingString:[sel substringFromIndex:1]];
+      else if ([sel hasPrefix:@"#"]) key = [@"#:" stringByAppendingString:[sel substringFromIndex:1]];
+      else if (dot.location == NSNotFound) key = [@"t:" stringByAppendingString:sel];
+      else key = [@"tc:" stringByAppendingString:sel];
+      NSMutableArray *list = _ruleIndex[key];
+      if (list == nil) _ruleIndex[key] = list = [NSMutableArray array];
+      [list addObject:@[@(order++), rule[1]]];
+    }
+
     MLTextStyle *ts = [MLTextStyle new];
     ts->size = 14;
     ts->color = [NSColor blackColor];
@@ -1030,7 +1197,7 @@ static CGFloat borderWidth(NSString *s, NSColor **color)
   }
   [self collectTexts:_root];
   _laidOutWidth = -1;
-  [self relayout];
+  if (!_linksOnly) [self relayout];
 }
 
 - (void) collectTexts: (MLBox *)b
@@ -1606,10 +1773,19 @@ static NSBezierPath *rounded(NSRect f, const CGFloat *r)
 {
   if (_remoteLoaded) return;
   _remoteLoaded = YES;
-  NSMutableSet *urls = [NSMutableSet set];
-  for (MLImageCell *c in _cells) if (c->remote && c->picture == nil) [urls addObject:c->src];
+  // at most 100 images, 4 at a time (a thread for each of thousands)
+  static NSOperationQueue *queue;
+  if (queue == nil) {
+    queue = [NSOperationQueue new];
+    [queue setMaxConcurrentOperationCount:4];
+  }
+  NSMutableOrderedSet *urls = [NSMutableOrderedSet orderedSet];
+  for (MLImageCell *c in _cells) {
+    if (c->remote && c->picture == nil) [urls addObject:c->src];
+    if ([urls count] >= 100) break;
+  }
   for (NSString *u in urls) {
-    [NSThread detachNewThreadSelector:@selector(fetch:) toTarget:self withObject:u];
+    [queue addOperation:[[NSInvocationOperation alloc] initWithTarget:self selector:@selector(fetch:) object:u]];
   }
 }
 
@@ -1628,13 +1804,16 @@ static NSBezierPath *rounded(NSRect f, const CGFloat *r)
     NSURLResponse *resp = nil;
     NSData *data = [NSURLConnection sendSynchronousRequest:req returningResponse:&resp error:NULL];
     if (data == nil || [data length] > 10 * 1024 * 1024) return;
+    // (not where a redirection went if it is not on the network: file:...)
+    NSString *got = [[[resp URL] scheme] lowercaseString];
+    if (got != nil && !([got isEqualToString:@"http"] || [got isEqualToString:@"https"])) return;
     [self performSelectorOnMainThread:@selector(fetched:) withObject:@[u, data] waitUntilDone:NO];
   }
 }
 
 - (void) fetched: (NSArray *)result
 {
-  NSImage *image = [[NSImage alloc] initWithData:result[1]];
+  NSImage *image = safeImage(result[1]);
   if (image == nil) return;
   for (MLImageCell *c in _cells) if (c->remote && [c->src isEqualToString:result[0]]) c->picture = image;
   [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(relayoutForImages) object:nil];

@@ -19,6 +19,8 @@ typedef NS_ENUM(NSInteger, MLDKIMStatus) {
 @property (nonatomic, copy) NSString *selector;   // s=
 @property (nonatomic, copy) NSString *algorithm;  // a=
 @property (nonatomic, copy) NSString *reason;     // why it isn't a pass (English key)
+@property (nonatomic) BOOL partial;               // a pass for only the start of the body (l=)
+@property (nonatomic) BOOL subjectUnsigned;       // a pass that does not cover the Subject
 @end
 
 @interface MLDKIM : NSObject

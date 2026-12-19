@@ -191,3 +191,11 @@
 "\n\nBe careful: this message has signs of a fraud." = "\n\nBe careful: this message has signs of a fraud.";
 "\n\nThis message looks like a fraud: do not enter a password or a card number on the page." = "\n\nThis message looks like a fraud: do not enter a password or a card number on the page.";
 "“%@” is not a mail address." = "“%@” is not a mail address.";
+"This message has %lu From: lines: the sender shown may not be the one that was checked." = "This message has %lu From: lines: the sender shown may not be the one that was checked.";
+"This message has %lu Subject: lines: the subject shown may not be the one that was signed." = "This message has %lu Subject: lines: the subject shown may not be the one that was signed.";
+"The receiving server (%@) checked %@, but the sender shown is %@." = "The receiving server (%@) checked %@, but the sender shown is %@.";
+"(Mail could not read this message: its source is shown.)" = "(Mail could not read this message: its source is shown.)";
+"Signed by %@ (DKIM), but only the start of the text: what comes after it may have been added on the way." = "Signed by %@ (DKIM), but only the start of the text: what comes after it may have been added on the way.";
+"The subject is not covered by the signature of %@: it may have been changed on the way." = "The subject is not covered by the signature of %@: it may have been changed on the way.";
+"The results of the checks (%@) were not written by the receiving server: not used." = "The results of the checks (%@) were not written by the receiving server: not used.";
+"Mail does not open this kind of link:\n%@" = "Mail does not open this kind of link:\n%@";
