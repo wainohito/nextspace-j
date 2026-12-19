@@ -58,6 +58,27 @@
   [self setNeedsDisplay:YES];
 }
 
+- (void) setBusy: (BOOL)busy
+{
+  if (busy == _busy) return;
+  _busy = busy;
+  [_timer invalidate];
+  _timer = nil;
+  _phase = 0;
+  if (busy) {
+    _timer = [NSTimer scheduledTimerWithTimeInterval:0.12 target:self selector:@selector(tick:)
+                                            userInfo:nil repeats:YES];
+  }
+  [self setNeedsDisplay:YES];
+}
+
+- (void) tick: (NSTimer *)t
+{
+  if ([self window] == nil) { [self setBusy:NO]; return; }
+  _phase = (_phase + 1) % 8;
+  [self setNeedsDisplay:YES];
+}
+
 - (void) drawRect: (NSRect)dirty
 {
   NSRect b = [self bounds];
@@ -80,7 +101,17 @@
   CGFloat textHeight = [font defaultLineHeightForFont];
   CGFloat side = MIN(NSWidth(b) - 12, NSHeight(b) - textHeight - 8);
   NSRect iconRect = NSMakeRect(floor((NSWidth(b) - side) / 2), textHeight + 4, side, side);
-  [MLToolButton drawIcon:_icon inRect:iconRect enabled:enabled];
+  if (_busy) {
+    // down and back up again, as mail coming in
+    static const CGFloat drop[] = {0, 1, 2, 3, 4, 3, 2, 1};
+    iconRect.origin.y -= drop[_phase];
+    [NSGraphicsContext saveGraphicsState];
+    NSRectClip(NSMakeRect(2, textHeight + 2, NSWidth(b) - 4, NSHeight(b) - textHeight - 4));
+    [MLToolButton drawIcon:_icon inRect:iconRect enabled:enabled];
+    [NSGraphicsContext restoreGraphicsState];
+  } else {
+    [MLToolButton drawIcon:_icon inRect:iconRect enabled:enabled];
+  }
 
   if (_badge > 0) {
     NSString *s = _badge > 99 ? @"99+" : [NSString stringWithFormat:@"%ld", (long)_badge];

@@ -300,6 +300,20 @@ static NSRect place(CGFloat x, CGFloat y, CGFloat w, CGFloat h)
   }
   _buttons = all;
 
+  // what Mail is doing, at the right of the buttons (no bar at the bottom:
+  // the room is the message's)
+  _status = [[NSTextField alloc] initWithFrame:place(x + 12, H - 50, W - x - 18, 34)];
+  [_status setEditable:NO];
+  [_status setSelectable:NO];
+  [_status setBordered:NO];
+  [_status setBezeled:NO];
+  [_status setDrawsBackground:NO];
+  [_status setFont:[NSFont systemFontOfSize:11]];
+  [_status setTextColor:[NSColor darkGrayColor]];
+  [[_status cell] setWraps:YES];
+  [_status setAutoresizingMask:NSViewWidthSizable | NSViewMinYMargin];
+  [cv addSubview:_status];
+
   // (in the row over the message: see below)
   _find = [[NSTextField alloc] initWithFrame:place(0, 0, 208, 22)];
   [_find setAutoresizingMask:NSViewMinXMargin | NSViewMinYMargin];
@@ -309,7 +323,7 @@ static NSRect place(CGFloat x, CGFloat y, CGFloat w, CGFloat h)
   [[_find cell] setPlaceholderString:_(@"Find (sender, subject)")];
 
   // the list over the message
-  NSSplitView *split = [[NSSplitView alloc] initWithFrame:place(0, 26, W, H - 26 - 66)];
+  NSSplitView *split = [[NSSplitView alloc] initWithFrame:place(0, 0, W, H - 66)];
   [split setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
   [split setVertical:NO];
 
@@ -414,15 +428,6 @@ static NSRect place(CGFloat x, CGFloat y, CGFloat w, CGFloat h)
   [split addSubview:mv];
   [cv addSubview:split];
 
-  _status = [[NSTextField alloc] initWithFrame:place(6, 4, W - 12, 18)];
-  [_status setEditable:NO];
-  [_status setSelectable:NO];
-  [_status setBordered:NO];
-  [_status setBezeled:NO];
-  [_status setDrawsBackground:NO];
-  [_status setFont:[NSFont systemFontOfSize:11]];
-  [_status setAutoresizingMask:NSViewWidthSizable | NSViewMaxYMargin];
-  [cv addSubview:_status];
 
   [self showNothing];
   [self updateButtons];
@@ -1249,11 +1254,13 @@ static NSString *withPrefix(NSString *subject, NSString *prefix)
 - (void) imap: (MLIMAP *)imap status: (NSString *)status
 {
   [_status setStringValue:status ?: @""];
+  [[_buttons objectForKey:@(MLIconGetMail)] setBusy:[status length] > 0];
 }
 
 - (void) imap: (MLIMAP *)imap failed: (NSString *)why
 {
   [_status setStringValue:why ?: @""];
+  [[_buttons objectForKey:@(MLIconGetMail)] setBusy:NO];
   NSRunAlertPanel(_(@"Mail"), @"%@", _(@"OK"), nil, nil, why);
 }
 
