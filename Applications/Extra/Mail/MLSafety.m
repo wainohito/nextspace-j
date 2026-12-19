@@ -427,6 +427,8 @@ static NSString *firstLabel(NSString *domain)
           _(@"The receiving server (%@) found that the signature (DKIM) does not match."), server]);
     }
     // the domain the server checked (header.from=) must be the sender's
+    // organization (Gmail writes the organizational domain: header.from=
+    // claude.com for no-reply@email.claude.com, which DMARC passes too)
     NSString *checked = nil;
     {
       NSString *lower = [ar lowercaseString];
@@ -438,7 +440,7 @@ static NSString *firstLabel(NSString *domain)
         [s scanUpToCharactersFromSet:[NSCharacterSet characterSetWithCharactersInString:@" \t;)"] intoString:&checked];
       }
     }
-    if ([dmarc isEqualToString:@"pass"] && checked != nil && from != nil && ![checked isEqualToString:from]) {
+    if ([dmarc isEqualToString:@"pass"] && checked != nil && from != nil && !sameOrg(checked, from)) {
       add(MLSafetyDanger, [NSString stringWithFormat:
           _(@"The receiving server (%@) checked %@, but the sender shown is %@."), server, checked, from]);
     } else if ([dmarc isEqualToString:@"pass"] && aligned == nil && froms == 1) {
