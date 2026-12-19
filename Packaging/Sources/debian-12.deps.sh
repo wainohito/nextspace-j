@@ -217,6 +217,7 @@ TRAY_DEPS="
 # Applications/Extra (gs-desktop apps, PDFKit, TerminalKit, WebBrowser)
 EXTRA_APPS_BUILD_DEPS="
     zlib1g-dev
+    libssl-dev
     libxtst-dev
     libsdl2-dev
     libvncserver-dev

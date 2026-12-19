@@ -1,0 +1,212 @@
+/*
+  MLMessage.m
+  Mail: a message read from its raw bytes.
+*/
+
+#import "MLMessage.h"
+#import <Pantomime/CWMessage.h>
+#import <Pantomime/CWPart.h>
+#import <Pantomime/CWMIMEMultipart.h>
+#import <Pantomime/CWInternetAddress.h>
+#import <Pantomime/CWMIMEUtility.h>
+#import <Pantomime/NSString+Extensions.h>
+
+@implementation MLAttachment
+@end
+
+@interface MLMessage ()
+{
+  NSArray *_fields;    // @[name (lower case), value] in order
+  NSMutableString *_plain;
+  NSMutableString *_htmlText;
+  NSMutableArray *_attachments;
+}
+@end
+
+@implementation MLMessage
+
+// LF line ends (what Pantomime parses)
+static NSData *withLF(NSData *raw)
+{
+  const unsigned char *b = [raw bytes];
+  NSUInteger n = [raw length];
+  NSMutableData *out = [NSMutableData dataWithCapacity:n];
+  NSUInteger start = 0;
+
+  for (NSUInteger i = 0; i < n; i++) {
+    if (b[i] == '\r' && i + 1 < n && b[i + 1] == '\n') {
+      [out appendBytes:b + start length:i - start];
+      start = i + 1;
+    }
+  }
+  [out appendBytes:b + start length:n - start];
+  return out;
+}
+
+static NSArray *headerFields(NSData *lf)
+{
+  const char *b = [lf bytes];
+  NSUInteger n = [lf length], i = 0;
+  NSMutableArray *fields = [NSMutableArray array];
+
+  while (i < n && b[i] != '\n') {
+    NSUInteger start = i;
+    while (i < n) {
+      if (b[i] == '\n') {
+        i++;
+        if (i >= n || (b[i] != ' ' && b[i] != '\t')) break;
+      } else {
+        i++;
+      }
+    }
+    NSData *d = [lf subdataWithRange:NSMakeRange(start, i - start)];
+    NSString *s = [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding];
+    if (s == nil) s = [[NSString alloc] initWithData:d encoding:NSISOLatin1StringEncoding];
+    NSRange colon = [s rangeOfString:@":"];
+    if (colon.location == NSNotFound) continue;
+    NSString *name = [[[s substringToIndex:colon.location] stringByTrimmingCharactersInSet:
+                         [NSCharacterSet whitespaceCharacterSet]] lowercaseString];
+    NSString *value = [s substringFromIndex:colon.location + 1];
+    // unfold
+    value = [[value componentsSeparatedByCharactersInSet:
+                      [NSCharacterSet newlineCharacterSet]] componentsJoinedByString:@""];
+    value = [value stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    [fields addObject:@[name, value]];
+  }
+  return fields;
+}
+
++ (NSString *) decodedHeader: (NSString *)value
+{
+  if ([value rangeOfString:@"=?"].location == NSNotFound) return value;
+  NSString *d = [CWMIMEUtility decodeHeader:[value dataUsingEncoding:NSUTF8StringEncoding]
+                                    charset:nil];
+  return d ?: value;
+}
+
++ (NSString *) domainOfAddress: (NSString *)address
+{
+  NSRange at = [address rangeOfString:@"@" options:NSBackwardsSearch];
+  if (at.location == NSNotFound) return nil;
+  NSString *d = [[address substringFromIndex:at.location + 1] lowercaseString];
+  d = [d stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@" >.\t"]];
+  return [d length] > 0 ? d : nil;
+}
+
+- (NSArray *) headerValues: (NSString *)name
+{
+  NSMutableArray *values = [NSMutableArray array];
+  NSString *n = [name lowercaseString];
+  for (NSArray *f in _fields) {
+    if ([[f objectAtIndex:0] isEqualToString:n]) [values addObject:[f objectAtIndex:1]];
+  }
+  return values;
+}
+
+static NSString *textOfPart(CWPart *p)
+{
+  id c = [p content];
+  if ([c isKindOfClass:[NSString class]]) return c;
+  if (![c isKindOfClass:[NSData class]]) return nil;
+  NSString *charset = [p charset];
+  NSString *s = nil;
+  if ([charset length] > 0) {
+    s = [NSString stringWithData:c charset:[charset dataUsingEncoding:NSASCIIStringEncoding]];
+  }
+  if (s == nil) s = [[NSString alloc] initWithData:c encoding:NSUTF8StringEncoding];
+  if (s == nil) s = [[NSString alloc] initWithData:c encoding:NSISO2022JPStringEncoding];
+  if (s == nil) s = [[NSString alloc] initWithData:c encoding:NSShiftJISStringEncoding];
+  if (s == nil) s = [[NSString alloc] initWithData:c encoding:NSISOLatin1StringEncoding];
+  return s;
+}
+
+- (void) collect: (CWPart *)part alternative: (BOOL)inAlternative
+{
+  id c = [part content];
+
+  if ([c isKindOfClass:[CWMIMEMultipart class]]) {
+    BOOL alt = [part isMIMEType:@"multipart" subType:@"alternative"];
+    for (NSUInteger i = 0; i < [c count]; i++) {
+      [self collect:[c partAtIndex:i] alternative:alt];
+    }
+    return;
+  }
+  BOOL attached = [part contentDisposition] == PantomimeAttachmentDisposition ||
+                  ([[part filename] length] > 0 && ![part isMIMEType:@"text" subType:@"*"]);
+  if (!attached && [part isMIMEType:@"text" subType:@"plain"]) {
+    NSString *t = textOfPart(part);
+    if (t) {
+      if ([_plain length] > 0 && !inAlternative) [_plain appendString:@"\n\n"];
+      if (!inAlternative || [_plain length] == 0) [_plain appendString:t];
+    }
+    return;
+  }
+  if (!attached && [part isMIMEType:@"text" subType:@"html"]) {
+    NSString *t = textOfPart(part);
+    if (t) {
+      if ([_htmlText length] > 0) [_htmlText appendString:@"<hr>"];
+      [_htmlText appendString:t];
+    }
+    return;
+  }
+  // everything else is an attachment (a forwarded message too)
+  MLAttachment *a = [MLAttachment new];
+  a.contentType = [[part contentType] lowercaseString] ?: @"application/octet-stream";
+  a.filename = [part filename];
+  if ([a.filename length] == 0) {
+    a.filename = [a.contentType isEqualToString:@"message/rfc822"] ? @"message.eml" : @"attachment";
+  }
+  if ([c isKindOfClass:[NSData class]]) a.data = c;
+  else if ([c isKindOfClass:[CWMessage class]]) a.data = [(CWMessage *)c rawSource] ?: [(CWMessage *)c dataValue];
+  else if ([c isKindOfClass:[NSString class]]) a.data = [c dataUsingEncoding:NSUTF8StringEncoding];
+  [_attachments addObject:a];
+}
+
++ (instancetype) messageWithData: (NSData *)raw
+{
+  return [[self alloc] initWithData:raw];
+}
+
+- (instancetype) initWithData: (NSData *)raw
+{
+  if ((self = [super init]) == nil) return nil;
+  _raw = raw;
+  NSData *lf = withLF(raw);
+  _fields = headerFields(lf);
+  _message = [[CWMessage alloc] initWithData:lf];
+
+  CWInternetAddress *from = [_message from];
+  _fromAddress = [from address] ?: @"";
+  _fromName = [from personal] ?: @"";
+  _fromDomain = [MLMessage domainOfAddress:_fromAddress];
+  _subject = [_message subject] ?: @"";
+  _date = [_message receivedDate];
+
+  NSMutableArray *to = [NSMutableArray array], *cc = [NSMutableArray array];
+  for (CWInternetAddress *a in [_message recipients]) {
+    NSString *s = [a stringValue];
+    if (s == nil) continue;
+    if ([a type] == PantomimeCcRecipient) [cc addObject:s];
+    else if ([a type] == PantomimeToRecipient) [to addObject:s];
+  }
+  _to = [to componentsJoinedByString:@", "];
+  _cc = [cc componentsJoinedByString:@", "];
+
+  NSMutableArray *replyTo = [NSMutableArray array];
+  for (CWInternetAddress *a in [_message replyTo]) {
+    if ([a address]) [replyTo addObject:[a address]];
+  }
+  _replyToAddresses = replyTo;
+
+  _plain = [NSMutableString string];
+  _htmlText = [NSMutableString string];
+  _attachments = [NSMutableArray array];
+  [self collect:_message alternative:NO];
+  return self;
+}
+
+- (NSString *) plainText { return [_plain length] ? _plain : nil; }
+- (NSString *) html { return [_htmlText length] ? _htmlText : nil; }
+- (NSArray *) attachments { return _attachments; }
+
+@end

@@ -22,6 +22,7 @@ SUBPROJECTS = \
 	ImageViewer \
 	InnerSpace \
 	Kartei \
+	Mail \
 	Librarian \
 	NetHood \
 	NotMon \

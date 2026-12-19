@@ -1,0 +1,9 @@
+{
+    ApplicationName = Mail;
+    ApplicationDescription = "Mail for IMAP and SMTP over TLS (Gmail with an app password): DKIM signatures, HTML mail as text, signs of fraud";
+    ApplicationRelease = "0.1";
+    Authors = ("NEXTSPACE-J");
+    Copyright = "Copyright (C) 2026 NEXTSPACE-J";
+    CopyrightDescription = "GNU General Public License, version 2 or later. Pantomime 1.4.0 (Ludovic Marcotte and others): GNU LGPL, version 2.1 or later";
+    NSIcon = "Mail.tiff";
+}

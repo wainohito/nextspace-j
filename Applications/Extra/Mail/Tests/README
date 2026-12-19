@@ -1,0 +1,29 @@
+Tests of Mail
+
+make test       coretest (reading, HTML as text, DKIM, the safety report)
+                and dkimtest (DKIM alone): run them on message files,
+                obj/coretest FILE...  obj/dkimtest FILE...
+make nettest    nettest: IMAP and SMTP against the test servers
+
+The test servers (no root, nothing outside /var/tmp/mailtest):
+
+  Tests/mailtest-setup.sh
+
+starts dovecot (IMAPS 127.0.0.1:10993) and an SMTP server (smtpd.py,
+aiosmtpd: 10587 STARTTLS, 10465 TLS) with the user test@localhost /
+testpass, a test CA and certificate for localhost, and delivers sample
+messages (mksamples.py: Japanese, signed, a changed signed message, HTML,
+phishing, punycode, a program as attachment). variants.py writes DKIM
+canonicalization variants (dkimpy) to /var/tmp/mailtest/dkimvar.
+
+The test CA is trusted only by programs started with
+
+  SSL_CERT_FILE=/var/tmp/mailtest/ca.pem
+
+and the DKIM keys of the samples are found in the file named by
+
+  NSJ_DKIM_KEYS=/var/tmp/mailtest/dkim-keys.txt
+
+(instead of the DNS). nettest ok | implicit | badpass | badhost: the
+whole round (STARTTLS / TLS for SMTP), a wrong password, a host name the
+certificate is not for (must fail).

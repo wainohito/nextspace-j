@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build and install the extra applications (and the PDFKit framework they
+# Build and install the extra applications (and the frameworks they
 # need) into the LOCAL domain (/Applications, /Library).
 # Usage: ./build.sh            (asks for sudo when installing)
 #        DESTDIR=/path ./build.sh   install into a staging directory (packages;
@@ -22,6 +22,12 @@ install_local() {
 
 # TerminalKit (from gs-terminal; needed by CloudManager, NotMon, SystemManager)
 cd Frameworks/TerminalKit
+make
+install_local
+cd ../..
+
+# Pantomime (mail: MIME, IMAP, SMTP; needed by Mail)
+cd Frameworks/Pantomime
 make
 install_local
 cd ../..

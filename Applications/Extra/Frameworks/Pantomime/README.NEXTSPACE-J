@@ -1,0 +1,21 @@
+Pantomime 1.4.0 for NEXTSPACE-J (used by Applications/Extra/Mail)
+
+From Debian: pantomime_1.4.0+dfsg.orig.tar.xz with the patches of the
+Debian package (debian/patches). Pantomime is by Ludovic Marcotte
+and others: GNU Lesser General Public License, version 2.1 or later
+(COPYING).
+
+Changed for NEXTSPACE-J:
+
+- CWTCPConnection: TLS checks the server's certificate (the system's
+  trusted CAs, the host name or IP address), sends the host name (SNI),
+  TLS 1.2 at least; +lastSSLFailure says why a connection failed.
+- CWIMAPStore, CWSMTP: when STARTTLS fails the connection is closed
+  (it went on without encryption).
+- CWIMAPStore: LOGIN sends the user name and password as quoted strings
+  (or a literal), whatever letters they hold.
+- CWSMTP: MAIL FROM is the message's sender also when the recipients are
+  given (Bcc); it was "<(null)>".
+- CWDNSManager: names are looked up with getaddrinfo() in a thread (the
+  system's resolver and /etc/hosts); its own /etc/hosts reader took
+  "::1 localhost" for an IPv4 address.

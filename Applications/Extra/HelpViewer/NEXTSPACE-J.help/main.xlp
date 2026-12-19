@@ -115,6 +115,7 @@ NeXTSTEP のワークスペースのヘルプを元に、今の NEXTSPACE-J に�
 <li><b>NetHood</b>: ローカルネットワークの機器とサービスの一覧</li>
 <li><b>RemoteView</b>: VNC／RDP によるリモートデスクトップ</li>
 <li><b>CloudManager</b>: クラウドストレージの接続</li>
+<li><b>Mail</b>: IMAP と SMTP のメール (Gmail 対応)。DKIM 署名の確認、詐欺メールの警告、HTML メールのテキスト表示</li>
 </ul>
 <chapter src="WebBrowser.xlp" name="WebBrowser（ウェブブラウザ）"></chapter>
 <chapter src="Firefox.xlp" name="Firefox"></chapter>
@@ -124,6 +125,7 @@ NeXTSTEP のワークスペースのヘルプを元に、今の NEXTSPACE-J に�
 <chapter src="NetHood.xlp" name="NetHood（ネットワーク）"></chapter>
 <chapter src="RemoteView.xlp" name="RemoteView（リモート画面）"></chapter>
 <chapter src="CloudManager.xlp" name="CloudManager（クラウド）"></chapter>
+<chapter src="Mail.xlp" name="Mail（メール）"></chapter>
 </part>
 
 <part name="システムと管理">
