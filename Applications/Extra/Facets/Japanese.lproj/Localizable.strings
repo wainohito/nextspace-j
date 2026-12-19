@@ -173,3 +173,15 @@
 "High-Low-Close takes two or three series: high, low (and close)" = "株価のグラフには 2〜3 の系列 (高値・安値・終値) が要ります";
 "Select the cells (or the items) to show in a graph first" = "先にグラフにするセル (または項目) を選んでください";
 "A graph shows 50 series at most: select fewer rows or columns." = "グラフの系列は 50 個までです。行か列を減らして選んでください。";
+
+/* グラフへの書き込み */
+"Select and move" = "選択・移動";
+"Text" = "文字";
+"Line" = "線";
+"Arrow" = "矢印";
+"Rectangle" = "四角";
+"Oval" = "楕円";
+"Larger" = "大きく";
+"Smaller" = "小さく";
+"Fill Shape" = "図形を白で塗る";
+"Colors..." = "色...";

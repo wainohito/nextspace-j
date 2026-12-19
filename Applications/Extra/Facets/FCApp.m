@@ -59,6 +59,11 @@ static NSMenu *submenu(NSMenu *m, NSString *title)
   [add(nf, @"12%", @selector(setNumberFormat:), nil) setTag:3];
   [add(nf, @"12.3%", @selector(setNumberFormat:), nil) setTag:4];
   [add(nf, @"1234.5 (no separators)", @selector(setNumberFormat:), nil) setTag:5];
+  /* for the text and the shapes over a graph */
+  add(m, @"Larger", @selector(biggerShape:), @"+");
+  add(m, @"Smaller", @selector(smallerShape:), @"-");
+  add(m, @"Fill Shape", @selector(fillShape:), nil);
+  add(m, @"Colors...", @selector(orderFrontColorPanel:), @"C");
   add(m, @"Page Layout...", @selector(runPageLayout:), @"P");
 
   /* as Improv's Worksheet menu: items, groups, formulas */

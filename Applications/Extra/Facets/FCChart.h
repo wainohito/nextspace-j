@@ -22,6 +22,10 @@ enum {
   FCChartTypeCount
 };
 
+/* the tools of the palette: text and shapes drawn over the graph (as in
+   Improv's Presentation Builder) */
+enum { FCToolSelect = 0, FCToolText, FCToolLine, FCToolArrow, FCToolRect, FCToolOval, FCToolCount };
+
 @interface FCChart : NSObject
 {
   __unsafe_unretained FCDocument *doc;
@@ -36,6 +40,12 @@ enum {
   FCChartView    *view;
   NSPopUpButton  *typePopup;
   NSTextField    *titleField;
+  NSMatrix       *toolMatrix;
+  int            tool;
+  /* text and shapes over the graph: dictionaries with kind (text, line,
+     arrow, rect, oval), x1 y1 x2 y2 (fractions of the graph's size, so
+     they follow its size), text, size, width, filled, color "r g b" */
+  NSMutableArray *shapes;
   /* resolved while drawing */
   NSMutableDictionary *itemsById;
 }
@@ -66,6 +76,12 @@ enum {
 /* the graph as a TIFF picture (Copy, tests) */
 - (NSData *) picture;
 
+/* the text and the shapes over the graph */
+- (NSMutableArray *) shapes;
+- (int) tool;
+- (void) setTool: (int)t;
+- (void) shapesChanged;
+
 /* what is drawn: the names of the series and the points, the values
    (NSNumber, nil: not a number) */
 - (NSArray *) seriesNames;
@@ -78,6 +94,12 @@ enum {
 @interface FCChartView : NSView
 {
   __unsafe_unretained FCChart *chart;
+  NSMutableDictionary *selected;    /* the shape selected */
+  int                 dragMode;     /* 0 none, 1 move, 2 first point, 3 second point, 4 new */
+  NSPoint             dragFrom;
+  NSDictionary        *before;      /* the shape as it was when the drag began */
+  NSTextField         *editor;      /* a text being written */
+  NSMutableDictionary *editing;
 }
 - (id) initWithFrame: (NSRect)r chart: (FCChart *)c;
 - (NSData *) picture;

@@ -66,6 +66,7 @@ static NSArray *mutableEntries(NSArray *a)
   series = [mutableEntries(s) mutableCopy];
   points = [mutableEntries(p) mutableCopy];
   base = b ? [b copy] : [NSArray array];
+  shapes = [NSMutableArray array];
   return self;
 }
 
@@ -79,6 +80,9 @@ static NSArray *mutableEntries(NSArray *a)
     type = FCChartBars;
   title = [[pl objectForKey:@"title"] copy];
   frame = [[pl objectForKey:@"frame"] copy];
+  for (NSDictionary *d in [pl objectForKey:@"shapes"])
+    if ([d isKindOfClass:[NSDictionary class]] && [d objectForKey:@"kind"])
+      [shapes addObject:[d mutableCopy]];
   return self;
 }
 
@@ -92,6 +96,8 @@ static NSArray *mutableEntries(NSArray *a)
   [d setObject:base forKey:@"base"];
   if ([title length])
     [d setObject:title forKey:@"title"];
+  if ([shapes count])
+    [d setObject:shapes forKey:@"shapes"];
   if (window)
     [d setObject:[window stringWithSavedFrame] forKey:@"frame"];
   else if (frame)
@@ -100,6 +106,81 @@ static NSArray *mutableEntries(NSArray *a)
 }
 
 - (NSUInteger) number { return number; }
+- (NSMutableArray *) shapes { return shapes; }
+- (int) tool { return tool; }
+
+- (void) setTool: (int)t
+{
+  tool = t;
+  [toolMatrix selectCellAtRow:t column:0];
+  NSInteger k;
+  for (k = 0; k < FCToolCount; k++)
+    [[toolMatrix cellAtRow:k column:0] setState:k == t ? NSOnState : NSOffState];
+  [toolMatrix setNeedsDisplay:YES];
+}
+
+- (void) toolChosen: (id)sender
+{
+  [self setTool:(int)[toolMatrix selectedRow]];
+  [window makeFirstResponder:view];
+}
+
+- (void) shapesChanged
+{
+  [doc updateChangeCount:NSChangeDone];
+  [view setNeedsDisplay:YES];
+}
+
+/* the pictures of the tools, drawn here (22 x 22) */
+static NSImage *toolImage(int t)
+{
+  NSImage *im = [[NSImage alloc] initWithSize:NSMakeSize(22, 22)];
+  [im lockFocus];
+  [[NSColor blackColor] set];
+  NSBezierPath *p = [NSBezierPath bezierPath];
+  [p setLineWidth:1.5];
+  switch (t) {
+  case FCToolSelect:   /* the pointer */
+    [p moveToPoint:NSMakePoint(7, 19)];
+    [p lineToPoint:NSMakePoint(7, 4)];
+    [p lineToPoint:NSMakePoint(10.5, 8)];
+    [p lineToPoint:NSMakePoint(13.5, 2.5)];
+    [p lineToPoint:NSMakePoint(15.5, 3.5)];
+    [p lineToPoint:NSMakePoint(12.5, 9)];
+    [p lineToPoint:NSMakePoint(17, 9.5)];
+    [p closePath];
+    [p fill];
+    break;
+  case FCToolText:
+    [@"A" drawAtPoint:NSMakePoint(5, 1) withAttributes:
+                [NSDictionary dictionaryWithObject:[NSFont boldSystemFontOfSize:17] forKey:NSFontAttributeName]];
+    break;
+  case FCToolLine:
+  case FCToolArrow:
+    [p moveToPoint:NSMakePoint(3, 3)];
+    [p lineToPoint:NSMakePoint(19, 19)];
+    [p stroke];
+    if (t == FCToolArrow) {
+      NSBezierPath *h = [NSBezierPath bezierPath];
+      [h moveToPoint:NSMakePoint(19, 19)];
+      [h lineToPoint:NSMakePoint(11, 17)];
+      [h lineToPoint:NSMakePoint(17, 11)];
+      [h closePath];
+      [h fill];
+    }
+    break;
+  case FCToolRect:
+    [p appendBezierPathWithRect:NSMakeRect(3.5, 5.5, 15, 11)];
+    [p stroke];
+    break;
+  case FCToolOval:
+    [p appendBezierPathWithOvalInRect:NSMakeRect(2.5, 5.5, 17, 11)];
+    [p stroke];
+    break;
+  }
+  [im unlockFocus];
+  return im;
+}
 - (int) type { return type; }
 - (NSWindow *) window { return window; }
 
@@ -287,7 +368,29 @@ static NSArray *mutableEntries(NSArray *a)
   [titleField setAutoresizingMask:NSViewWidthSizable | NSViewMinYMargin];
   [content addSubview:titleField];
 
-  view = [[FCChartView alloc] initWithFrame:NSMakeRect(0, 0, b.size.width, b.size.height - 40) chart:self];
+  /* the palette of tools, on the left */
+  NSButtonCell *proto = [[NSButtonCell alloc] init];
+  [proto setButtonType:NSPushOnPushOffButton];
+  [proto setImagePosition:NSImageOnly];
+  toolMatrix = [[NSMatrix alloc] initWithFrame:NSMakeRect(4, b.size.height - 44 - FCToolCount * 30, 30, FCToolCount * 30)
+                                          mode:NSRadioModeMatrix prototype:proto
+                                  numberOfRows:FCToolCount numberOfColumns:1];
+  [toolMatrix setCellSize:NSMakeSize(30, 30)];
+  [toolMatrix setIntercellSpacing:NSMakeSize(0, 0)];
+  NSArray *tips = [NSArray arrayWithObjects:_(@"Select and move"), _(@"Text"), _(@"Line"), _(@"Arrow"),
+                           _(@"Rectangle"), _(@"Oval"), nil];
+  int k;
+  for (k = 0; k < FCToolCount; k++) {
+    NSButtonCell *c = [toolMatrix cellAtRow:k column:0];
+    [c setImage:toolImage(k)];
+    [toolMatrix setToolTip:[tips objectAtIndex:k] forCell:c];
+  }
+  [toolMatrix setTarget:self];
+  [toolMatrix setAction:@selector(toolChosen:)];
+  [toolMatrix setAutoresizingMask:NSViewMinYMargin];
+  [content addSubview:toolMatrix];
+
+  view = [[FCChartView alloc] initWithFrame:NSMakeRect(38, 0, b.size.width - 38, b.size.height - 40) chart:self];
   [view setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
   [content addSubview:view];
 
@@ -297,6 +400,7 @@ static NSArray *mutableEntries(NSArray *a)
   [doc addWindowController:wc];
   [window setDelegate:(id)self];
   [window makeFirstResponder:view];
+  [self setTool:FCToolSelect];
   [wc synchronizeWindowTitleWithDocumentName];
   [window makeKeyAndOrderFront:nil];
 }
@@ -411,6 +515,12 @@ static void frameRect(NSRect r)
 }
 
 - (void) drawRect: (NSRect)dirty
+{
+  [self drawChart];
+  [self drawShapes];
+}
+
+- (void) drawChart
 {
   NSRect b = [self bounds];
   [[NSColor colorWithCalibratedWhite:0.85 alpha:1] set];
@@ -798,6 +908,355 @@ static void frameRect(NSRect r)
 #undef VX
 }
 
+/* ------------------------------------------------- text and shapes */
+
+static double num(NSDictionary *d, NSString *k, double def)
+{
+  id v = [d objectForKey:k];
+  return v ? [v doubleValue] : def;
+}
+
+static NSColor *colorOf(NSDictionary *s)
+{
+  NSArray *c = [[s objectForKey:@"color"] componentsSeparatedByString:@" "];
+  if ([c count] == 3)
+    return [NSColor colorWithCalibratedRed:[[c objectAtIndex:0] doubleValue]
+                                     green:[[c objectAtIndex:1] doubleValue]
+                                      blue:[[c objectAtIndex:2] doubleValue] alpha:1];
+  return [NSColor blackColor];
+}
+
+/* the shape's two points in the view */
+- (NSPoint) point: (int)k of: (NSDictionary *)s
+{
+  NSRect b = [self bounds];
+  return NSMakePoint(b.origin.x + num(s, k == 1 ? @"x1" : @"x2", 0) * b.size.width,
+                     b.origin.y + num(s, k == 1 ? @"y1" : @"y2", 0) * b.size.height);
+}
+
+- (void) setPoint: (int)k of: (NSMutableDictionary *)s to: (NSPoint)p
+{
+  NSRect b = [self bounds];
+  double x = (p.x - b.origin.x) / b.size.width, y = (p.y - b.origin.y) / b.size.height;
+  [s setObject:[NSNumber numberWithDouble:MAX(0, MIN(1, x))] forKey:k == 1 ? @"x1" : @"x2"];
+  [s setObject:[NSNumber numberWithDouble:MAX(0, MIN(1, y))] forKey:k == 1 ? @"y1" : @"y2"];
+}
+
+- (NSDictionary *) textAttributes: (NSDictionary *)s
+{
+  return [NSDictionary dictionaryWithObjectsAndKeys:
+                         [NSFont systemFontOfSize:num(s, @"size", 14)], NSFontAttributeName,
+                       colorOf(s), NSForegroundColorAttributeName, nil];
+}
+
+/* the rectangle a shape takes (a text: its lines, the first point at the top left) */
+- (NSRect) rectOf: (NSDictionary *)s
+{
+  NSPoint a = [self point:1 of:s];
+  if ([[s objectForKey:@"kind"] isEqual:@"text"]) {
+    NSString *t = [s objectForKey:@"text"];
+    NSSize sz = [([t length] ? t : @" ") sizeWithAttributes:[self textAttributes:s]];
+    return NSMakeRect(a.x, a.y - sz.height, MAX(sz.width, 8), sz.height);
+  }
+  NSPoint c = [self point:2 of:s];
+  return NSMakeRect(MIN(a.x, c.x), MIN(a.y, c.y), fabs(c.x - a.x), fabs(c.y - a.y));
+}
+
+- (void) drawShape: (NSDictionary *)s
+{
+  NSString *k = [s objectForKey:@"kind"];
+  NSColor *c = colorOf(s);
+  CGFloat w = num(s, @"width", 2);
+  if ([k isEqual:@"text"]) {
+    if (s == editing)
+      return;
+    NSRect r = [self rectOf:s];
+    [[s objectForKey:@"text"] drawAtPoint:r.origin withAttributes:[self textAttributes:s]];
+    return;
+  }
+  NSPoint a = [self point:1 of:s], b = [self point:2 of:s];
+  if ([k isEqual:@"line"] || [k isEqual:@"arrow"]) {
+    NSBezierPath *p = [NSBezierPath bezierPath];
+    [p moveToPoint:a];
+    [p lineToPoint:b];
+    [p setLineWidth:w];
+    [p setLineCapStyle:NSRoundLineCapStyle];
+    [c set];
+    [p stroke];
+    if ([k isEqual:@"arrow"] && (a.x != b.x || a.y != b.y)) {
+      double ang = atan2(b.y - a.y, b.x - a.x), len = 10 + 3 * w;
+      NSBezierPath *h = [NSBezierPath bezierPath];
+      [h moveToPoint:b];
+      [h lineToPoint:NSMakePoint(b.x - len * cos(ang - 0.4), b.y - len * sin(ang - 0.4))];
+      [h lineToPoint:NSMakePoint(b.x - len * cos(ang + 0.4), b.y - len * sin(ang + 0.4))];
+      [h closePath];
+      [h fill];
+    }
+    return;
+  }
+  NSRect r = [self rectOf:s];
+  NSBezierPath *p = [k isEqual:@"oval"] ? [NSBezierPath bezierPathWithOvalInRect:r]
+                                        : [NSBezierPath bezierPathWithRect:r];
+  if ([[s objectForKey:@"filled"] boolValue]) {
+    [[NSColor whiteColor] set];
+    [p fill];
+  }
+  [p setLineWidth:w];
+  [c set];
+  [p stroke];
+}
+
+- (void) drawShapes
+{
+  for (NSDictionary *s in [chart shapes])
+    [self drawShape:s];
+  if (selected && [NSGraphicsContext currentContextDrawingToScreen]) {
+    /* the handles: the two points (a text: its frame) */
+    [[NSColor blackColor] set];
+    if ([[selected objectForKey:@"kind"] isEqual:@"text"]) {
+      NSFrameRectWithWidth(NSInsetRect([self rectOf:selected], -3, -3), 1);
+    } else {
+      int k;
+      for (k = 1; k <= 2; k++) {
+        NSPoint p = [self point:k of:selected];
+        NSRectFill(NSMakeRect(p.x - 3, p.y - 3, 6, 6));
+      }
+    }
+  }
+}
+
+static double distToSegment(NSPoint p, NSPoint a, NSPoint b)
+{
+  double dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy;
+  double t = l > 0 ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / l : 0;
+  t = MAX(0, MIN(1, t));
+  return hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+/* the shape at a point (the top one) */
+- (NSMutableDictionary *) shapeAt: (NSPoint)p
+{
+  for (NSMutableDictionary *s in [[chart shapes] reverseObjectEnumerator]) {
+    NSString *k = [s objectForKey:@"kind"];
+    if ([k isEqual:@"line"] || [k isEqual:@"arrow"]) {
+      if (distToSegment(p, [self point:1 of:s], [self point:2 of:s]) <= 5)
+        return s;
+    } else if ([k isEqual:@"text"] || [[s objectForKey:@"filled"] boolValue]) {
+      if (NSPointInRect(p, NSInsetRect([self rectOf:s], -3, -3)))
+        return s;
+    } else {
+      /* an empty rectangle or oval: near its outline or inside */
+      if (NSPointInRect(p, NSInsetRect([self rectOf:s], -4, -4)))
+        return s;
+    }
+  }
+  return nil;
+}
+
+- (void) mouseDown: (NSEvent *)e
+{
+  NSPoint p = [self convertPoint:[e locationInWindow] fromView:nil];
+  [self endEditing];
+  [[self window] makeFirstResponder:self];
+  dragMode = 0;
+  int tool = [chart tool];
+  if (tool == FCToolSelect) {
+    /* a handle of the selected shape, a shape, or nothing */
+    if (selected && ![[selected objectForKey:@"kind"] isEqual:@"text"]) {
+      int k;
+      for (k = 1; k <= 2; k++) {
+        NSPoint h = [self point:k of:selected];
+        if (fabs(p.x - h.x) <= 5 && fabs(p.y - h.y) <= 5) {
+          dragMode = k + 1;
+          before = [selected copy];
+          dragFrom = p;
+          return;
+        }
+      }
+    }
+    selected = [self shapeAt:p];
+    if (selected && [e clickCount] == 2 && [[selected objectForKey:@"kind"] isEqual:@"text"]) {
+      [self editText:selected];
+      return;
+    }
+    if (selected) {
+      dragMode = 1;
+      before = [selected copy];
+      dragFrom = p;
+    }
+    [self setNeedsDisplay:YES];
+    return;
+  }
+  NSString *kinds[] = {@"", @"text", @"line", @"arrow", @"rect", @"oval"};
+  NSMutableDictionary *s = [NSMutableDictionary dictionaryWithObject:kinds[tool] forKey:@"kind"];
+  [self setPoint:1 of:s to:p];
+  [self setPoint:2 of:s to:p];
+  if (tool == FCToolText)
+    [s setObject:@"" forKey:@"text"];
+  [[chart shapes] addObject:s];
+  selected = s;
+  if (tool == FCToolText) {
+    [chart setTool:FCToolSelect];
+    [self editText:s];
+    return;
+  }
+  dragMode = 4;
+  dragFrom = p;
+  [self setNeedsDisplay:YES];
+}
+
+- (void) mouseDragged: (NSEvent *)e
+{
+  if (!selected || dragMode == 0)
+    return;
+  NSPoint p = [self convertPoint:[e locationInWindow] fromView:nil];
+  if (dragMode == 1) {
+    /* move: both points by the same distance */
+    NSRect b = [self bounds];
+    double dx = (p.x - dragFrom.x) / b.size.width, dy = (p.y - dragFrom.y) / b.size.height;
+    for (NSString *k in @[@"x1", @"x2"])
+      [selected setObject:[NSNumber numberWithDouble:num(before, k, 0) + dx] forKey:k];
+    for (NSString *k in @[@"y1", @"y2"])
+      [selected setObject:[NSNumber numberWithDouble:num(before, k, 0) + dy] forKey:k];
+  } else {
+    [self setPoint:dragMode == 2 ? 1 : 2 of:selected to:p];
+  }
+  [self setNeedsDisplay:YES];
+}
+
+- (void) mouseUp: (NSEvent *)e
+{
+  if (dragMode == 4 && selected) {
+    /* a click without a drag: a shape of a usual size */
+    NSPoint a = [self point:1 of:selected], b = [self point:2 of:selected];
+    if (fabs(b.x - a.x) < 4 && fabs(b.y - a.y) < 4)
+      [self setPoint:2 of:selected to:NSMakePoint(a.x + 90, a.y - ([[selected objectForKey:@"kind"] hasPrefix:@"l"]
+                                                                   || [[selected objectForKey:@"kind"] isEqual:@"arrow"] ? 0 : 50))];
+    [chart setTool:FCToolSelect];
+  }
+  if (dragMode && selected && (dragMode == 4 || ![before isEqual:selected]))
+    [chart shapesChanged];
+  dragMode = 0;
+  before = nil;
+  [self setNeedsDisplay:YES];
+}
+
+/* ------------------------------------------------------- writing text */
+
+- (void) editText: (NSMutableDictionary *)s
+{
+  selected = s;
+  editing = s;
+  NSRect r = [self rectOf:s];
+  r.size.width = MAX(r.size.width + 40, 160);
+  r.size.height = MAX(r.size.height, num(s, @"size", 14) + 8);
+  editor = [[NSTextField alloc] initWithFrame:NSInsetRect(r, -3, -3)];
+  [editor setFont:[NSFont systemFontOfSize:num(s, @"size", 14)]];
+  [editor setStringValue:[s objectForKey:@"text"] ? [s objectForKey:@"text"] : @""];
+  [editor setDelegate:(id)self];
+  [self addSubview:editor];
+  [[self window] makeFirstResponder:editor];
+  [self setNeedsDisplay:YES];
+}
+
+- (void) endEditing
+{
+  if (!editor)
+    return;
+  NSTextField *ed = editor;
+  NSMutableDictionary *s = editing;
+  editor = nil;
+  editing = nil;
+  NSString *t = [ed stringValue];
+  [ed removeFromSuperview];
+  if ([[t stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] length] == 0) {
+    [[chart shapes] removeObjectIdenticalTo:s];   /* an empty text goes */
+    if (selected == s)
+      selected = nil;
+  } else {
+    [s setObject:t forKey:@"text"];
+  }
+  [chart shapesChanged];
+  [[self window] makeFirstResponder:self];
+}
+
+- (void) controlTextDidEndEditing: (NSNotification *)n
+{
+  [self endEditing];
+}
+
+/* --------------------------------------------------- keys, Format menu */
+
+- (void) keyDown: (NSEvent *)e
+{
+  NSString *c = [e characters];
+  unichar k = [c length] ? [c characterAtIndex:0] : 0;
+  if (selected && (k == NSDeleteCharacter || k == NSBackspaceCharacter || k == NSDeleteFunctionKey)) {
+    [self deleteSelection:nil];
+    return;
+  }
+  if (selected && (k == NSCarriageReturnCharacter || k == NSEnterCharacter)
+      && [[selected objectForKey:@"kind"] isEqual:@"text"]) {
+    [self editText:selected];
+    return;
+  }
+  if (k == 0x1b) {   /* Esc: back to the pointer */
+    [chart setTool:FCToolSelect];
+    selected = nil;
+    [self setNeedsDisplay:YES];
+    return;
+  }
+  [super keyDown:e];
+}
+
+- (void) deleteSelection: (id)sender
+{
+  if (!selected)
+    return;
+  [[chart shapes] removeObjectIdenticalTo:selected];
+  selected = nil;
+  [chart shapesChanged];
+}
+
+/* Larger, Smaller: the size of a text, the width of a line */
+- (void) resize: (double)f
+{
+  if (!selected)
+    return;
+  if ([[selected objectForKey:@"kind"] isEqual:@"text"]) {
+    double s = MAX(8, MIN(96, round(num(selected, @"size", 14) * f)));
+    [selected setObject:[NSNumber numberWithDouble:s] forKey:@"size"];
+  } else {
+    double w = num(selected, @"width", 2) + (f > 1 ? 1 : -1);
+    [selected setObject:[NSNumber numberWithDouble:MAX(1, MIN(12, w))] forKey:@"width"];
+  }
+  [chart shapesChanged];
+}
+
+- (void) biggerShape: (id)sender { [self resize:1.25]; }
+- (void) smallerShape: (id)sender { [self resize:0.8]; }
+
+- (void) fillShape: (id)sender
+{
+  if (!selected)
+    return;
+  [selected setObject:[NSNumber numberWithBool:![[selected objectForKey:@"filled"] boolValue]] forKey:@"filled"];
+  [chart shapesChanged];
+}
+
+/* the colour panel: the selected shape's colour */
+- (void) changeColor: (id)sender
+{
+  if (!selected)
+    return;
+  NSColor *c = [[sender color] colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+  if (!c)
+    return;
+  [selected setObject:[NSString stringWithFormat:@"%.3f %.3f %.3f", [c redComponent], [c greenComponent],
+                                [c blueComponent]] forKey:@"color"];
+  [chart shapesChanged];
+}
+
 /* ------------------------------------------------------ print, copy */
 
 - (void) printDocument: (id)sender
@@ -813,6 +1272,9 @@ static void frameRect(NSRect r)
 
 - (NSData *) picture
 {
+  [self endEditing];
+  selected = nil;
+  [self display];
   [self lockFocus];
   NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithFocusedViewRect:[self bounds]];
   [self unlockFocus];
@@ -835,9 +1297,15 @@ static void frameRect(NSRect r)
 - (BOOL) validateMenuItem: (NSMenuItem *)m
 {
   SEL a = [m action];
-  if (a == @selector(cut:) || a == @selector(paste:) || a == @selector(deleteSelection:)
-      || a == @selector(selectAll:))
+  if (a == @selector(cut:) || a == @selector(paste:) || a == @selector(selectAll:))
     return NO;
+  if (a == @selector(deleteSelection:) || a == @selector(biggerShape:) || a == @selector(smallerShape:))
+    return selected != nil;
+  if (a == @selector(fillShape:)) {
+    NSString *k = [selected objectForKey:@"kind"];
+    [m setState:[[selected objectForKey:@"filled"] boolValue] ? NSOnState : NSOffState];
+    return [k isEqual:@"rect"] || [k isEqual:@"oval"];
+  }
   return YES;
 }
 @end
