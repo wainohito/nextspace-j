@@ -9,7 +9,7 @@
 #   trixie   -> amd64 (Debian 13), or arm64 with ISO_ARCH=arm64
 #
 # DEB_DIR holds the nextspace-j*.deb of that Debian release and architecture
-# (Packaging/deb/build-debs.sh), with whitegate and (Debian 13) inspectan.  Needs: sudo apt install simple-cdd
+# (Packaging/deb/build-debs.sh), with whitegate and (Debian 13) inspectan.  Needs: sudo apt install simple-cdd gpgv
 # Work files go to $ISO_WORK (default ~/nextspace-iso-work/DIST); a few GB.
 #
 # The installer is Japanese (language, keyboard, time zone are preset) and
@@ -34,6 +34,7 @@ DEBS=$(cd "$DEBS" && pwd)
 OUT=$(mkdir -p "${3:-$HERE/out}" && cd "${3:-$HERE/out}" && pwd)
 WORK=${ISO_WORK:-$HOME/nextspace-iso-work}/$DIST
 command -v build-simple-cdd >/dev/null || { echo "simple-cdd is not installed" >&2; exit 1; }
+command -v gpgv >/dev/null || { echo "gpgv is not installed (sudo apt install gpgv)" >&2; exit 1; }
 
 # The packages of this release only (version ~debNN, architecture)
 mkdir -p "$WORK/local"
