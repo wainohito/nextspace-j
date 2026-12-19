@@ -370,7 +370,7 @@ EOF
 
 #================================================================ input
 # NBInputMethod (Packaging/Sources/extra/japanese-input): Japanese input in
-# GNUstep, GTK 3, Qt 5/6 and XIM applications without fcitx5, with Mozc and
+# GNUstep, GTK 3/4, Qt 5/6 and XIM applications without fcitx5, with Mozc and
 # Mozlumi (romaji typo fixes), switched in the tray.  amd64 only (the build
 # tools of the engines are pinned for it); the others keep fcitx5 + Mozc.
 WITH_NBIME=""
@@ -406,9 +406,9 @@ if [ -n "$WITH_NBIME" ]; then
   mkdir -p "$(dirname "$JP")"
   cp -R "$JI/prefs/JapaneseInput.preferences" "$JP"
   (. /Developer/Makefiles/GNUstep.sh && make -s -C "$JI/prefs" clean)
-  # GTK 3 (its cache is updated by libgtk-3's trigger), Qt 5/6 and XIM
+  # GTK 3 (its cache is updated by libgtk-3's trigger), GTK 4, Qt 5/6 and XIM
   pkgs=""
-  for p in qtbase5-dev qtbase5-private-dev qt6-base-dev qt6-base-private-dev libgtk-3-dev \
+  for p in qtbase5-dev qtbase5-private-dev qt6-base-dev qt6-base-private-dev libgtk-3-dev libgtk-4-dev \
            libxcb-imdkit-dev libxkbcommon-x11-dev libxcb-res0-dev; do
     dpkg -s "$p" >/dev/null 2>&1 || pkgs="$pkgs $p"
   done
@@ -416,6 +416,10 @@ if [ -n "$WITH_NBIME" ]; then
   make -s -C "$JI/gtk" clean && make -s -C "$JI/gtk" im-nbime.so || die "im-nbime.so failed"
   install -D -m 644 "$JI/gtk/im-nbime.so" "$P/usr/lib/$MA/gtk-3.0/3.0.0/immodules/im-nbime.so"
   make -s -C "$JI/gtk" clean
+  # (GTK 4 loads every module of its directory: no cache)
+  make -s -C "$JI/gtk4" clean && make -s -C "$JI/gtk4" libim-nbime.so || die "GTK 4 module failed"
+  install -D -m 644 "$JI/gtk4/libim-nbime.so" "$P/usr/lib/$MA/gtk-4.0/4.0.0/immodules/libim-nbime.so"
+  make -s -C "$JI/gtk4" clean
   QP=libnbimeplatforminputcontextplugin.so
   make -s -C "$JI/qt" clean && make -s -C "$JI/qt" qt5/$QP qt6/$QP || die "Qt plugins failed"
   for v in 5 6; do
@@ -663,11 +667,12 @@ make_deb nextspace-j-ja \
   "NEXTSPACE-J Japanese environment" \
   "Session scripts and the first login settings of NEXTSPACE-J: Japanese UI and fonts, $JA_INPUT_DESC, a Qt style in NEXTSPACE's look, input mode, volume, network and Bluetooth in the Dock, NetworkManager for the network, BlueZ for Bluetooth, fontconfig fonts for NEXTSPACE, time zone changes from Preferences, automatic security updates."
 if [ -n "$WITH_NBIME" ]; then
-  # (the Qt 5 and 6 plugins are for the Qt installed: no dependency on Qt)
+  # (the Qt 5 and 6 plugins and the GTK 4 module are for the ones
+  # installed: no dependency on Qt or GTK 4)
   make_deb nextspace-j-input \
-    "nextspace-j-core $V, python3, $(shlib_deps "$STAGE/nextspace-j-input" | grep -v '^libqt[56]' | deplist)" \
+    "nextspace-j-core $V, python3, $(shlib_deps "$STAGE/nextspace-j-input" | grep -v '^libqt[56]\|^libgtk-4' | deplist)" \
     "NEXTSPACE-J Japanese input (Mozc, Mozlumi)" \
-    "NBInputMethod: Japanese input in GNUstep, GTK 3, Qt 5/6 and XIM applications (xterm, Emacs, Tk, Java, GTK 2, the dockapps) without fcitx5. Its conversion engines are Mozc 3.33 and Mozlumi (Mozc with romaji typo fixes and a larger dictionary), chosen in the tray or in Preferences (Japanese Input, also the keys, the user dictionary and the applications left out); only the one in use runs. See /usr/share/doc/nextspace-j-input for the licenses of their dictionaries."
+    "NBInputMethod: Japanese input in GNUstep, GTK 3/4, Qt 5/6 and XIM applications (xterm, Emacs, Tk, Java, GTK 2, the dockapps) without fcitx5. Its conversion engines are Mozc 3.33 and Mozlumi (Mozc with romaji typo fixes and a larger dictionary), chosen in the tray or in Preferences (Japanese Input, also the keys, the user dictionary and the applications left out); only the one in use runs. See /usr/share/doc/nextspace-j-input for the licenses of their dictionaries."
 fi
 make_deb nextspace-j-extra \
   "nextspace-j $V, $( (shlib_deps "$STAGE/nextspace-j-extra"; echo $EXTRA_APPS_RUN_DEPS) | deplist)" \

@@ -1,0 +1,4 @@
+*.o
+libim-nbime.so
+nbimegtk4test
+test-path/
