@@ -1,0 +1,6 @@
+{
+  type = Preferences;
+  mode = JapaneseInput;
+  class = JapaneseInputPrefs;
+  priority = 3;
+}

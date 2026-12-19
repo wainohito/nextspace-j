@@ -398,6 +398,14 @@ if [ -n "$WITH_NBIME" ]; then
      make -s -C "$JI/frontend" debug=no) || die "NBInputMethod.bundle failed"
   cp -R "$JI/frontend/NBInputMethod.bundle" "$L/"
   (. /Developer/Makefiles/GNUstep.sh && make -s -C "$JI/frontend" clean)
+  # its Preferences module (Japanese Input: the engine, the keys, the
+  # user dictionary...)
+  JP="$P/Applications/Preferences.app/Resources/JapaneseInput.preferences"
+  (. /Developer/Makefiles/GNUstep.sh && make -s -C "$JI/prefs" clean &&
+     make -s -C "$JI/prefs" debug=no) || die "JapaneseInput.preferences failed"
+  mkdir -p "$(dirname "$JP")"
+  cp -R "$JI/prefs/JapaneseInput.preferences" "$JP"
+  (. /Developer/Makefiles/GNUstep.sh && make -s -C "$JI/prefs" clean)
   # GTK 3 (its cache is updated by libgtk-3's trigger) and Qt 5/6
   pkgs=""
   for p in qtbase5-dev qtbase5-private-dev qt6-base-dev qt6-base-private-dev libgtk-3-dev; do
@@ -414,7 +422,7 @@ if [ -n "$WITH_NBIME" ]; then
   done
   make -s -C "$JI/qt" clean
   find "$P" -name '*.so' -exec strip --strip-unneeded {} +
-  find "$L/NBInputMethod.bundle" -type f -perm -u+x -exec strip --strip-unneeded {} +
+  find "$L/NBInputMethod.bundle" "$JP" -type f -perm -u+x -exec strip --strip-unneeded {} +
   # notices
   DOC="$P/usr/share/doc/nextspace-j-input"
   mkdir -p "$DOC"
@@ -648,7 +656,7 @@ if [ -n "$WITH_NBIME" ]; then
   make_deb nextspace-j-input \
     "nextspace-j-core $V, python3, $(shlib_deps "$STAGE/nextspace-j-input" | grep -v '^libqt[56]' | deplist)" \
     "NEXTSPACE-J Japanese input (Mozc, Mozlumi)" \
-    "NBInputMethod: Japanese input in GNUstep, GTK 3 and Qt 5/6 applications without fcitx5. Its conversion engines are Mozc 3.33 and Mozlumi (Mozc with romaji typo fixes and a larger dictionary), chosen in the tray; only the one in use runs. See /usr/share/doc/nextspace-j-input for the licenses of their dictionaries."
+    "NBInputMethod: Japanese input in GNUstep, GTK 3 and Qt 5/6 applications without fcitx5. Its conversion engines are Mozc 3.33 and Mozlumi (Mozc with romaji typo fixes and a larger dictionary), chosen in the tray or in Preferences (Japanese Input, also the keys, the user dictionary and the applications left out); only the one in use runs. See /usr/share/doc/nextspace-j-input for the licenses of their dictionaries."
 fi
 make_deb nextspace-j-extra \
   "nextspace-j $V, $( (shlib_deps "$STAGE/nextspace-j-extra"; echo $EXTRA_APPS_RUN_DEPS) | deplist)" \
