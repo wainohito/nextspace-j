@@ -45,5 +45,11 @@
 
   // the keys
   NSPanel *keysPanel;
+
+  // the suggestions while typing and Mozlumi's typo fixes
+  NSButton *suggestButton;
+  NSPanel *suggestPanel;
+  NSPopUpButton *suggestCountPopUp, *strengthPopUp;
+  NSButton *typoSwitches[5];  // TypoCorrection, Suggest, Convert, Enter, Learn
 }
 @end

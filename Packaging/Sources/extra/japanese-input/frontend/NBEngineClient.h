@@ -11,6 +11,30 @@
 /* The candidate F6–F10 picked (a display form, not learned); -1: none. */
 @property (nonatomic) NSInteger formIndex;
 - (NSString *) text;					/* the chosen one */
+/* For each candidate (v4, NEXTSPACE-J; candidates added at the end have
+   none): its note ("補正"..., "" none), the segments it takes the place
+   of, its reading when another ("" none), its number in SPACE's list
+   (-1 none). Change the list before them with -moveToFront:. */
+- (NSString *) noteAt: (NSInteger)i;
+- (NSInteger) spanAt: (NSInteger)i;
+- (NSString *) keyAt: (NSInteger)i;
+- (NSInteger) idAt: (NSInteger)i;
+- (NSArray *) notes;
+- (void) addCandidate: (NSString *)value note: (NSString *)note span: (NSInteger)span
+		  key: (NSString *)key id: (NSInteger)n;
+/* `word` first (as learned), what it has with it too. */
+- (void) moveToFront: (NSString *)word;
+- (NBSegment *) copySegment;
+@end
+
+/* A conversion of the engine's session (v4 SPACE and ENTER): the
+   segments (the first with every candidate and their notes), Mozlumi's
+   badge ("補正：..." without the label, or nil); after ENTER the text
+   committed instead (result, nil when not). */
+@interface NBConversion : NSObject
+@property (nonatomic, strong) NSMutableArray *segments;
+@property (nonatomic, copy) NSString *hint;
+@property (nonatomic, copy) NSString *result;
 @end
 
 @interface NBEngineClient : NSObject
@@ -35,5 +59,22 @@
 /* Every candidate for one segment's reading. */
 - (NSArray *) candidatesForReading: (NSString *)reading
 		       leftContext: (NSString *)context;
+
+/* v4 (NEXTSPACE-J): the session nbime-mozc and nbime-mozlumi keep for the
+   connection, as Mozc's own: the keys as typed go in, Mozlumi fixes their
+   typos and learns what is committed. NO/nil when the engine has none. */
+- (BOOL) hasSession;
+/* TYPE: the suggestions, each [value, note]. */
+- (NSArray *) suggestionsForKeys: (NSString *)keys leftContext: (NSString *)context;
+- (NBConversion *) convertKeys: (NSString *)keys leftContext: (NSString *)context;
+- (NBConversion *) enterKeys: (NSString *)keys leftContext: (NSString *)context;
+/* COMMIT: how "C" (arg: the first segment's candidate id), "S" (arg: the
+   segments' lengths, comma separated; values: their text), "P" (arg: the
+   suggestion), "K" (the composition as it is). */
+- (void) commitKeys: (NSString *)keys leftContext: (NSString *)context
+		how: (NSString *)how arg: (NSString *)arg values: (NSArray *)values;
+- (void) cancelComposition;
+/* OPTIONS (key=value, tab separated), sent on every new connection. */
+@property (nonatomic, copy) NSString *options;
 
 @end

@@ -165,10 +165,23 @@ clear(void)
   text[0] = text2[0] = 0;
 }
 
+/* What is committed, when it comes: a conversion of Mozlumi's (the typo
+   fixes it looks for) may take a while. */
+static void
+settle(void)
+{
+  pump(200);
+  for (int i = 0; i < 28 && text[0] == 0; i++)
+    pump(100);
+}
+
 static void
 check(const char *what, const char *want)
 {
-  pump(200);
+  if (want[0])
+    settle();
+  else
+    pump(200);
   bool ok = strcmp(text, want) == 0;
   printf("%s %-36s => \"%s\"%s%s%s\n", ok ? "OK  " : "FAIL", what, text,
 	 ok ? "" : " (want \"", ok ? "" : want, ok ? "" : "\")");
@@ -179,11 +192,25 @@ check(const char *what, const char *want)
 static void
 check_pred(const char *what, bool (*pred)(const char *))
 {
-  pump(200);
+  settle();
   bool ok = pred(text);
   printf("%s %-36s => \"%s\"\n", ok ? "OK  " : "FAIL", what, text);
   failures += !ok;
   clear();
+}
+
+/* NBIME_SHOT=DIR: the screen as it is, in DIR/<name>.png (to look at). */
+static void
+shot(const char *name)
+{
+  const char *dir = getenv("NBIME_SHOT");
+  if (dir == NULL)
+    return;
+  pump(300);
+  char cmd[512];
+  snprintf(cmd, sizeof cmd, "import -window root png:%s/%s.png", dir, name);
+  if (system(cmd) != 0)
+    printf("     (no screenshot %s)\n", name);
 }
 
 static void
@@ -571,6 +598,29 @@ main(int argc, char **argv)
   type("ka");
   tap(XK_Return);
   check("left ⌘ held: no switch", "か");
+
+  if (getenv("NBIME_TYPO"))
+    {
+      /* Mozlumi's typo fixes (core/nbcore.c, as ../gtk/nbimegtktest
+         checks them all): the panel of this client */
+      printf("-- Mozlumi: typo fixes\n");
+      type("toukyiu");
+      shot("xim-suggestions");
+      tap(XK_Tab);
+      tap(XK_Return);
+      check("Tab, Return: the suggestion", "東京");
+      type("toukyiu");
+      tap(XK_space);
+      shot("xim-badge");
+      tap(XK_space);
+      shot("xim-list");
+      tap(XK_Return);
+      check("Space twice, Return: the fix", "東京");
+      type("dakra");
+      tap(XK_Return);
+      tap(XK_Return);
+      check("Enter twice: the first fix", "だから");
+    }
 
   printf("-- the tray\n");
   check_true("tray: ENABLE 1 sent", tray_says("ENABLE\t1"));

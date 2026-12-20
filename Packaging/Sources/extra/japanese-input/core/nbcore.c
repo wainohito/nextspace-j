@@ -14,7 +14,7 @@
 #include "romaji.h"
 #include "engine.h"
 #define LEFT_CONTEXT_LENGTH 40
-#define MAX_SHOWN 9
+#define MAX_SHOWN NB_MAX_SHOWN
 #define MAX_LEARNED 5000
 #define TAP_TIME 600		/* ms: a Command key let go sooner is a tap */
 
@@ -95,6 +95,11 @@ typedef struct {
   int punctuation;
   gboolean full_width_space, start_in_japanese, command_tap, learning;
   char *toggle_key;
+  /* Mozlumi's typo fixes (as its own settings; Mozc has none) and the
+     suggestions while typing (v4) */
+  int suggest_count;		/* 0: none */
+  gboolean typo, typo_suggest, typo_convert, typo_enter, typo_learn;
+  int typo_strength;		/* 0 normal, 1 strong, 2 weak */
 } Settings;
 
 static Settings settings;
@@ -135,6 +140,20 @@ load_settings(void)
       settings.learning = pl_number(pl_get(d, "Learning"), 1) != 0;
       s = pl_string(pl_get(d, "ToggleKey"));
       settings.toggle_key = g_strdup(s ? s : "ctrl-space");
+      settings.suggest_count = (int)pl_number(pl_get(d, "SuggestCount"), 3);
+      settings.typo = pl_number(pl_get(d, "TypoCorrection"), 1) != 0;
+      settings.typo_suggest = pl_number(pl_get(d, "TypoSuggest"), 1) != 0;
+      settings.typo_convert = pl_number(pl_get(d, "TypoConvert"), 1) != 0;
+      settings.typo_enter = pl_number(pl_get(d, "TypoEnter"), 1) != 0;
+      settings.typo_learn = pl_number(pl_get(d, "TypoLearn"), 1) != 0;
+      settings.typo_strength = (int)pl_number(pl_get(d, "TypoStrength"), 0);
+      char *o = g_strdup_printf("typo=%d\ttypo_suggest=%d\ttypo_convert=%d\ttypo_enter=%d\t"
+				"typo_learn=%d\ttypo_strength=%d\tsuggest=%d\tlearn=%d",
+				settings.typo, settings.typo_suggest, settings.typo_convert,
+				settings.typo_enter, settings.typo_learn && settings.learning,
+				settings.typo_strength, settings.suggest_count, settings.learning);
+      engine_set_options(o);
+      g_free(o);
       /* NBIMEPunctuation: 0 、。 1 ，． 2 ，。 3 、． */
       int p = settings.punctuation;
       romaji_set_punctuation((p == 1 || p == 2) ? "，" : "、", (p == 1 || p == 3) ? "．" : "。");
@@ -237,6 +256,14 @@ struct NBCore {
   int form_step;
   gboolean alpha_run;		/* a capital letter: the rest as typed */
   char *context;		/* text before the composition */
+  /* v4: the engine's session (nbime-mozc, nbime-mozlumi) */
+  gboolean live;		/* it has this composition */
+  char *live_keys;		/* the keys it converted */
+  GPtrArray *suggs;		/* Suggestion, while typing */
+  int sugg_index;		/* the one chosen with Tab, -1 */
+  char *hint;			/* Mozlumi's badge for the conversion */
+  GPtrArray *split;		/* the segments a fix of them all replaced */
+  gboolean from_enter;		/* the fixes Enter showed: Esc, the reading */
 };
 typedef NBCore NBIMContext;
 
@@ -480,7 +507,82 @@ set_preedit(NBIMContext *c, const char *text, GArray *spans, int caret)
 static void
 panel_hide(NBIMContext *c)
 {
-  c->ops->panel(c->host, NULL, NULL, 0);
+  if (c->ops->panel_full)
+    {
+      NBPanel none = { NULL, NULL, NULL, -1, FALSE, NULL };
+      c->ops->panel_full(c->host, &none);
+    }
+  else
+    c->ops->panel(c->host, NULL, NULL, 0);
+}
+
+char *
+nb_panel_row_markup(const NBPanel *p, int i)
+{
+  if (p->cands == NULL || i < 0 || i >= (int)p->cands->len)
+    return NULL;
+  const char *note = p->notes && i < (int)p->notes->len ? g_ptr_array_index(p->notes, i) : "";
+  gboolean sel = i == p->selected;
+  GString *m = g_string_new(NULL);
+  if (!p->suggestions)
+    g_string_append_printf(m, "%d  ", i % NB_MAX_SHOWN + 1);
+  char *v = g_markup_escape_text(g_ptr_array_index(p->cands, i), -1);
+  g_string_append(m, v);
+  g_free(v);
+  if (*note)
+    {
+      gboolean typo = strcmp(note, "補正") == 0;
+      char *n = g_markup_escape_text(note, -1);
+      g_string_append_printf(m, "  <span size=\"smaller\" foreground=\"%s\">%s</span>",
+			     typo ? (sel ? "#eadcff" : NB_TYPO_COLOR) : (sel ? "#e0e0e0" : "#808080"), n);
+      g_free(n);
+    }
+  return g_string_free(m, FALSE);
+}
+
+char *
+nb_panel_badge_markup(const NBPanel *p)
+{
+  if (p->badge == NULL || !*p->badge)
+    return NULL;
+  char *b = g_markup_escape_text(p->badge, -1);
+  char *m = g_strdup_printf("<span background=\"" NB_TYPO_COLOR "\" foreground=\"#ffffff\"> %s </span>", b);
+  g_free(b);
+  return m;
+}
+
+const char *
+nb_panel_footer(const NBPanel *p)
+{
+  return p->suggestions && p->cands && p->cands->len > 0 ? "Tab で選択" : NULL;
+}
+
+/* The window as the host can show it: without panel_full the notes go
+   after the candidates and the badge on its own line. */
+static void
+show_panel(NBIMContext *c, const NBPanel *p)
+{
+  if (c->ops->panel_full)
+    {
+      c->ops->panel_full(c->host, p);
+      return;
+    }
+  GPtrArray *list = NULL;
+  if (p->cands || p->badge)
+    {
+      list = g_ptr_array_new_with_free_func(g_free);
+      for (guint i = 0; p->cands && i < p->cands->len; i++)
+	{
+	  const char *note = p->notes && i < p->notes->len ? g_ptr_array_index(p->notes, i) : "";
+	  g_ptr_array_add(list, *note ? g_strdup_printf("%s　%s", (char *)g_ptr_array_index(p->cands, i), note)
+			  : g_strdup(g_ptr_array_index(p->cands, i)));
+	}
+      if (p->badge)
+	g_ptr_array_add(list, g_strdup(p->badge));
+    }
+  c->ops->panel(c->host, p->preedit, list, p->selected < 0 ? 0 : p->selected);
+  if (list)
+    g_ptr_array_unref(list);
 }
 
 static void
@@ -502,7 +604,14 @@ refresh(NBIMContext *c)
   GString *s = g_string_new(NULL);
   GArray *attrs = g_array_new(FALSE, FALSE, sizeof(NBSpan));
   int caret;
-  if (c->state == ST_COMPOSING)
+  if (c->state == ST_COMPOSING && c->suggs && c->sugg_index >= 0)
+    {
+      /* A suggestion chosen: it, as a conversion */
+      g_string_append(s, ((Suggestion *)g_ptr_array_index(c->suggs, c->sugg_index))->value);
+      add_span(attrs, 0, s->len, TRUE);
+      caret = g_utf8_strlen(s->str, -1);
+    }
+  else if (c->state == ST_COMPOSING)
     {
       char *d = romaji_display(c->romaji);
       g_string_append(s, d);
@@ -522,25 +631,78 @@ refresh(NBIMContext *c)
 	    caret = g_utf8_strlen(s->str, -1);
 	}
     }
-  GPtrArray *list = NULL;
-  int sel = 0;
+  NBPanel p = { c->use_preedit ? NULL : s->str, NULL, NULL, 0, FALSE, NULL };
+  GPtrArray *values = NULL;
+  char *badge = NULL;
   if (c->state == ST_CONVERTING && c->show_list)
     {
       Seg *seg = g_ptr_array_index(c->segs, c->focus);
-      list = seg->cands;
-      sel = seg->index;
+      p.cands = seg->cands;
+      p.notes = seg->notes;
+      p.selected = seg->index;
+    }
+  else if (c->state == ST_COMPOSING && c->suggs && c->suggs->len > 0)
+    {
+      values = g_ptr_array_new();
+      p.notes = g_ptr_array_new();
+      for (guint i = 0; i < c->suggs->len; i++)
+	{
+	  Suggestion *g = g_ptr_array_index(c->suggs, i);
+	  g_ptr_array_add(values, g->value);
+	  g_ptr_array_add(p.notes, g->note);
+	}
+      p.cands = values;
+      p.selected = c->sugg_index;
+      p.suggestions = TRUE;
+    }
+  /* Mozlumi's badge, while a fix it offers is not the one chosen. */
+  if (c->state == ST_CONVERTING && c->hint != NULL)
+    {
+      Seg *s0 = g_ptr_array_index(c->segs, 0);
+      if (strcmp(seg_note(s0, s0->index), "補正") != 0)
+	p.badge = badge = g_strconcat("補正：", c->hint, NULL);
     }
   set_preedit(c, s->str, attrs, caret);
-  c->ops->panel(c->host, c->use_preedit ? NULL : s->str, list, sel);
+  show_panel(c, &p);
+  g_free(badge);
+  if (values)
+    {
+      g_ptr_array_unref(values);
+      g_ptr_array_unref(p.notes);
+    }
   g_string_free(s, TRUE);
 }
 
 /* -- commit and cancel ---------------------------------------------- */
 
 static void
+clear_suggestions(NBIMContext *c)
+{
+  if (c->suggs)
+    g_ptr_array_unref(c->suggs);
+  c->suggs = NULL;
+  c->sugg_index = -1;
+}
+
+/* The conversion's own state: its badge and the segments a fix replaced. */
+static void
+clear_conversion(NBIMContext *c)
+{
+  g_clear_pointer(&c->hint, g_free);
+  if (c->split)
+    g_ptr_array_unref(c->split);
+  c->split = NULL;
+  c->from_enter = FALSE;
+}
+
+static void
 reset_state(NBIMContext *c)
 {
   romaji_reset(c->romaji);
+  clear_suggestions(c);
+  clear_conversion(c);
+  c->live = FALSE;
+  g_clear_pointer(&c->live_keys, g_free);
   if (c->segs)
     g_ptr_array_unref(c->segs);
   c->segs = NULL;
@@ -581,19 +743,138 @@ converted_string(NBIMContext *c)
 
 /* Commits the conversion, learning the candidates the user picked (not
    the first one offered) for their readings. */
+/* The keys the engine's session gets (v4): the romaji as typed, when
+   Mozc reads them as the IME does (letters, digits, "-"; "," and "."
+   with the punctuation 、。, Mozc's). NULL: none. */
+static char *
+session_keys(NBIMContext *c)
+{
+  if (!engine_has_session(settings.engine))
+    return NULL;
+  char *keys = romaji_raw(c->romaji);
+  const char *ok = settings.punctuation == 0
+    ? "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-,."
+    : "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-";
+  if (*keys == 0 || strspn(keys, ok) != strlen(keys))
+    g_clear_pointer(&keys, g_free);
+  return keys;
+}
+
+/* What the engine's session is told of a commit (v4), so that Mozc
+   learns it and Mozlumi the typo fixes chosen: made before the commit,
+   sent after it (the application gets the text first). */
+typedef struct {
+  char *context, *keys, *how, *arg;
+  GPtrArray *values;
+} Tell;
+
+static void
+send_tell(Tell *t)
+{
+  if (t == NULL)
+    return;
+  engine_commit(settings.engine, t->context, t->keys, t->how, t->arg, t->values);
+  g_free(t->context);
+  g_free(t->keys);
+  g_free(t->how);
+  g_free(t->arg);
+  if (t->values)
+    g_ptr_array_unref(t->values);
+  g_free(t);
+}
+
+static Tell *
+tell_conversion(NBIMContext *c)
+{
+  if (!c->live || c->live_keys == NULL)
+    return NULL;
+  Tell *t = g_new0(Tell, 1);
+  t->context = g_strdup(c->context);
+  t->keys = g_strdup(c->live_keys);
+  Seg *s0 = g_ptr_array_index(c->segs, 0);
+  int id = seg_id(s0, s0->index);
+  if (c->segs->len == 1 && id >= 0)
+    {
+      t->how = g_strdup("C");
+      t->arg = g_strdup_printf("%d", id);
+    }
+  else
+    {
+      GString *lens = g_string_new(NULL);
+      t->values = g_ptr_array_new_with_free_func(g_free);
+      for (guint i = 0; i < c->segs->len; i++)
+	{
+	  Seg *seg = g_ptr_array_index(c->segs, i);
+	  g_string_append_printf(lens, "%s%ld", i ? "," : "", g_utf8_strlen(seg->reading, -1));
+	  g_ptr_array_add(t->values, g_strdup(seg_text(seg)));
+	}
+      t->how = g_strdup("S");
+      t->arg = g_string_free(lens, FALSE);
+    }
+  c->live = FALSE;
+  return t;
+}
+
+/* The composition committed as it is (sent after the commit), or thrown
+   away (now). */
+static Tell *
+tell_composition(NBIMContext *c, gboolean committed)
+{
+  if (!c->live)
+    return NULL;
+  c->live = FALSE;
+  char *keys = session_keys(c);
+  if (!committed || keys == NULL)
+    {
+      engine_cancel(settings.engine);
+      g_free(keys);
+      return NULL;
+    }
+  Tell *t = g_new0(Tell, 1);
+  t->context = g_strdup(c->context);
+  t->keys = keys;
+  t->how = g_strdup("K");
+  return t;
+}
+
 static void
 commit_conversion(NBIMContext *c)
 {
   for (guint i = 0; i < c->segs->len; i++)
     {
       Seg *seg = g_ptr_array_index(c->segs, i);
+      /* Mozlumi's fixes are its own to learn. */
       if (seg->index != 0 && seg->index != seg->form_index
+	  && !*seg_note(seg, seg->index)
 	  && strcmp(seg_text(seg), seg->reading) != 0)
 	learn(seg_text(seg), seg->reading);
     }
+  Tell *t = tell_conversion(c);
   char *s = converted_string(c);
   commit_string(c, s);
   g_free(s);
+  send_tell(t);
+}
+
+static void
+commit_suggestion(NBIMContext *c)
+{
+  Suggestion *g = g_ptr_array_index(c->suggs, c->sugg_index);
+  char *keys = session_keys(c);
+  Tell *t = NULL;
+  if (keys != NULL)
+    {
+      t = g_new0(Tell, 1);
+      t->context = g_strdup(c->context);
+      t->keys = keys;
+      t->how = g_strdup("P");
+      t->arg = g_strdup_printf("%d", c->sugg_index);
+    }
+  c->live = FALSE;
+  char *v = g_strdup(g->value);
+  commit_string(c, v);
+  g_free(v);
+  send_tell(t);
 }
 
 static void
@@ -601,18 +882,23 @@ commit_all(NBIMContext *c)
 {
   if (c->state == ST_CONVERTING)
     commit_conversion(c);
+  else if (c->state == ST_COMPOSING && c->suggs && c->sugg_index >= 0)
+    commit_suggestion(c);
   else if (c->state == ST_COMPOSING)
     {
+      Tell *t = tell_composition(c, TRUE);
       romaji_flush(c->romaji);
       char *k = romaji_kana(c->romaji);
       commit_string(c, k);
       g_free(k);
+      send_tell(t);
     }
 }
 
 static void
 cancel(NBIMContext *c)
 {
+  tell_composition(c, FALSE);
   reset_state(c);
   set_preedit(c, "", NULL, 0);
 }
@@ -620,6 +906,7 @@ cancel(NBIMContext *c)
 static void
 back_to_reading(NBIMContext *c)
 {
+  clear_conversion(c);
   if (c->segs)
     g_ptr_array_unref(c->segs);
   c->segs = NULL;
@@ -672,10 +959,54 @@ static Seg *
 fallback_segment(const char *reading)
 {
   Seg *s = seg_new(reading);
-  g_ptr_array_add(s->cands, g_strdup(reading));
-  g_ptr_array_add(s->cands, kana_to_katakana(reading));
+  seg_add(s, reading);
+  char *kata = kana_to_katakana(reading);
+  seg_add(s, kata);
+  g_free(kata);
   s->complete = TRUE;
   return s;
+}
+
+/* The engine read the keys otherwise than the IME (a typo fixed): its
+   reading is the one (not when only the width of letters and digits
+   differs: Mozc's are full width, the IME's half). */
+static void
+take_reading(NBIMContext *c, GPtrArray *segs, const char *kana)
+{
+  GString *fixed = g_string_new(NULL);
+  for (guint i = 0; i < segs->len; i++)
+    g_string_append(fixed, ((Seg *)g_ptr_array_index(segs, i))->reading);
+  char *a = ascii_to_fullwidth(fixed->str), *b = ascii_to_fullwidth(kana);
+  if (strcmp(a, b) != 0)
+    {
+      nblog("reading fixed: %s -> %s", kana, fixed->str);
+      romaji_set_kana(c->romaji, fixed->str);
+    }
+  g_free(a);
+  g_free(b);
+  g_string_free(fixed, TRUE);
+}
+
+/* What the user chose for a reading before comes first (not before a fix
+   Mozlumi made the first candidate). */
+static void
+put_learned_first(GPtrArray *segs)
+{
+  for (guint i = 0; i < segs->len; i++)
+    {
+      Seg *seg = g_ptr_array_index(segs, i);
+      const char *w = learned_word(seg->reading);
+      if (w == NULL || *seg_note(seg, seg->index)
+	  || (seg->cands->len > 0 && strcmp(g_ptr_array_index(seg->cands, 0), w) == 0))
+	continue;
+      char *word = g_strdup(w);
+      int at = seg_find(seg, word);
+      if (at >= 0)
+	seg_remove(seg, at);
+      seg_insert(seg, 0, word);
+      g_free(word);
+      seg->index = 0;
+    }
 }
 
 /* Segments for kana from segment `from` on (those before stay), the
@@ -696,22 +1027,8 @@ segment_from(NBIMContext *c, int from, const char *kana, int first_length)
 	g_clear_pointer(&romaji, g_free);
     }
   GPtrArray *segs = engine_segments_romaji(settings.engine, kana, ctx, first_length, romaji);
-  /* The engine fixed a typo: the reading is what it made of the keys
-     (not when only the width of letters differs: Mozc's are half). */
   if (romaji != NULL && segs != NULL && segs->len > 0)
-    {
-      GString *fixed = g_string_new(NULL);
-      for (guint i = 0; i < segs->len; i++)
-	g_string_append(fixed, ((Seg *)g_ptr_array_index(segs, i))->reading);
-      char *wide = ascii_to_fullwidth(fixed->str);
-      if (strcmp(fixed->str, kana) != 0 && strcmp(wide, kana) != 0)
-	{
-	  nblog("reading fixed: %s -> %s", kana, fixed->str);
-	  romaji_set_kana(c->romaji, fixed->str);
-	}
-      g_free(wide);
-      g_string_free(fixed, TRUE);
-    }
+    take_reading(c, segs, kana);
   g_free(romaji);
   nblog("segment \"%s\" (context \"%s\", fixed %d) via %s: %d segments in %d ms",
 	kana, ctx, first_length, settings.engine, segs ? (int)segs->len : 0,
@@ -722,20 +1039,7 @@ segment_from(NBIMContext *c, int from, const char *kana, int first_length)
       segs = g_ptr_array_new_with_free_func((GDestroyNotify)seg_free);
       g_ptr_array_add(segs, fallback_segment(kana));
     }
-  /* What the user chose for a reading before comes first. */
-  for (guint i = 0; i < segs->len; i++)
-    {
-      Seg *seg = g_ptr_array_index(segs, i);
-      const char *w = learned_word(seg->reading);
-      if (w == NULL || (seg->cands->len > 0 && strcmp(g_ptr_array_index(seg->cands, 0), w) == 0))
-	continue;
-      int at = seg_find(seg, w);
-      char *word = g_strdup(w);
-      if (at >= 0)
-	g_ptr_array_remove_index(seg->cands, at);
-      g_ptr_array_insert(seg->cands, 0, word);
-      seg->index = 0;
-    }
+  put_learned_first(segs);
   GPtrArray *all = g_ptr_array_new_with_free_func((GDestroyNotify)seg_free);
   for (int i = 0; i < from && c->segs && i < (int)c->segs->len; i++)
     g_ptr_array_add(all, g_ptr_array_steal_index(c->segs, 0));
@@ -746,6 +1050,67 @@ segment_from(NBIMContext *c, int from, const char *kana, int first_length)
   if (c->segs)
     g_ptr_array_unref(c->segs);
   c->segs = all;
+}
+
+/* A fix of every segment (Mozlumi's, the first segment's candidate
+   that takes the place of them all) chosen: one segment, its reading;
+   another chosen: the segments again. */
+static void
+apply_span(NBIMContext *c)
+{
+  if (c->focus != 0 || c->segs == NULL || c->segs->len == 0)
+    return;
+  Seg *s0 = g_ptr_array_index(c->segs, 0);
+  GPtrArray *orig = c->split ? c->split : c->segs;
+  int span = seg_span(s0, s0->index);
+  if (span <= 1 || orig->len <= 1)
+    {
+      if (c->split == NULL)
+	return;
+      Seg *o0 = g_ptr_array_index(c->split, 0);
+      o0->index = s0->index;
+      g_ptr_array_unref(c->segs);
+      c->segs = c->split;
+      c->split = NULL;
+      return;
+    }
+  const char *key = seg_key(s0, s0->index);
+  GString *r = g_string_new(NULL);
+  for (int i = 0; i < span && i < (int)orig->len; i++)
+    g_string_append(r, ((Seg *)g_ptr_array_index(orig, i))->reading);
+  Seg *m = seg_copy(s0);
+  g_free(m->reading);
+  m->reading = g_strdup(*key ? key : r->str);
+  g_string_free(r, TRUE);
+  GPtrArray *segs = g_ptr_array_new_with_free_func((GDestroyNotify)seg_free);
+  g_ptr_array_add(segs, m);
+  for (guint i = span; i < orig->len; i++)
+    g_ptr_array_add(segs, seg_copy(g_ptr_array_index(orig, i)));
+  if (c->split == NULL)
+    c->split = c->segs;
+  else
+    g_ptr_array_unref(c->segs);
+  c->segs = segs;
+}
+
+/* The conversion of the engine's session (v4 SPACE, ENTER). */
+static void
+take_conversion(NBIMContext *c, Conversion *v, const char *keys)
+{
+  clear_conversion(c);
+  if (c->segs)
+    g_ptr_array_unref(c->segs);
+  c->segs = v->segs;
+  v->segs = NULL;
+  /* The reading stays as typed (Esc goes back to it, as in Mozlumi);
+     the segments have Mozc's. */
+  put_learned_first(c->segs);
+  c->hint = g_strdup(v->hint);
+  g_free(c->live_keys);
+  c->live_keys = g_strdup(keys);
+  c->live = TRUE;
+  c->focus = 0;
+  apply_span(c);
 }
 
 static void
@@ -759,10 +1124,27 @@ convert(NBIMContext *c)
       cancel(c);
       return;
     }
+  clear_suggestions(c);
+  clear_conversion(c);
   if (c->segs)
     g_ptr_array_unref(c->segs);
   c->segs = NULL;
-  segment_from(c, 0, kana, 0);
+  char *ctx = context_before_segment(c, 0);
+  char *keys = session_keys(c);
+  gint64 t0 = g_get_monotonic_time();
+  Conversion *v = keys ? engine_space(settings.engine, ctx, keys) : NULL;
+  if (v != NULL && v->segs != NULL && v->segs->len > 0)
+    {
+      take_conversion(c, v, keys);
+      nblog("convert \"%s\" (keys %s) via %s: %d segments%s in %d ms", kana, keys,
+	    settings.engine, (int)c->segs->len, c->hint ? ", a fix offered" : "",
+	    (int)((g_get_monotonic_time() - t0) / 1000));
+    }
+  else
+    segment_from(c, 0, kana, 0);
+  conversion_free(v);
+  g_free(keys);
+  g_free(ctx);
   g_free(kana);
   c->focus = 0;
   c->show_list = FALSE;
@@ -771,12 +1153,10 @@ convert(NBIMContext *c)
 }
 
 static void
-add_unique(GPtrArray *a, const char *s)
+add_unique(Seg *seg, const char *s)
 {
-  for (guint i = 0; i < a->len; i++)
-    if (strcmp(g_ptr_array_index(a, i), s) == 0)
-      return;
-  g_ptr_array_add(a, g_strdup(s));
+  if (seg_find(seg, s) < 0)
+    seg_add(seg, s);
 }
 
 /* The full candidate list of the focused segment, fetched once. */
@@ -790,12 +1170,12 @@ complete_focused(NBIMContext *c)
   GPtrArray *more = engine_candidates(settings.engine, seg->reading, ctx);
   g_free(ctx);
   for (guint i = 0; more && i < more->len; i++)
-    add_unique(seg->cands, g_ptr_array_index(more, i));
+    add_unique(seg, g_ptr_array_index(more, i));
   if (more)
     g_ptr_array_unref(more);
-  add_unique(seg->cands, seg->reading);
+  add_unique(seg, seg->reading);
   char *kata = kana_to_katakana(seg->reading);
-  add_unique(seg->cands, kata);
+  add_unique(seg, kata);
   g_free(kata);
   seg->complete = TRUE;
 }
@@ -803,10 +1183,23 @@ complete_focused(NBIMContext *c)
 static void
 resize_focused(NBIMContext *c, int delta)
 {
+  if (c->split)
+    {
+      /* a fix of them all: the segments as converted */
+      g_ptr_array_unref(c->segs);
+      c->segs = c->split;
+      c->split = NULL;
+      ((Seg *)g_ptr_array_index(c->segs, 0))->index = 0;
+    }
+  g_clear_pointer(&c->hint, g_free);
   glong start = 0;
   for (int i = 0; i < c->focus; i++)
     start += g_utf8_strlen(((Seg *)g_ptr_array_index(c->segs, i))->reading, -1);
-  char *all = romaji_kana(c->romaji);
+  /* the reading of the segments (the engine may have fixed a typo) */
+  GString *joined = g_string_new(NULL);
+  for (guint i = 0; i < c->segs->len; i++)
+    g_string_append(joined, ((Seg *)g_ptr_array_index(c->segs, i))->reading);
+  char *all = g_string_free(joined, FALSE);
   const char *kana = g_utf8_offset_to_pointer(all, start);
   int len = (int)g_utf8_strlen(((Seg *)g_ptr_array_index(c->segs, c->focus))->reading, -1) + delta;
   if (len >= 1 && len <= g_utf8_strlen(kana, -1))
@@ -869,6 +1262,7 @@ apply_form(NBIMContext *c, Form form)
       Seg *s = seg_new(k);
       g_free(k);
       s->complete = TRUE;
+      clear_suggestions(c);
       if (c->segs)
 	g_ptr_array_unref(c->segs);
       c->segs = g_ptr_array_new_with_free_func((GDestroyNotify)seg_free);
@@ -883,11 +1277,10 @@ apply_form(NBIMContext *c, Form form)
   int i = seg_find(seg, text);
   if (i < 0)
     {
-      g_ptr_array_add(seg->cands, text);
+      seg_add(seg, text);
       i = seg->cands->len - 1;
     }
-  else
-    g_free(text);
+  g_free(text);
   g_free(raw);
   seg->index = i;
   seg->form_index = i;
@@ -1042,6 +1435,66 @@ is_command_keyval(guint k)
   return k == XK_Super_L || k == XK_Super_R || k == XK_Meta_L || k == XK_Meta_R;
 }
 
+/* The suggestions for what is typed now (v4 TYPE), which keeps the
+   engine's session in step with the keys. */
+static void
+update_suggestions(NBIMContext *c)
+{
+  clear_suggestions(c);
+  if (settings.suggest_count <= 0)
+    return;
+  char *keys = session_keys(c);
+  if (keys == NULL)
+    return;
+  c->suggs = engine_type(settings.engine, c->context, keys);
+  if (c->suggs != NULL)
+    c->live = TRUE;
+  while (c->suggs && (int)c->suggs->len > settings.suggest_count)
+    g_ptr_array_remove_index(c->suggs, c->suggs->len - 1);
+  g_free(keys);
+}
+
+/* Enter with romaji left in the reading ("だけd"): Mozlumi's fixes are
+   shown instead of committing (Enter again commits the first; Esc, then
+   Enter, the reading as typed). TRUE when it did. Romaji left as the
+   IME reads them: a last "n" is ん (Mozlumi takes it for romaji left,
+   "しんぶn" -> しんぶの). */
+static gboolean
+enter_fixes(NBIMContext *c)
+{
+  romaji_flush(c->romaji);
+  char *kana = romaji_kana(c->romaji);
+  char *keys = session_keys(c);
+  gboolean left = FALSE;
+  for (const char *p = kana; *p; p++)
+    left |= *p >= 'a' && *p <= 'z';
+  if (keys == NULL || !left || c->alpha_run)
+    {
+      g_free(kana);
+      g_free(keys);
+      return FALSE;
+    }
+  Conversion *v = engine_enter(settings.engine, c->context, keys);
+  gboolean shown = FALSE;
+  if (v != NULL && v->result == NULL && v->segs != NULL && v->segs->len > 0)
+    {
+      clear_suggestions(c);
+      take_conversion(c, v, keys);
+      c->show_list = TRUE;
+      c->from_enter = TRUE;
+      c->last_form = F_NONE;
+      c->state = ST_CONVERTING;
+      nblog("enter \"%s\": fixes offered", kana);
+      shown = TRUE;
+    }
+  else if (v != NULL)
+    c->live = FALSE;		/* the session committed it */
+  conversion_free(v);
+  g_free(kana);
+  g_free(keys);
+  return shown;
+}
+
 /* YES when the key was used. */
 static gboolean
 handle_key(NBIMContext *c, guint mods, gunichar ch, gunichar t)
@@ -1094,6 +1547,7 @@ handle_key(NBIMContext *c, guint mods, gunichar ch, gunichar t)
 	    int step = (ch == K_UP || (ch == ' ' && shift) || (ch == K_TAB && shift)) ? -1 : 1;
 	    if (n > 0)
 	      seg->index = (seg->index + step + n) % n;
+	    apply_span(c);
 	    refresh(c);
 	    return TRUE;
 	  }
@@ -1118,7 +1572,7 @@ handle_key(NBIMContext *c, guint mods, gunichar ch, gunichar t)
 	  }
 	if (ch == K_ESCAPE)
 	  {
-	    if (c->show_list)
+	    if (c->show_list && !c->from_enter)
 	      {
 		c->show_list = FALSE;
 		refresh(c);
@@ -1139,6 +1593,7 @@ handle_key(NBIMContext *c, guint mods, gunichar ch, gunichar t)
 	      {
 		seg->index = i;
 		c->show_list = FALSE;
+		apply_span(c);
 		if (c->focus + 1 < (int)c->segs->len)
 		  c->focus++;
 		refresh(c);
@@ -1151,6 +1606,7 @@ handle_key(NBIMContext *c, guint mods, gunichar ch, gunichar t)
 	    commit_conversion(c);
 	    begin(c);
 	    type_char(c, t);
+	    update_suggestions(c);
 	    refresh(c);
 	    return TRUE;
 	  }
@@ -1159,9 +1615,44 @@ handle_key(NBIMContext *c, guint mods, gunichar ch, gunichar t)
       }
 
     case ST_COMPOSING:
+      {
+	int ns = c->suggs ? (int)c->suggs->len : 0;
+	gboolean chosen = ns > 0 && c->sugg_index >= 0;
+	/* Tab (or Down) chooses among the suggestions, Space too once one
+	   is chosen; Enter commits it, typing on as well. */
+	if (ns > 0 && (ch == K_TAB || ch == K_DOWN || ch == K_UP || (chosen && ch == ' ')))
+	  {
+	    int step = (ch == K_UP || (ch == K_TAB && shift) || (ch == ' ' && shift)) ? -1 : 1;
+	    c->sugg_index = c->sugg_index < 0 ? (step > 0 ? 0 : ns - 1)
+	      : (c->sugg_index + step + ns) % ns;
+	    refresh(c);
+	    return TRUE;
+	  }
+	if (chosen && (ch == K_RETURN || ch == K_ENTER))
+	  {
+	    commit_suggestion(c);
+	    return TRUE;
+	  }
+	if (chosen && is_typing_char(t))
+	  {
+	    commit_suggestion(c);
+	    begin(c);
+	    type_char(c, t);
+	    update_suggestions(c);
+	    refresh(c);
+	    return TRUE;
+	  }
+	if (chosen && (ch == K_ESCAPE || ch == K_DELETE))
+	  {
+	    c->sugg_index = -1;	/* back to the reading */
+	    refresh(c);
+	    return TRUE;
+	  }
+      }
       if (is_typing_char(t))
 	{
 	  type_char(c, t);
+	  update_suggestions(c);
 	  refresh(c);
 	  return TRUE;
 	}
@@ -1173,10 +1664,17 @@ handle_key(NBIMContext *c, guint mods, gunichar ch, gunichar t)
 	}
       if (ch == K_RETURN || ch == K_ENTER)
 	{
+	  if (enter_fixes(c))
+	    {
+	      refresh(c);
+	      return TRUE;
+	    }
+	  Tell *tl = tell_composition(c, TRUE);
 	  romaji_flush(c->romaji);
 	  char *k = romaji_kana(c->romaji);
 	  commit_string(c, k);
 	  g_free(k);
+	  send_tell(tl);
 	  return TRUE;
 	}
       if (ch == K_DELETE)
@@ -1185,7 +1683,10 @@ handle_key(NBIMContext *c, guint mods, gunichar ch, gunichar t)
 	  if (romaji_is_empty(c->romaji))
 	    cancel(c);
 	  else
-	    refresh(c);
+	    {
+	      update_suggestions(c);
+	      refresh(c);
+	    }
 	  return TRUE;
 	}
       if (ch == K_ESCAPE)
@@ -1208,6 +1709,7 @@ handle_key(NBIMContext *c, guint mods, gunichar ch, gunichar t)
 	{
 	  begin(c);
 	  type_char(c, t);
+	  update_suggestions(c);
 	  refresh(c);
 	  return TRUE;
 	}
@@ -1297,6 +1799,7 @@ nb_core_new_in_app(NBApp *app, const NBCoreHost *ops, void *host)
   c->romaji = romaji_new();
   c->use_preedit = TRUE;
   c->state = ST_IDLE;
+  c->sugg_index = -1;
   return c;
 }
 
@@ -1309,6 +1812,9 @@ nb_core_free(NBCore *c)
     c->app->focused = NULL;
   if (c->segs)
     g_ptr_array_unref(c->segs);
+  clear_suggestions(c);
+  clear_conversion(c);
+  g_free(c->live_keys);
   romaji_free(c->romaji);
   g_free(c->context);
   g_free(c);

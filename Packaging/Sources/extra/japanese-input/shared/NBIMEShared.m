@@ -65,6 +65,23 @@ NBIMESettingsStamp(void)
 		   (unsigned long)st.st_ino];
 }
 
+NSString *
+NBIMEEngineOptions(void)
+{
+  NSDictionary *s = NBIMESettings();
+  BOOL learning = [[s objectForKey: @"Learning"] boolValue];
+  return [NSString stringWithFormat:
+    @"typo=%d\ttypo_suggest=%d\ttypo_convert=%d\ttypo_enter=%d\t"
+    @"typo_learn=%d\ttypo_strength=%d\tsuggest=%d\tlearn=%d",
+    [[s objectForKey: @"TypoCorrection"] boolValue],
+    [[s objectForKey: @"TypoSuggest"] boolValue],
+    [[s objectForKey: @"TypoConvert"] boolValue],
+    [[s objectForKey: @"TypoEnter"] boolValue],
+    [[s objectForKey: @"TypoLearn"] boolValue] && learning,
+    (int)[[s objectForKey: @"TypoStrength"] integerValue],
+    (int)[[s objectForKey: @"SuggestCount"] integerValue], learning];
+}
+
 NSDictionary *
 NBIMESettings(void)
 {
@@ -77,6 +94,14 @@ NBIMESettings(void)
     [NSNumber numberWithBool: NO], @"StartInJapanese",
     [NSNumber numberWithBool: YES], @"CommandTap",
     [NSNumber numberWithBool: YES], @"Learning",
+    /* Mozlumi's typo fixes and the suggestions while typing (v4) */
+    [NSNumber numberWithInteger: 3], @"SuggestCount",
+    [NSNumber numberWithBool: YES], @"TypoCorrection",
+    [NSNumber numberWithBool: YES], @"TypoSuggest",
+    [NSNumber numberWithBool: YES], @"TypoConvert",
+    [NSNumber numberWithBool: YES], @"TypoEnter",
+    [NSNumber numberWithBool: YES], @"TypoLearn",
+    [NSNumber numberWithInteger: 0], @"TypoStrength",
     @"ctrl-space", @"ToggleKey",
     NBIMEDefaultExcludedApps(), @"ExcludedApps", nil];
   [s addEntriesFromDictionary: saved_settings()];

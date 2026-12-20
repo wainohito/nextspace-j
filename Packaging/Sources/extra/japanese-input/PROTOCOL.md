@@ -1,4 +1,4 @@
-# NBInputMethod engine protocol (v3, NEXTSPACE-J)
+# NBInputMethod engine protocol (v4, NEXTSPACE-J)
 
 Each conversion engine runs as its own server process and listens on a UNIX
 stream socket:
@@ -101,6 +101,67 @@ romaji typos ("nihonngp" -> にほんご 日本語); without them they type the
 hiragana. The readings of the segments may then differ from `<hiragana>`:
 the client takes them as the reading, unless only the width of letters
 differs (Mozc gives letters left in a reading half width).
+
+## The session (v4, NEXTSPACE-J)
+
+nbime-mozc and nbime-mozlumi keep a Mozc session for each connection, as
+an IME keeps one, so that Mozlumi's typo fixes work as in Mozlumi itself
+(its manual: the suggestions while typing, the fixes after Space and
+Enter, the learning when committed). `<keys>` is the romaji as typed
+(`a`-`z`, `A`-`Z`, `0`-`9`, `-`; `,` and `.` with the punctuation 、。);
+the client sends the whole of it each time, and the server types only
+what was added when it can. An engine without a session answers
+`ERR <TAB> unknown command` to these: the client keeps to SEGMENT
+(v1-v3) for that connection.
+
+    TYPE <TAB> <left-context> <TAB> <keys>
+    -> OK <TAB> <n>
+       <value> <TAB> <note>          (the suggestions, best first)
+
+After each key typed or deleted. `<note>` is `補正` for Mozlumi's typo
+fixes, else empty. The client shows the suggestions under the reading
+(Tab or Down chooses one, Return commits it, typing on commits it too).
+
+    SPACE <TAB> <left-context> <TAB> <keys>
+    ENTER <TAB> <left-context> <TAB> <keys>
+    -> OK <TAB> <n>
+       S <TAB> <reading> <TAB> <value>                 (each segment)
+       C <TAB> <value> <TAB> <span> <TAB> <note> <TAB> <key>
+                                                        (segment 1's list)
+       H <TAB> <hint>                                  (Mozlumi's badge)
+    -> OK <TAB> 1
+       R <TAB> <text>                (ENTER: committed, nothing to fix)
+
+SPACE converts. Segment 1's list is the C lines, the one shown first;
+a Mozlumi fix (`<note>` `補正`, or `入力のまま` for the keys as typed)
+may take the place of `<span>` segments, its reading being `<key>`. The
+client shows `補正：<hint>` while such a fix is offered and not chosen.
+ENTER is Return with romaji left in the reading ("dakra"): Mozlumi's
+fixes as a conversion, or R when it commits as it is (Mozc; a reading
+without romaji left).
+
+    COMMIT <TAB> <left-context> <TAB> <keys> <TAB> <how> [<TAB> <arg> [<TAB> <value> ...]]
+    -> OK <TAB> 1
+       <text committed>
+
+What the client committed, so that Mozc learns it and Mozlumi the fixes
+chosen and the typing habits (sent after the client has put the text in):
+`P <n>` the suggestion n (from 0), `K` the reading as it is, `C <n>`
+segment 1's candidate n (one segment), `S <lengths> <values>` the
+segments of these lengths (characters of their readings, `,` between)
+with these values. A conversion of the same keys stays in the session.
+
+    CANCEL               -> OK <TAB> 0          (the composition thrown away)
+    OPTIONS <TAB> <key>=<value> ...
+    -> OK <TAB> <n>
+       <the settings of Mozc's set>
+
+The IME's settings, sent once on each connection and again when they
+change: `typo`, `typo_suggest`, `typo_convert`, `typo_enter`,
+`typo_learn` (0/1; Mozlumi's typo fixes, in the suggestions, in the
+conversion, at Enter, learning), `typo_strength` (0 normal, 1 strong, 2
+weak), `suggest` (the suggestions while typing, 0 none) and `learn`
+(0/1). Mozc's settings the engine lacks are left out of the reply.
 
 ## Engines (NEXTSPACE-J)
 

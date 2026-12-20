@@ -2,10 +2,13 @@
 // session layer, in process (no mozc_server). The same source builds in
 // google/mozc (nbime-mozc) and in Mozlumi (nbime-mozlumi).
 //
-// Each request replays the keys into a fresh session: the romaji as typed
-// when the client gives it (NEXTSPACE-J protocol v3, so that Mozlumi's
-// romaji typo fixes work), else the kana. The left context goes to the
-// session as the preceding text.
+// SEGMENT and CANDIDATES replay the keys into a fresh session: the romaji
+// as typed when the client gives it (NEXTSPACE-J protocol v3), else the
+// kana. TYPE, SPACE, ENTER and COMMIT (v4) use the session of the
+// connection, kept as an IME keeps it (class Live), so that Mozlumi's
+// romaji typo fixes work as in Mozlumi itself: the suggestions while
+// typing, the fixes after Space and Enter, the learning when committed.
+// The left context goes to the session as the preceding text.
 
 #include <poll.h>
 #include <signal.h>
@@ -27,6 +30,7 @@
 #include <vector>
 
 #include "absl/flags/flag.h"
+#include "absl/strings/match.h"
 #include "absl/strings/numbers.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_join.h"
@@ -254,6 +258,71 @@ class MozcEngine {
     return values;
   }
 
+  mozc::SessionHandler *handler() { return &handler_; }
+
+  // OPTIONS (PROTOCOL.md v4): the settings of the IME that Mozc (Mozlumi)
+  // applies. A field this tree's Config does not have (google/mozc has no
+  // typo settings) is left out. Returns the names set.
+  std::vector<std::string> SetOptions(
+      const std::vector<std::pair<std::string, std::string>> &options) {
+    Command get;
+    get.mutable_input()->set_type(Input::GET_CONFIG);
+    handler_.EvalCommand(&get);
+    mozc::config::Config config = get.output().config();
+    const auto *desc = config.GetDescriptor();
+    const auto *refl = config.GetReflection();
+    std::vector<std::string> done;
+    auto set = [&](const char *field, int value) {
+      const auto *f = desc->FindFieldByName(field);
+      if (f == nullptr) return;
+      switch (f->cpp_type()) {
+        case google::protobuf::FieldDescriptor::CPPTYPE_BOOL:
+          refl->SetBool(&config, f, value != 0);
+          break;
+        case google::protobuf::FieldDescriptor::CPPTYPE_ENUM: {
+          const auto *v = f->enum_type()->FindValueByNumber(value);
+          if (v == nullptr) return;
+          refl->SetEnum(&config, f, v);
+          break;
+        }
+        case google::protobuf::FieldDescriptor::CPPTYPE_UINT32:
+          refl->SetUInt32(&config, f, value);
+          break;
+        case google::protobuf::FieldDescriptor::CPPTYPE_INT32:
+          refl->SetInt32(&config, f, value);
+          break;
+        default:
+          return;
+      }
+      done.push_back(field);
+    };
+    for (const auto &[key, text] : options) {
+      int v = 0;
+      if (!absl::SimpleAtoi(text, &v)) continue;
+      if (key == "typo") set("use_typing_correction", v);
+      else if (key == "typo_suggest") set("use_typo_correction_suggestion", v);
+      else if (key == "typo_convert") set("use_typo_correction_conversion", v);
+      else if (key == "typo_enter") set("use_typo_correction_enter", v);
+      else if (key == "typo_learn") set("use_typo_correction_learning", v);
+      // 0 normal, 1 strong, 2 weak (Config.TypoCorrectionStrength)
+      else if (key == "typo_strength") set("typo_correction_strength", v);
+      else if (key == "suggest") {
+        // 0: no suggestions while typing
+        set("use_history_suggest", v > 0);
+        set("use_dictionary_suggest", v > 0);
+        set("use_realtime_conversion", v > 0);
+        if (v > 0) set("suggestions_size", std::min(v, 9));
+      }
+      // the IME's "learn what I choose": Mozc learns or only reads
+      else if (key == "learn") set("history_learning_level", v ? 0 : 1);
+    }
+    Command s;
+    s.mutable_input()->set_type(Input::SET_CONFIG);
+    *s.mutable_input()->mutable_config() = config;
+    handler_.EvalCommand(&s);
+    return done;
+  }
+
  private:
   void Eval(Input::CommandType type) {
     Command c;
@@ -262,6 +331,342 @@ class MozcEngine {
   }
 
   mozc::SessionHandler handler_;
+};
+
+// The session of one connection (PROTOCOL.md v4), kept from one request to
+// the next as the session of an IME is: Mozlumi offers its typo fixes for
+// the keys typed, and learns when what was typed is committed (the fixes
+// chosen, the keys typed again after a conversion). The keys go in as the
+// client says they are now: the new ones are typed on, else the input is
+// reverted and typed again (Mozlumi keeps what it converted before, for
+// the learning of what is typed again).
+class Live {
+ public:
+  explicit Live(mozc::SessionHandler *handler) : handler_(handler) {}
+  ~Live() {
+    if (id_ != 0) {
+      Command c;
+      c.mutable_input()->set_type(Input::DELETE_SESSION);
+      c.mutable_input()->set_id(id_);
+      handler_->EvalCommand(&c);
+    }
+  }
+
+  // The composition of `romaji`, the client's context before it; with
+  // `keep`, its conversion stays when it is of the same keys (COMMIT).
+  void Sync(absl::string_view context, absl::string_view romaji,
+            bool keep = false) {
+    context_ = std::string(context);
+    Open();
+    if (keep && converting_ && romaji == typed_ && !committed_) return;
+    if (converting_) {
+      Special(KeyEvent::ESCAPE);  // back to the composition
+      converting_ = false;
+    }
+    if (absl::StartsWith(romaji, typed_) && !committed_) {
+      for (char ch : romaji.substr(typed_.size())) TypeChar(ch);
+    } else {
+      Revert();
+      for (char ch : romaji) TypeChar(ch);
+    }
+    committed_ = false;
+    typed_ = std::string(romaji);
+  }
+
+  // The suggestions shown while typing: "value <TAB> note".
+  std::vector<std::string> Suggestions() {
+    suggestion_ids_.clear();
+    std::vector<std::string> lines;
+    const auto &words = last_.all_candidate_words();
+    if (words.category() != mozc::commands::SUGGESTION &&
+        words.category() != mozc::commands::PREDICTION) {
+      return lines;
+    }
+    for (const auto &c : words.candidates()) {
+      suggestion_ids_.push_back(c.id());
+      lines.push_back(absl::StrCat(Clean(c.value()), "\t", Note(c)));
+    }
+    return lines;
+  }
+
+  // Space: the conversion (PROTOCOL.md v4, SPACE).
+  std::vector<std::string> Convert() {
+    Special(KeyEvent::SPACE);
+    converting_ = Converting();
+    return ConversionLines();
+  }
+
+  // Enter: committed (R), else what Mozlumi offers instead (as SPACE).
+  std::vector<std::string> Enter() {
+    Special(KeyEvent::ENTER);
+    if (last_.has_result() || !Converting()) {
+      Done();
+      return {absl::StrCat("R\t", Clean(last_.result().value()))};
+    }
+    converting_ = true;
+    return ConversionLines();
+  }
+
+  // COMMIT: what the client committed, so that Mozc learns as it would.
+  //   C <i>                 candidate i of the first segment (SPACE's C)
+  //   S <lengths> <values>  the segments as committed
+  //   P <i>                 suggestion i (TYPE's)
+  //   K                     the composition as it is
+  // Returns what Mozc committed.
+  std::string Commit(absl::string_view how, absl::string_view arg,
+                     const std::vector<absl::string_view> &values) {
+    if (how == "P") {
+      int i = -1;
+      if (converting_ || !absl::SimpleAtoi(arg, &i) || i < 0 ||
+          i >= static_cast<int>(suggestion_ids_.size())) {
+        return Cancel();
+      }
+      SessionCommand c;
+      c.set_type(SessionCommand::SUBMIT_CANDIDATE);
+      c.set_id(suggestion_ids_[i]);
+      Send(c);
+    } else if (how == "K") {
+      if (converting_) Special(KeyEvent::ESCAPE);
+      SessionCommand c;
+      c.set_type(SessionCommand::SUBMIT);
+      Send(c);
+    } else {
+      if (!converting_) {
+        Special(KeyEvent::SPACE);
+        converting_ = Converting();
+        ConversionLines();
+      }
+      if (!converting_) return Cancel();
+      if (how == "C") {
+        int i = -1;
+        if (!absl::SimpleAtoi(arg, &i) || i < 0 ||
+            i >= static_cast<int>(candidate_ids_.size()) || !AtFirst()) {
+          return Cancel();
+        }
+        SessionCommand c;
+        c.set_type(SessionCommand::SELECT_CANDIDATE);
+        c.set_id(candidate_ids_[i]);
+        Send(c);
+      } else if (how == "S") {
+        if (!Choose(arg, values)) return Cancel();
+      } else {
+        return Cancel();
+      }
+      SessionCommand c;
+      c.set_type(SessionCommand::SUBMIT);
+      Send(c);
+    }
+    const std::string result = last_.result().value();
+    Done();
+    return result;
+  }
+
+  std::string Cancel() {
+    if (id_ != 0) Revert();
+    typed_.clear();
+    converting_ = false;
+    return "";
+  }
+
+ private:
+  void Open() {
+    if (id_ != 0) return;
+    Command c;
+    c.mutable_input()->set_type(Input::CREATE_SESSION);
+    handler_->EvalCommand(&c);
+    id_ = c.output().id();
+    SessionCommand on;
+    on.set_type(SessionCommand::TURN_ON_IME);
+    on.set_composition_mode(mozc::commands::HIRAGANA);
+    Send(on);
+    typed_.clear();
+    converting_ = false;
+  }
+  void Done() {
+    typed_.clear();
+    converting_ = false;
+    committed_ = true;
+  }
+  void Revert() {
+    SessionCommand revert;
+    revert.set_type(SessionCommand::REVERT);
+    Send(revert);
+  }
+  bool Converting() const {
+    return last_.preedit().segment_size() > 0 &&
+           last_.preedit().has_highlighted_position();
+  }
+  // The focus on the first segment.
+  bool AtFirst() const {
+    return last_.preedit().segment_size() > 0 &&
+           last_.preedit().segment(0).annotation() ==
+               mozc::commands::Preedit::Segment::HIGHLIGHT;
+  }
+  int Focus() const {
+    int i = 0;
+    for (const auto &seg : last_.preedit().segment()) {
+      if (seg.annotation() == mozc::commands::Preedit::Segment::HIGHLIGHT) {
+        return i;
+      }
+      ++i;
+    }
+    return 0;
+  }
+
+  // What the client shows by a candidate: Mozlumi's 補正 (a typo fix),
+  // 入力のまま (the input as typed, beside the fixes), Mozc's <もしかして...>.
+  static std::string Note(const mozc::commands::CandidateWord &c) {
+    const std::string &d = c.annotation().description();
+    bool typo = false, spelling = false;
+    for (int a : c.attributes()) {
+      typo |= a == mozc::commands::TYPING_CORRECTION;
+      spelling |= a == mozc::commands::SPELLING_CORRECTION;
+    }
+    if (typo) return "補正";
+    if (d == "補正" || d == "入力のまま") return d;
+    if (spelling || absl::StartsWith(d, "<もしかして")) return Clean(d);
+    return "";
+  }
+
+  // SPACE's lines:
+  //   S <reading> <value>                    every segment
+  //   C <value> <segments> <note> <reading>  the first one's candidates:
+  //                                          <segments> it takes the place
+  //                                          of, <reading> when not the
+  //                                          first segment's
+  //   H <text>                               Mozlumi's badge (補正：...)
+  std::vector<std::string> ConversionLines() {
+    std::vector<std::string> lines;
+    candidate_ids_.clear();
+    if (!Converting()) return lines;
+    for (const auto &seg : last_.preedit().segment()) {
+      lines.push_back(absl::StrCat("S\t",
+                                   Clean(seg.has_key() ? seg.key()
+                                                       : seg.value()),
+                                   "\t", Clean(seg.value())));
+    }
+    if (AtFirst()) {
+      for (const auto &c : last_.all_candidate_words().candidates()) {
+        candidate_ids_.push_back(c.id());
+        // Mozlumi's fixes (and the input as typed beside them) are of the
+        // whole input: they take the place of every segment.
+        const std::string note = Note(c);
+        const int span = (note == "補正" || note == "入力のまま")
+                             ? last_.preedit().segment_size()
+                             : std::max(1, c.num_segments_in_candidate());
+        lines.push_back(absl::StrCat("C\t", Clean(c.value()), "\t", span,
+                                     "\t", note, "\t", Clean(c.key())));
+      }
+    }
+    const auto *f =
+        last_.GetDescriptor()->FindFieldByName("typing_correction_hint");
+    if (f != nullptr) {
+      const std::string hint = last_.GetReflection()->GetString(last_, f);
+      if (!hint.empty()) lines.push_back(absl::StrCat("H\t", Clean(hint)));
+    }
+    return lines;
+  }
+
+  // The segments as the client has them: `lengths` (characters, comma
+  // separated), a value for each.
+  bool Choose(absl::string_view lengths,
+              const std::vector<absl::string_view> &values) {
+    std::vector<int> lens;
+    for (absl::string_view n : absl::StrSplit(lengths, ',', absl::SkipEmpty())) {
+      int v = 0;
+      if (!absl::SimpleAtoi(n, &v) || v <= 0) return false;
+      lens.push_back(v);
+    }
+    if (lens.empty() || lens.size() != values.size()) return false;
+    // To the first segment.
+    for (int step = 0; step < kMaxResizeSteps && Focus() > 0; ++step) {
+      Special(KeyEvent::LEFT);
+    }
+    for (size_t i = 0; i < lens.size(); ++i) {
+      for (int step = 0; step < kMaxResizeSteps; ++step) {
+        const int focus = Focus();
+        if (focus >= last_.preedit().segment_size()) return false;
+        const auto &seg = last_.preedit().segment(focus);
+        const int len = mozc::Util::CharsLen(seg.has_key() ? seg.key()
+                                                           : seg.value());
+        if (len == lens[i]) break;
+        const std::string before = last_.preedit().DebugString();
+        Special(len > lens[i] ? KeyEvent::LEFT : KeyEvent::RIGHT, true);
+        if (last_.preedit().DebugString() == before) return false;
+      }
+      for (const auto &c : last_.all_candidate_words().candidates()) {
+        if (c.value() == values[i]) {
+          SessionCommand h;
+          h.set_type(SessionCommand::HIGHLIGHT_CANDIDATE);
+          h.set_id(c.id());
+          Send(h);
+          break;
+        }
+      }
+      if (i + 1 < lens.size()) Special(KeyEvent::RIGHT);
+    }
+    return static_cast<int>(lens.size()) == last_.preedit().segment_size();
+  }
+
+  void TypeChar(char ch) {
+    KeyEvent key;
+    key.set_key_code(static_cast<unsigned char>(ch));
+    Key(key);
+  }
+  const Output &Special(KeyEvent::SpecialKey special, bool shift = false) {
+    KeyEvent key;
+    key.set_special_key(special);
+    if (shift) key.add_modifier_keys(KeyEvent::SHIFT);
+    return Key(key);
+  }
+  const Output &Key(const KeyEvent &key) {
+    Command c;
+    c.mutable_input()->set_type(Input::SEND_KEY);
+    c.mutable_input()->set_id(id_);
+    *c.mutable_input()->mutable_key() = key;
+    c.mutable_input()->mutable_context()->set_preceding_text(context_);
+    handler_->EvalCommand(&c);
+    last_ = c.output();
+    Lost();
+    return last_;
+  }
+  void Send(const SessionCommand &command) {
+    Command c;
+    c.mutable_input()->set_type(Input::SEND_COMMAND);
+    c.mutable_input()->set_id(id_);
+    *c.mutable_input()->mutable_command() = command;
+    c.mutable_input()->mutable_context()->set_preceding_text(context_);
+    handler_->EvalCommand(&c);
+    last_ = c.output();
+    Lost();
+  }
+  // The session handler let the session go (more sessions than it keeps):
+  // the next request opens another.
+  void Lost() {
+    if (last_.error_code() == Output::SESSION_FAILURE) {
+      id_ = 0;
+      typed_.clear();
+      converting_ = false;
+    }
+  }
+
+  static std::string Clean(absl::string_view s) {
+    std::string out(s);
+    for (char &c : out) {
+      if (c == '\t' || c == '\n' || c == '\r') c = ' ';
+    }
+    return out;
+  }
+
+  mozc::SessionHandler *handler_;
+  uint64_t id_ = 0;
+  std::string context_;
+  std::string typed_;  // the keys in the composition
+  bool converting_ = false;
+  bool committed_ = false;  // the last request committed
+  Output last_;
+  std::vector<int> candidate_ids_;
+  std::vector<int> suggestion_ids_;
 };
 
 // The user dictionary (PROTOCOL.md USERDICT): ~/Library/NBIME/userdict.tsv,
@@ -324,7 +729,7 @@ std::string Reply(const std::vector<std::string> &lines) {
   return reply;
 }
 
-std::string Handle(MozcEngine &engine, const std::string &name,
+std::string Handle(MozcEngine &engine, Live &live, const std::string &name,
                    const std::string &userdict, absl::string_view line) {
   std::vector<absl::string_view> f = absl::StrSplit(line, '\t');
   const absl::string_view cmd = f[0];
@@ -360,6 +765,43 @@ std::string Handle(MozcEngine &engine, const std::string &name,
     }
     return Reply(engine.Segment(field(1), field(2), fixed, field(4)));
   }
+  // v4: the session of this connection (class Live).
+  if (cmd == "TYPE") {
+    // TYPE <ctx> <keys>: the suggestions while typing
+    live.Sync(field(1), field(2));
+    return Reply(live.Suggestions());
+  }
+  if (cmd == "SPACE") {
+    // SPACE <ctx> <keys>
+    live.Sync(field(1), field(2));
+    return Reply(live.Convert());
+  }
+  if (cmd == "ENTER") {
+    // ENTER <ctx> <keys>
+    live.Sync(field(1), field(2));
+    return Reply(live.Enter());
+  }
+  if (cmd == "COMMIT") {
+    // COMMIT <ctx> <keys> <how> [<arg> [<value> ...]]
+    live.Sync(field(1), field(2), /*keep=*/true);
+    std::vector<absl::string_view> values;
+    for (size_t i = 5; i < f.size(); ++i) values.push_back(f[i]);
+    return Reply({Clean(live.Commit(field(3), field(4), values))});
+  }
+  if (cmd == "CANCEL") {
+    live.Cancel();
+    return "OK\t0\n";
+  }
+  if (cmd == "OPTIONS") {
+    // OPTIONS <key>=<value> ...: the names of Mozc's settings applied
+    std::vector<std::pair<std::string, std::string>> options;
+    for (size_t i = 1; i < f.size(); ++i) {
+      std::pair<std::string, std::string> kv =
+          absl::StrSplit(f[i], absl::MaxSplits('=', 1));
+      options.push_back(kv);
+    }
+    return Reply(engine.SetOptions(options));
+  }
   return "ERR\tunknown command\n";
 }
 
@@ -382,7 +824,7 @@ int Listen(const std::string &path) {
 
 // Reads what `client` sent and answers every whole line; false when the
 // client went away.
-bool Serve(MozcEngine &engine, const std::string &name,
+bool Serve(MozcEngine &engine, Live &live, const std::string &name,
            const std::string &userdict, int client, std::string &buffer) {
   char chunk[4096];
   const ssize_t n = read(client, chunk, sizeof(chunk));
@@ -394,7 +836,7 @@ bool Serve(MozcEngine &engine, const std::string &name,
     std::string line = buffer.substr(0, nl);
     buffer.erase(0, nl + 1);
     if (!line.empty() && line.back() == '\r') line.pop_back();
-    const std::string reply = Handle(engine, name, userdict, line);
+    const std::string reply = Handle(engine, live, name, userdict, line);
     if (send(client, reply.data(), reply.size(), MSG_NOSIGNAL) < 0) {
       return false;
     }
@@ -457,6 +899,7 @@ int main(int argc, char **argv) {
   // a time (the engine is not shared between threads).
   std::vector<pollfd> fds = {{fd, POLLIN, 0}};
   std::map<int, std::string> buffers;
+  std::map<int, std::unique_ptr<Live>> lives;
   bool unsaved = false;  // conversions since the learning was saved
   for (;;) {
     // Saved after a minute without requests, as mozc_server does.
@@ -476,7 +919,8 @@ int main(int argc, char **argv) {
     for (size_t i = 1; i < fds.size(); ++i) {
       if (fds[i].revents == 0) continue;
       if ((fds[i].revents & POLLIN) == 0 ||
-          !Serve(mozc_engine, name, userdict, fds[i].fd, buffers[fds[i].fd])) {
+          !Serve(mozc_engine, *lives[fds[i].fd], name, userdict, fds[i].fd,
+                 buffers[fds[i].fd])) {
         gone.push_back(fds[i].fd);
       }
       unsaved = true;
@@ -484,6 +928,7 @@ int main(int argc, char **argv) {
     for (int g : gone) {
       close(g);
       buffers.erase(g);
+      lives.erase(g);
       std::erase_if(fds, [g](const pollfd &p) { return p.fd == g; });
     }
     if (fds[0].revents & POLLIN) {
@@ -493,6 +938,7 @@ int main(int argc, char **argv) {
         struct timeval tv = {2, 0};
         setsockopt(client, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
         fds.push_back({client, POLLIN, 0});
+        lives[client] = std::make_unique<Live>(mozc_engine.handler());
       }
     }
   }

@@ -36,6 +36,29 @@ typedef struct {
   gboolean focused;
 } NBSpan;
 
+/* What the candidate window shows (NBCoreHost.panel_full). Nothing
+   (no preedit, no candidates, no badge): hide it. */
+typedef struct NBPanel {
+  const char *preedit;	/* as panel()'s */
+  GPtrArray *cands;	/* char *, or NULL */
+  GPtrArray *notes;	/* char * for each candidate ("" none), or NULL */
+  int selected;		/* the one chosen, -1 none (suggestions) */
+  gboolean suggestions;	/* while typing: not numbered, Tab chooses */
+  const char *badge;	/* Mozlumi's "補正：...", or NULL */
+} NBPanel;
+
+/* The colour of Mozlumi's typo fixes (its typo_candidate_color). */
+#define NB_TYPO_COLOR "#8e5cc4"
+/* At most this many candidates at a time. */
+#define NB_MAX_SHOWN 9
+
+/* For the windows drawn with Pango: candidate i as a row ("1  東京  補正",
+   the suggestions without the number), the badge, the line under the
+   suggestions ("Tab で選択"); NULL when none. */
+char *nb_panel_row_markup(const NBPanel *p, int i);
+char *nb_panel_badge_markup(const NBPanel *p);
+const char *nb_panel_footer(const NBPanel *p);
+
 typedef struct {
   /* The preedit: text (never NULL, "" when none), its parts and the
      caret, in characters. */
@@ -47,6 +70,10 @@ typedef struct {
   void (*panel)(void *host, const char *preedit, GPtrArray *cands, int selected);
   /* The text before the caret (newly allocated), or NULL. */
   char *(*text_before_caret)(void *host);
+  /* The candidate window with the notes of the candidates, the
+     suggestions while typing and Mozlumi's badge (NBPanel). A host
+     without it gets panel(), the notes after the candidates. */
+  void (*panel_full)(void *host, const struct NBPanel *panel);
 } NBCoreHost;
 
 /* Modifiers of a key. */

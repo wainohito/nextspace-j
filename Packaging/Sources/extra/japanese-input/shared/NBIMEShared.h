@@ -52,6 +52,9 @@ NSString *NBIMEPunctuationPeriod(NSInteger style);
 /* The settings, read again from disk; with the defaults filled in. */
 NSDictionary *NBIMESettings(void);
 NSString *NBIMESettingsStamp(void);
+/* The settings the engine servers apply (PROTOCOL.md OPTIONS, v4), as
+   core/nbcore.c sends them. */
+NSString *NBIMEEngineOptions(void);
 id NBIMESetting(NSString *key);
 /* Writes one setting and tells the apps and the Dock. */
 void NBIMESetSetting(NSString *key, id value);

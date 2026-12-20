@@ -53,7 +53,8 @@ static NSString *keyList[][2] = {
   {@"Zenkaku/Hankaku, Kanji", @"Japanese input on and off (JIS keyboards)"},
   {@"Henkan, Hiragana, Kana", @"Japanese input on (Henkan converts while typing)"},
   {@"Muhenkan, Eisu", @"Japanese input off"},
-  {@"Space, Down, Tab", @"Convert; the next candidate (from the second press, in the list)"},
+  {@"Space", @"Convert; the next candidate (from the second press, in the list)"},
+  {@"Tab, Down", @"While typing: choose a suggestion (Return commits it); converting: as Space"},
   {@"Shift-Space, Up", @"The previous candidate"},
   {@"Left, Right", @"Move between the segments"},
   {@"Shift-Left, Shift-Right", @"Shrink, grow the segment"},
@@ -69,6 +70,25 @@ static NSString *keyList[][2] = {
   {@"Shift-Space", @"With nothing to convert: a space of the other width"},
 };
 static const int keyListCount = sizeof(keyList) / sizeof(keyList[0]);
+
+// the suggestions while typing (SuggestCount)
+static const int suggestCounts[] = {0, 3, 5, 9};
+static NSString *suggestCountTitles[] = {@"None", @"3", @"5", @"9"};
+static const int suggestCountCount = 4;
+
+// Mozlumi's typo fixes: the settings and their switches
+static NSString *typoSettings[][3] = {
+  {@"TypoCorrection", @"Fix romaji typos", @"Mozlumi offers what the keys were meant to be"},
+  {@"TypoSuggest", @"In the suggestions while typing", @"toukyiu: 東京, marked 補正"},
+  {@"TypoConvert", @"In the conversion", @"Space: the fix second in the list, a badge shows it"},
+  {@"TypoEnter", @"Return with romaji left over", @"だkら and Return: the fixes (だから); Return again commits"},
+  {@"TypoLearn", @"Learn my typing habits", @"The fixes chosen, and the words typed again, come first"},
+};
+static const int typoSettingCount = 5;
+
+// TypoStrength, as the pop-up lists it (Mozlumi: 0 normal, 1 strong, 2 weak)
+static const int strengths[] = {2, 0, 1};
+static NSString *strengthTitles[] = {@"Fewer", @"Normal", @"More"};
 
 static NSString *startScript(void)
 {
@@ -290,9 +310,16 @@ static void runStartScript(NSArray *args)
   stateField = [self label:@"" frame:NSMakeRect(x, 186, 380 - rw - 6 - x, 18)];
   [stateField setFont:small];
   [view addSubview:stateField];
-  engineField = [self label:@"" frame:NSMakeRect(8, 160, 372, 18)];
+  bw = fmax(96, [self widthOf:@[ _(@"Suggestions...") ] font:small] + 20);
+  engineField = [self label:@"" frame:NSMakeRect(8, 160, 372 - bw - 4, 18)];
   [engineField setFont:small];
   [view addSubview:engineField];
+  suggestButton = [self button:_(@"Suggestions...")
+                         frame:NSMakeRect(380 - bw, 158, bw, 22)
+                        action:@selector(showSuggestions:)];
+  [suggestButton setFont:small];
+  [suggestButton setToolTip:_(@"The suggestions while typing, and Mozlumi's typo fixes")];
+  [view addSubview:suggestButton];
 
   // Typing
   {
@@ -428,6 +455,8 @@ static void runStartScript(NSArray *args)
   [toggleKeyPopUp selectItemAtIndex:k];
   [commandTapSwitch setState:[[s objectForKey:@"CommandTap"] boolValue]];
   [startSwitch setState:[[s objectForKey:@"StartInJapanese"] boolValue]];
+  if (suggestPanel != nil)
+    [self showSuggestSettings];
 }
 
 // the engine chosen: running or not (its server answers PING)
@@ -813,6 +842,120 @@ static void runStartScript(NSArray *args)
     keysPanel = [self panelWithTitle:_(@"Keys") size:NSMakeSize(560, keyListCount * 19 + 26)];
   [self fillKeys];
   [keysPanel makeKeyAndOrderFront:self];
+}
+
+#pragma mark - Suggestions and typo fixes
+
+- (void)showSuggestSettings
+{
+  NSDictionary *s = NBIMESettings();
+  NSInteger n = [[s objectForKey:@"SuggestCount"] integerValue];
+  NSInteger st = [[s objectForKey:@"TypoStrength"] integerValue];
+  BOOL on = [[s objectForKey:@"TypoCorrection"] boolValue];
+  int i, k = 1;
+
+  for (i = 0; i < suggestCountCount; i++) {
+    if (suggestCounts[i] == n)
+      k = i;
+  }
+  [suggestCountPopUp selectItemAtIndex:k];
+  for (i = 0; i < typoSettingCount; i++) {
+    [typoSwitches[i] setState:[[s objectForKey:typoSettings[i][0]] boolValue]];
+    if (i > 0)
+      [typoSwitches[i] setEnabled:on];
+  }
+  k = 1;
+  for (i = 0; i < 3; i++) {
+    if (strengths[i] == st)
+      k = i;
+  }
+  [strengthPopUp selectItemAtIndex:k];
+  [strengthPopUp setEnabled:on];
+}
+
+- (void)showSuggestions:(id)sender
+{
+  NSFont *font = [NSFont systemFontOfSize:12];
+  NSFont *small = [NSFont systemFontOfSize:11];
+  CGFloat w = 380, m = 12, y, lw;
+  int i;
+
+  if (suggestPanel == nil) {
+    NSView *v, *c;
+    NSBox *box;
+    NSMutableArray *titles;
+    NSSize cs;
+
+    suggestPanel = [self panelWithTitle:_(@"Suggestions and Typo Fixes")
+                                   size:NSMakeSize(w, 236)];
+    v = [suggestPanel contentView];
+    y = 236 - m - 24;
+    lw = [self widthOf:@[ _(@"Suggestions while typing:") ] font:font] + 4;
+    [v addSubview:[self label:_(@"Suggestions while typing:")
+                        frame:NSMakeRect(m, y + 2, lw, 20)]];
+    titles = [NSMutableArray array];
+    for (i = 0; i < suggestCountCount; i++)
+      [titles addObject:_(suggestCountTitles[i])];
+    suggestCountPopUp = [self popUp:titles
+                              frame:NSMakeRect(m + lw + 4, y, 80, 24)
+                             action:@selector(suggestCountChanged:)];
+    [suggestCountPopUp setToolTip:_(@"Words for what is typed so far: Tab chooses one, Return commits it")];
+    [v addSubview:suggestCountPopUp];
+
+    box = [self box:_(@"Typo fixes (Mozlumi)") frame:NSMakeRect(m - 4, 28, w - 2 * (m - 4), y - 32)];
+    c = [box contentView];
+    cs = [c frame].size;
+    y = cs.height - 4 - 20;
+    for (i = 0; i < typoSettingCount; i++) {
+      typoSwitches[i] = [self switchButton:_(typoSettings[i][1])
+                                     frame:NSMakeRect(i ? 22 : 4, y, cs.width - (i ? 26 : 8), 20)
+                                    action:@selector(typoChanged:)];
+      [typoSwitches[i] setTag:i];
+      [typoSwitches[i] setToolTip:_(typoSettings[i][2])];
+      [c addSubview:typoSwitches[i]];
+      y -= 23;
+    }
+    lw = [self widthOf:@[ _(@"Strength:") ] font:font] + 4;
+    [c addSubview:[self label:_(@"Strength:") frame:NSMakeRect(22, y, lw, 20)]];
+    titles = [NSMutableArray array];
+    for (i = 0; i < 3; i++)
+      [titles addObject:_(strengthTitles[i])];
+    strengthPopUp = [self popUp:titles
+                          frame:NSMakeRect(22 + lw + 4, y - 2, 100, 24)
+                         action:@selector(strengthChanged:)];
+    [strengthPopUp setToolTip:_(@"How many fixes Mozlumi offers, how far from what was typed")];
+    [c addSubview:strengthPopUp];
+    [v addSubview:box];
+    {
+      NSTextField *note = [self label:_(@"Mozc has the suggestions only; the typo fixes are Mozlumi's.")
+                                frame:NSMakeRect(m, 8, w - 2 * m, 17)];
+      [note setFont:small];
+      [v addSubview:note];
+    }
+  }
+  [self showSuggestSettings];
+  [suggestPanel makeKeyAndOrderFront:self];
+}
+
+- (void)suggestCountChanged:(id)sender
+{
+  NSInteger i = [suggestCountPopUp indexOfSelectedItem];
+  NBIMESetSetting(@"SuggestCount",
+                  [NSNumber numberWithInt:suggestCounts[(i >= 0 && i < suggestCountCount) ? i : 1]]);
+}
+
+- (void)typoChanged:(id)sender
+{
+  NSInteger i = [sender tag];
+  NBIMESetSetting(typoSettings[i][0], [NSNumber numberWithBool:[sender state] == NSOnState]);
+  if (i == 0)
+    [self showSuggestSettings];
+}
+
+- (void)strengthChanged:(id)sender
+{
+  NSInteger i = [strengthPopUp indexOfSelectedItem];
+  NBIMESetSetting(@"TypoStrength", [NSNumber numberWithInt:strengths[(i >= 0 && i < 3) ? i : 1]]);
 }
 
 #pragma mark - Tables

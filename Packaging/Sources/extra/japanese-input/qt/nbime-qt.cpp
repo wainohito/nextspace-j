@@ -45,11 +45,19 @@ public:
 
   /* preedit: shown above the list when the application has none (may be
      empty); caret: in screen coordinates. */
-  void showAt(const QString &preedit, const QStringList &cands, int selected, const QRect &caret)
+  /* notes: for each candidate ("補正"..., or empty); badge: Mozlumi's,
+     may be empty; suggestions: while typing (no numbers, Tab chooses,
+     selected -1 when none is). */
+  void showAt(const QString &preedit, const QStringList &cands, int selected, const QRect &caret,
+	      const QStringList &notes = QStringList(), const QString &badge = QString(),
+	      bool suggestions = false)
   {
     _preedit = preedit;
     _cands = cands;
     _selected = selected;
+    _notes = notes;
+    _badge = badge;
+    _suggestions = suggestions;
     _font = QGuiApplication::font();
     _font.setPointSizeF(11);
     QFontMetrics fm(_font);
@@ -61,13 +69,21 @@ public:
 	w = qMax(w, textWidth(fm, _preedit));
 	rows++;
       }
-    int first = (_selected / MAX_SHOWN) * MAX_SHOWN;
-    for (int i = 0; i < MAX_SHOWN && first + i < _cands.size(); i++)
+    if (!_badge.isEmpty())
       {
-	w = qMax(w, textWidth(fm, row(first + i)));
+	w = qMax(w, textWidth(fm, _badge) + 8);
 	rows++;
       }
-    if (_cands.size() > MAX_SHOWN)
+    int first = this->first();
+    QFont small = noteFont();
+    QFontMetrics sfm(small);
+    for (int i = 0; i < MAX_SHOWN && first + i < _cands.size(); i++)
+      {
+	int nw = note(first + i).isEmpty() ? 0 : textWidth(sfm, note(first + i)) + 12;
+	w = qMax(w, textWidth(fm, row(first + i)) + nw);
+	rows++;
+      }
+    if (hasPage())
       {
 	w = qMax(w, textWidth(fm, page()));
 	rows++;
@@ -110,14 +126,30 @@ protected:
 	p.drawText(PAD + 6, y + fm.ascent() + 1, _preedit);
 	p.setFont(_font);
 	y += _line;
-	if (hasSeparator())
+	if (hasSeparator() && _badge.isEmpty())
 	  {
 	    p.setPen(pal.color(QPalette::Mid));
 	    p.drawLine(PAD, y + 1, width() - PAD, y + 1);
 	    y += 3;
 	  }
       }
-    int first = (_selected / MAX_SHOWN) * MAX_SHOWN;
+    if (!_badge.isEmpty())
+      {
+	/* Mozlumi's badge: white on its colour */
+	p.fillRect(QRect(PAD + 4, y + 1, textWidth(fm, _badge) + 8, _line - 2),
+		   QColor(QStringLiteral(NB_TYPO_COLOR)));
+	p.setPen(Qt::white);
+	p.drawText(PAD + 8, y + fm.ascent() + 1, _badge);
+	y += _line;
+	if (!_cands.isEmpty())
+	  {
+	    p.setPen(pal.color(QPalette::Mid));
+	    p.drawLine(PAD, y + 1, width() - PAD, y + 1);
+	    y += 3;
+	  }
+      }
+    int first = this->first();
+    QFont small = noteFont();
     for (int i = 0; i < MAX_SHOWN && first + i < _cands.size(); i++)
       {
 	bool sel = first + i == _selected;
@@ -125,9 +157,20 @@ protected:
 	  p.fillRect(QRect(PAD, y, width() - 2 * PAD, _line), pal.color(QPalette::Highlight));
 	p.setPen(pal.color(sel ? QPalette::HighlightedText : QPalette::Text));
 	p.drawText(PAD + 6, y + fm.ascent() + 1, row(first + i));
+	QString n = note(first + i);
+	if (!n.isEmpty())
+	  {
+	    bool typo = n == QStringLiteral("補正");
+	    p.setFont(small);
+	    p.setPen(typo ? (sel ? QColor(0xea, 0xdc, 0xff) : QColor(QStringLiteral(NB_TYPO_COLOR)))
+		     : sel ? pal.color(QPalette::HighlightedText)
+		     : pal.color(QPalette::Disabled, QPalette::Text));
+	    p.drawText(PAD + 6 + textWidth(fm, row(first + i)) + 12, y + fm.ascent() + 1, n);
+	    p.setFont(_font);
+	  }
 	y += _line;
       }
-    if (_cands.size() > MAX_SHOWN)
+    if (hasPage())
       {
 	p.setPen(pal.color(QPalette::Disabled, QPalette::Text));
 	p.drawText(PAD + 6, y + fm.ascent() + 1, page());
@@ -138,13 +181,33 @@ private:
   enum { PAD = 3 };
   QString _preedit;
   QStringList _cands;
+  QStringList _notes;
+  QString _badge;
+  bool _suggestions = false;
   int _selected = 0;
   QFont _font;
   int _line = 16;
 
-  bool hasSeparator() const { return !_preedit.isEmpty() && !_cands.isEmpty(); }
-  QString row(int i) const { return QStringLiteral("%1  %2").arg(i % MAX_SHOWN + 1).arg(_cands[i]); }
-  QString page() const { return QStringLiteral("%1 / %2").arg(_selected + 1).arg(_cands.size()); }
+  bool hasSeparator() const { return !_preedit.isEmpty() && (!_cands.isEmpty() || !_badge.isEmpty()); }
+  int first() const { return _selected < 0 ? 0 : (_selected / MAX_SHOWN) * MAX_SHOWN; }
+  QString row(int i) const
+  {
+    return _suggestions ? _cands[i] : QStringLiteral("%1  %2").arg(i % MAX_SHOWN + 1).arg(_cands[i]);
+  }
+  QString note(int i) const { return i < _notes.size() ? _notes[i] : QString(); }
+  QFont noteFont() const
+  {
+    QFont f = _font;
+    f.setPointSizeF(_font.pointSizeF() * 0.85);
+    return f;
+  }
+  bool hasPage() const { return (_suggestions && !_cands.isEmpty()) || _cands.size() > MAX_SHOWN; }
+  QString page() const
+  {
+    if (_suggestions)
+      return QStringLiteral("Tab で選択");
+    return QStringLiteral("%1 / %2").arg(_selected + 1).arg(_cands.size());
+  }
   static int textWidth(const QFontMetrics &fm, const QString &s)
   {
 #if QT_VERSION >= QT_VERSION_CHECK(5, 11, 0)
@@ -192,7 +255,8 @@ class NBInputContext : public QPlatformInputContext
 public:
   NBInputContext()
   {
-    static const NBCoreHost ops = { hostPreedit, hostCommit, hostPanel, hostTextBeforeCaret };
+    static const NBCoreHost ops = { hostPreedit, hostCommit, hostPanel, hostTextBeforeCaret,
+				    hostPanelFull };
     _core = nb_core_new(&ops, this);
   }
 
@@ -307,6 +371,26 @@ private:
     for (guint i = 0; cands && i < cands->len; i++)
       list << QString::fromUtf8(static_cast<const char *>(g_ptr_array_index(cands, i)));
     the_panel()->showAt(QString::fromUtf8(preedit ? preedit : ""), list, selected, caretOnScreen());
+  }
+
+  static void hostPanelFull(void *, const NBPanel *p)
+  {
+    if ((p->preedit == nullptr || !*p->preedit) && p->cands == nullptr && p->badge == nullptr)
+      {
+	if (panel)
+	  panel->hide();
+	return;
+      }
+    QStringList list, notes;
+    for (guint i = 0; p->cands && i < p->cands->len; i++)
+      {
+	list << QString::fromUtf8(static_cast<const char *>(g_ptr_array_index(p->cands, i)));
+	notes << QString::fromUtf8(p->notes && i < p->notes->len
+				   ? static_cast<const char *>(g_ptr_array_index(p->notes, i)) : "");
+      }
+    the_panel()->showAt(QString::fromUtf8(p->preedit ? p->preedit : ""), list, p->selected,
+			caretOnScreen(), notes, QString::fromUtf8(p->badge ? p->badge : ""),
+			p->suggestions);
   }
 
   static QRect caretOnScreen()

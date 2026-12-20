@@ -18,8 +18,10 @@
   出ます (GNUstep アプリ、Terminal とも)。amd64 は NEXTSPACE-J の入力メソッド
   NBInputMethod (fcitx5 なし) で、GNUstep・GTK 3/4・Qt 5/6・XIM (xterm、Dockapps など) の
   アプリで使えます。変換エンジンは
-  Mozc 3.33 と Mozlumi (ローマ字の打ち間違いを直す Mozc) から選べ、環境設定の「日本語入力」で
-  キーや単語登録を設定します。i386 と arm64 は fcitx5 + Mozc です。
+  Mozc 3.33 と Mozlumi (ローマ字の打ち間違いを直す Mozc) から選べ、入力中の予測の候補と、
+  Mozlumi の説明書どおりの打ち間違いの補正 (入力中の「補正」の印、変換後の「補正：…」の札、
+  ローマ字が残ったままの Return) が使えます。環境設定の「日本語入力」で
+  キーや単語登録、予測と補正を設定します。i386 と arm64 は fcitx5 + Mozc です。
 - **Dock の入力モード・音量・ネットワーク・Bluetooth の表示**: wmsystemtray のトレイ。
   クリックで入力モードを切り替え、音量のパネル (音量・消音・出力先) やネットワーク・
   Bluetooth の設定を開けます。

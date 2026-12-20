@@ -80,6 +80,18 @@ nblog(NSString *fmt, ...)
   BOOL _alphaRun;
   NSRange _markedRange;
   NSDictionary *_typingAttributes;
+
+  /* v4: the engine's session (nbime-mozc, nbime-mozlumi), as
+     core/nbcore.c */
+  NSInteger _suggestCount;	/* SuggestCount: 0 none */
+  NSInteger _punctuation;	/* Punctuation */
+  BOOL _live;			/* it has this composition */
+  NSString *_liveKeys;		/* the keys it converted */
+  NSArray *_suggestions;	/* [value, note], while typing */
+  NSInteger _suggIndex;		/* the one chosen with Tab, -1 */
+  NSString *_hint;		/* Mozlumi's badge for the conversion */
+  NSMutableArray *_split;	/* the segments a fix of them all replaced */
+  BOOL _fromEnter;		/* the fixes Enter showed: Esc, the reading */
 }
 
 + (instancetype) sharedManager
@@ -106,6 +118,7 @@ nblog(NSString *fmt, ...)
       _romaji = [NBRomaji new];
       _client = [[NBEngineClient alloc] initWithEngine: _engineName];
       _state = NBIdle;
+      _suggIndex = -1;
       _markedRange = NSMakeRange(NSNotFound, 0);
       _enabled = [NBIMESetting(@"StartInJapanese") boolValue];
       [self _applySettings];
@@ -194,8 +207,11 @@ remove_control(void)
   NSDictionary *s = NBIMESettings();
   NSInteger p = [[s objectForKey: @"Punctuation"] integerValue];
   [NBRomaji setComma: NBIMEPunctuationComma(p) period: NBIMEPunctuationPeriod(p)];
+  _punctuation = p;
   _fullWidthSpace = [[s objectForKey: @"FullWidthSpace"] boolValue];
   _toggleKey = [[s objectForKey: @"ToggleKey"] copy];
+  _suggestCount = [[s objectForKey: @"SuggestCount"] integerValue];
+  [_client setOptions: NBIMEEngineOptions()];
 }
 - (NSString *) engine { return _engineName; }
 
@@ -319,6 +335,7 @@ remove_control(void)
   [self _commitAll];
   _engineName = [engine copy];
   _client = [[NBEngineClient alloc] initWithEngine: _engineName];
+  [_client setOptions: NBIMEEngineOptions()];
   nblog(@"engine %@", _engineName);
   [self _postState];
 }
@@ -507,7 +524,16 @@ remove_control(void)
 
   NSMutableAttributedString *as = [NSMutableAttributedString new];
   NSUInteger caret, listAt;
-  if (_state == NBComposing)
+  if (_state == NBComposing && _suggIndex >= 0 && _suggIndex < (NSInteger)[_suggestions count])
+    {
+      /* A suggestion chosen: it, as a conversion */
+      [as appendAttributedString: [[NSAttributedString alloc]
+				    initWithString: [[_suggestions objectAtIndex: _suggIndex] objectAtIndex: 0]
+					attributes: [self _attrs: YES segment: 0]]];
+      caret = [as length];
+      listAt = 0;
+    }
+  else if (_state == NBComposing)
     {
       [as appendAttributedString: [[NSAttributedString alloc]
 				    initWithString: [_romaji displayString]
@@ -525,20 +551,44 @@ remove_control(void)
       caret = listAt + [[[_segments objectAtIndex: _focus] text] length];
     }
 
-  NSArray *list = nil;
+  NSArray *list = nil, *notes = nil;
   NSInteger sel = 0;
+  BOOL suggestions = NO;
+  NSString *badge = nil;
   if (_state == NBConverting && _showList)
     {
       NBSegment *seg = [_segments objectAtIndex: _focus];
       list = [seg candidates];
+      notes = [seg notes];
       sel = [seg index];
+    }
+  else if (_state == NBComposing && [_suggestions count] > 0)
+    {
+      NSMutableArray *v = [NSMutableArray array], *n = [NSMutableArray array];
+      for (NSArray *g in _suggestions)
+	{
+	  [v addObject: [g objectAtIndex: 0]];
+	  [n addObject: [g objectAtIndex: 1]];
+	}
+      list = v;
+      notes = n;
+      sel = _suggIndex;
+      suggestions = YES;
+    }
+  /* Mozlumi's badge, while a fix it offers is not the one chosen. */
+  if (_state == NBConverting && _hint != nil)
+    {
+      NBSegment *s0 = [_segments objectAtIndex: 0];
+      if (![[s0 noteAt: [s0 index]] isEqual: @"補正"])
+	badge = [@"補正：" stringByAppendingString: _hint];
     }
 
   if (_inline)
     {
       [self _setInline: as caret: caret];
-      if (list != nil)
-	[panel showPreedit: nil candidates: list selected: sel
+      if (list != nil || badge != nil)
+	[panel showPreedit: nil candidates: list notes: notes selected: sel badge: badge
+	       suggestions: suggestions
 		   atCaret: [self _screenRectForIndex: _markedRange.location + listAt]];
       else
 	[panel hidePanel];
@@ -546,26 +596,44 @@ remove_control(void)
   else if (_marked)
     {
       [_target setMarkedText: as selectedRange: NSMakeRange(caret, 0)];
-      if (list != nil)
-	[panel showPreedit: nil candidates: list selected: sel
-		   atCaret: [self _screenRectForIndex: NSNotFound]];
+      if (list != nil || badge != nil)
+	[panel showPreedit: nil candidates: list notes: notes selected: sel badge: badge
+	       suggestions: suggestions atCaret: [self _screenRectForIndex: NSNotFound]];
       else
 	[panel hidePanel];
     }
   else
     {
       /* No inline preedit: everything in the panel. */
-      [panel showPreedit: [as string] candidates: list selected: sel
-		 atCaret: [self _screenRectForIndex: NSNotFound]];
+      [panel showPreedit: [as string] candidates: list notes: notes selected: sel badge: badge
+	     suggestions: suggestions atCaret: [self _screenRectForIndex: NSNotFound]];
     }
 }
 
 /* ------------------------------------------------------------------ */
 /* Commit and cancel                                                   */
 
+- (void) _clearSuggestions
+{
+  _suggestions = nil;
+  _suggIndex = -1;
+}
+
+/* The conversion's own state: its badge, the segments a fix replaced. */
+- (void) _clearConversion
+{
+  _hint = nil;
+  _split = nil;
+  _fromEnter = NO;
+}
+
 - (void) _reset
 {
   [_romaji reset];
+  [self _clearSuggestions];
+  [self _clearConversion];
+  _live = NO;
+  _liveKeys = nil;
   _segments = nil;
   _focus = 0;
   _showList = NO;
@@ -606,15 +674,93 @@ remove_control(void)
   [self _reset];
 }
 
+/* The keys the engine's session gets (v4): the romaji as typed, when
+   Mozc reads them as the IME does (letters, digits, "-"; "," and "."
+   with the punctuation 、。, Mozc's). nil: none. */
+- (NSString *) _sessionKeys
+{
+  if (![_client hasSession])
+    return nil;
+  NSString *keys = [_romaji raw];
+  NSString *ok = _punctuation == NBIMEPunctuationJapanese
+    ? @"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-,."
+    : @"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-";
+  NSCharacterSet *set = [NSCharacterSet characterSetWithCharactersInString: ok];
+  if ([keys length] == 0 || [[keys stringByTrimmingCharactersInSet: set] length] > 0)
+    return nil;
+  return keys;
+}
+
+/* What the engine's session is told of a commit (v4), so that Mozc
+   learns it and Mozlumi the typo fixes chosen: made before the commit,
+   sent after it (the client gets the text first). */
+- (NSArray *) _tellConversion
+{
+  if (!_live || _liveKeys == nil)
+    return nil;
+  _live = NO;
+  NBSegment *s0 = [_segments objectAtIndex: 0];
+  NSInteger n = [s0 idAt: [s0 index]];
+  if ([_segments count] == 1 && n >= 0)
+    return [NSArray arrayWithObjects: _liveKeys, _context ? _context : @"", @"C",
+		    [NSString stringWithFormat: @"%ld", (long)n], [NSArray array], nil];
+  NSMutableArray *lens = [NSMutableArray array];
+  for (NBSegment *seg in _segments)
+    [lens addObject: [NSString stringWithFormat: @"%lu", (unsigned long)[[seg reading] length]]];
+  return [NSArray arrayWithObjects: _liveKeys, _context ? _context : @"", @"S",
+		  [lens componentsJoinedByString: @","], [_segments valueForKey: @"text"], nil];
+}
+
+- (void) _sendTell: (NSArray *)t
+{
+  if (t == nil)
+    return;
+  NSString *arg = [t count] > 3 ? [t objectAtIndex: 3] : nil;
+  [_client commitKeys: [t objectAtIndex: 0] leftContext: [t objectAtIndex: 1]
+		  how: [t objectAtIndex: 2] arg: [arg length] ? arg : nil
+	       values: [t count] > 4 ? [t objectAtIndex: 4] : nil];
+}
+
+/* The composition committed as it is (sent after the commit), or thrown
+   away (now). */
+- (NSArray *) _tellComposition: (BOOL)committed
+{
+  if (!_live)
+    return nil;
+  _live = NO;
+  NSString *keys = [self _sessionKeys];
+  if (!committed || keys == nil)
+    {
+      [_client cancelComposition];
+      return nil;
+    }
+  return [NSArray arrayWithObjects: keys, _context ? _context : @"", @"K", nil];
+}
+
 /* Commits the conversion, learning the candidates the user picked (not
-   the first one offered) for their readings. */
+   the first one offered) for their readings; Mozlumi's fixes are its
+   own to learn. */
 - (void) _commitConversion
 {
   for (NBSegment *seg in _segments)
     if ([seg index] != 0 && [seg index] != [seg formIndex]
+	&& [[seg noteAt: [seg index]] length] == 0
 	&& ![[seg text] isEqual: [seg reading]])
       [[NBLearning sharedLearning] learnWord: [seg text] forReading: [seg reading]];
+  NSArray *t = [self _tellConversion];
   [self _commitString: [self _convertedString]];
+  [self _sendTell: t];
+}
+
+- (void) _commitSuggestion
+{
+  NSString *value = [[_suggestions objectAtIndex: _suggIndex] objectAtIndex: 0];
+  NSString *keys = [self _sessionKeys];
+  NSArray *t = keys ? [NSArray arrayWithObjects: keys, _context ? _context : @"", @"P",
+				[NSString stringWithFormat: @"%ld", (long)_suggIndex], nil] : nil;
+  _live = NO;
+  [self _commitString: value];
+  [self _sendTell: t];
 }
 
 /* Commits whatever is being composed or converted. */
@@ -622,15 +768,20 @@ remove_control(void)
 {
   if (_state == NBConverting)
     [self _commitConversion];
+  else if (_state == NBComposing && _suggIndex >= 0 && _suggIndex < (NSInteger)[_suggestions count])
+    [self _commitSuggestion];
   else if (_state == NBComposing)
     {
+      NSArray *t = [self _tellComposition: YES];
       [_romaji flush];
       [self _commitString: [_romaji kana]];
+      [self _sendTell: t];
     }
 }
 
 - (void) _cancel
 {
+  [self _tellComposition: NO];
   [self _clearInline];
   [self _reset];
 }
@@ -638,6 +789,7 @@ remove_control(void)
 /* Back from converting to the reading. */
 - (void) _backToReading
 {
+  [self _clearConversion];
   _segments = nil;
   _showList = NO;
   _lastForm = NBFormNone;
@@ -665,6 +817,118 @@ fallback_segment(NSString *reading)
 				    [NBRomaji katakanaFromHiragana: reading], nil]];
   [s setComplete: YES];
   return s;
+}
+
+/* What the user chose for a reading before comes first (not before a fix
+   Mozlumi made the first candidate). */
+- (void) _putLearnedFirst: (NSArray *)segs
+{
+  for (NBSegment *seg in segs)
+    {
+      NSString *learned = [[NBLearning sharedLearning] wordForReading: [seg reading]];
+      NSMutableArray *c = [seg candidates];
+      if (learned == nil || [[seg noteAt: [seg index]] length] > 0
+	  || ([c count] > 0 && [[c objectAtIndex: 0] isEqual: learned]))
+	continue;
+      [seg moveToFront: learned];
+      [seg setIndex: 0];
+      nblog(@"learned: %@ -> %@", [seg reading], learned);
+    }
+}
+
+/* A fix of every segment (Mozlumi's: the first segment's candidate that
+   takes the place of them all) chosen: one segment, its reading; another
+   chosen: the segments again. */
+- (void) _applySpan
+{
+  if (_focus != 0 || [_segments count] == 0)
+    return;
+  NBSegment *s0 = [_segments objectAtIndex: 0];
+  NSArray *orig = _split ? _split : _segments;
+  NSInteger span = [s0 spanAt: [s0 index]];
+  if (span <= 1 || [orig count] <= 1)
+    {
+      if (_split == nil)
+	return;
+      [[_split objectAtIndex: 0] setIndex: [s0 index]];
+      _segments = _split;
+      _split = nil;
+      return;
+    }
+  NSString *key = [s0 keyAt: [s0 index]];
+  NSMutableString *r = [NSMutableString string];
+  for (NSInteger i = 0; i < span && i < (NSInteger)[orig count]; i++)
+    [r appendString: [[orig objectAtIndex: i] reading]];
+  NBSegment *m = [s0 copySegment];
+  [m setReading: [key length] ? key : r];
+  NSMutableArray *segs = [NSMutableArray arrayWithObject: m];
+  for (NSUInteger i = span; i < [orig count]; i++)
+    [segs addObject: [[orig objectAtIndex: i] copySegment]];
+  if (_split == nil)
+    _split = _segments;
+  _segments = segs;
+}
+
+/* The conversion of the engine's session (v4 SPACE, ENTER). The reading
+   stays as typed (Esc goes back to it, as in Mozlumi); the segments have
+   Mozc's. */
+- (void) _takeConversion: (NBConversion *)v keys: (NSString *)keys
+{
+  [self _clearConversion];
+  _segments = [v segments];
+  [self _putLearnedFirst: _segments];
+  _hint = [[v hint] copy];
+  _liveKeys = [keys copy];
+  _live = YES;
+  _focus = 0;
+  [self _applySpan];
+}
+
+/* The suggestions for what is typed now (v4 TYPE), which keeps the
+   engine's session in step with the keys. */
+- (void) _updateSuggestions
+{
+  [self _clearSuggestions];
+  if (_suggestCount <= 0)
+    return;
+  NSString *keys = [self _sessionKeys];
+  if (keys == nil)
+    return;
+  NSArray *a = [_client suggestionsForKeys: keys leftContext: _context];
+  if (a != nil)
+    _live = YES;
+  if ((NSInteger)[a count] > _suggestCount)
+    a = [a subarrayWithRange: NSMakeRange(0, _suggestCount)];
+  _suggestions = a;
+}
+
+/* Enter with romaji left in the reading ("だけd"): Mozlumi's fixes
+   instead of committing (Enter again commits the first; Esc, then Enter,
+   the reading as typed). A last "n" is ん, as the IME reads it. */
+- (BOOL) _enterFixes
+{
+  [_romaji flush];
+  NSString *kana = [_romaji kana];
+  NSString *keys = [self _sessionKeys];
+  NSCharacterSet *lower = [NSCharacterSet characterSetWithCharactersInString:
+					    @"abcdefghijklmnopqrstuvwxyz"];
+  if (keys == nil || _alphaRun || [kana rangeOfCharacterFromSet: lower].location == NSNotFound)
+    return NO;
+  NBConversion *v = [_client enterKeys: keys leftContext: _context];
+  if (v != nil && [v result] == nil && [[v segments] count] > 0)
+    {
+      [self _clearSuggestions];
+      [self _takeConversion: v keys: keys];
+      _showList = YES;
+      _fromEnter = YES;
+      _lastForm = NBFormNone;
+      _state = NBConverting;
+      nblog(@"enter \"%@\": fixes offered", kana);
+      return YES;
+    }
+  if (v != nil)
+    _live = NO;			/* the session committed it */
+  return NO;
 }
 
 /* Segments for `kana` starting at segment `from` (the ones before stay),
@@ -709,18 +973,7 @@ fallback_segment(NSString *reading)
 	-[t0 timeIntervalSinceNow] * 1000);
   if ([segs count] == 0)
     segs = [NSArray arrayWithObject: fallback_segment(kana)];
-  /* What the user chose for a reading before comes first. */
-  for (NBSegment *seg in segs)
-    {
-      NSString *learned = [[NBLearning sharedLearning] wordForReading: [seg reading]];
-      NSMutableArray *c = [seg candidates];
-      if (learned == nil || ([c count] > 0 && [[c objectAtIndex: 0] isEqual: learned]))
-	continue;
-      [c removeObject: learned];
-      [c insertObject: learned atIndex: 0];
-      [seg setIndex: 0];
-      nblog(@"learned: %@ -> %@", [seg reading], learned);
-    }
+  [self _putLearnedFirst: segs];
   NSMutableArray *all = [NSMutableArray arrayWithArray:
 				  [_segments subarrayWithRange: NSMakeRange(0, from)]];
   [all addObjectsFromArray: segs];
@@ -744,6 +997,7 @@ fallback_segment(NSString *reading)
       nblog(@"engine %@ -> %@", _engineName, e);
       _engineName = [e copy];
       _client = [[NBEngineClient alloc] initWithEngine: _engineName];
+      [_client setOptions: NBIMEEngineOptions()];
     }
 }
 
@@ -757,8 +1011,21 @@ fallback_segment(NSString *reading)
       [self _cancel];
       return;
     }
+  [self _clearSuggestions];
+  [self _clearConversion];
   _segments = [NSMutableArray array];
-  [self _segmentFrom: 0 kana: kana firstLength: 0];
+  NSString *keys = [self _sessionKeys];
+  NBConversion *v = keys ? [_client convertKeys: keys leftContext: [self _contextBeforeSegment: 0]]
+    : nil;
+  if ([[v segments] count] > 0)
+    {
+      [self _takeConversion: v keys: keys];
+      nblog(@"convert \"%@\" (keys %@) via %@: %@%@", kana, keys, _engineName,
+	    [[_segments valueForKey: @"text"] componentsJoinedByString: @"|"],
+	    _hint ? @", a fix offered" : @"");
+    }
+  else
+    [self _segmentFrom: 0 kana: kana firstLength: 0];
   _focus = 0;
   _showList = NO;
   _lastForm = NBFormNone;
@@ -788,10 +1055,20 @@ fallback_segment(NSString *reading)
 
 - (void) _resizeFocusedBy: (NSInteger)delta
 {
+  if (_split != nil)
+    {
+      /* a fix of them all: the segments as converted */
+      _segments = _split;
+      _split = nil;
+      [[_segments objectAtIndex: 0] setIndex: 0];
+    }
+  _hint = nil;
   NSUInteger start = 0;
   for (NSInteger i = 0; i < _focus; i++)
     start += [[[_segments objectAtIndex: i] reading] length];
-  NSString *kana = [[_romaji kana] substringFromIndex: start];
+  /* the reading of the segments (the engine may have fixed a typo) */
+  NSString *all = [[_segments valueForKey: @"reading"] componentsJoinedByString: @""];
+  NSString *kana = [all substringFromIndex: start];
   NSInteger len = (NSInteger)[[[_segments objectAtIndex: _focus] reading] length] + delta;
   if (len < 1 || len > (NSInteger)[kana length])
     return;
@@ -841,6 +1118,7 @@ cycle_case(NSString *s, NSInteger step)
       [s setReading: [_romaji kana]];
       [s setCandidates: [NSMutableArray array]];
       [s setComplete: YES];
+      [self _clearSuggestions];
       _segments = [NSMutableArray arrayWithObject: s];
       _focus = 0;
       _showList = NO;
@@ -1005,6 +1283,7 @@ is_toggle_key(NSString *key, unichar c, BOOL ctrl, BOOL shift, BOOL alt, BOOL cm
 	    NSInteger step = (c == NSUpArrowFunctionKey || (c == ' ' && shift)) ? -1 : 1;
 	    if (n > 0)
 	      [seg setIndex: ([seg index] + step + n) % n];
+	    [self _applySpan];
 	    [self _refresh];
 	    return YES;
 	  }
@@ -1029,7 +1308,7 @@ is_toggle_key(NSString *key, unichar c, BOOL ctrl, BOOL shift, BOOL alt, BOOL cm
 	  }
 	if (c == 0x1b)
 	  {
-	    if (_showList)
+	    if (_showList && !_fromEnter)
 	      {
 		_showList = NO;
 		[self _refresh];
@@ -1050,6 +1329,7 @@ is_toggle_key(NSString *key, unichar c, BOOL ctrl, BOOL shift, BOOL alt, BOOL cm
 	      {
 		[seg setIndex: i];
 		_showList = NO;
+		[self _applySpan];
 		if (_focus + 1 < (NSInteger)[_segments count])
 		  _focus++;
 		[self _refresh];
@@ -1062,6 +1342,7 @@ is_toggle_key(NSString *key, unichar c, BOOL ctrl, BOOL shift, BOOL alt, BOOL cm
 	    [self _commitConversion];
 	    [self _beginWithClient: client];
 	    [self _type: t];
+	    [self _updateSuggestions];
 	    [self _refresh];
 	    return YES;
 	  }
@@ -1070,9 +1351,46 @@ is_toggle_key(NSString *key, unichar c, BOOL ctrl, BOOL shift, BOOL alt, BOOL cm
       }
 
     case NBComposing:
+      {
+	NSInteger ns = (NSInteger)[_suggestions count];
+	BOOL chosen = ns > 0 && _suggIndex >= 0;
+	/* Tab (or Down) chooses among the suggestions, Space too once one
+	   is chosen; Enter commits it, typing on as well. */
+	if (ns > 0 && (c == NSTabCharacter || c == NSBackTabCharacter
+		       || c == NSDownArrowFunctionKey || c == NSUpArrowFunctionKey
+		       || (chosen && c == ' ')))
+	  {
+	    NSInteger step = (c == NSUpArrowFunctionKey || c == NSBackTabCharacter
+			      || ((c == NSTabCharacter || c == ' ') && shift)) ? -1 : 1;
+	    _suggIndex = _suggIndex < 0 ? (step > 0 ? 0 : ns - 1) : (_suggIndex + step + ns) % ns;
+	    [self _refresh];
+	    return YES;
+	  }
+	if (chosen && (c == NSCarriageReturnCharacter || c == NSEnterCharacter))
+	  {
+	    [self _commitSuggestion];
+	    return YES;
+	  }
+	if (chosen && is_typing_char(t))
+	  {
+	    [self _commitSuggestion];
+	    [self _beginWithClient: client];
+	    [self _type: t];
+	    [self _updateSuggestions];
+	    [self _refresh];
+	    return YES;
+	  }
+	if (chosen && (c == 0x1b || c == NSDeleteCharacter || c == NSBackspaceCharacter))
+	  {
+	    _suggIndex = -1;	/* back to the reading */
+	    [self _refresh];
+	    return YES;
+	  }
+      }
       if (is_typing_char(t))
 	{
 	  [self _type: t];
+	  [self _updateSuggestions];
 	  [self _refresh];
 	  return YES;
 	}
@@ -1084,8 +1402,15 @@ is_toggle_key(NSString *key, unichar c, BOOL ctrl, BOOL shift, BOOL alt, BOOL cm
 	}
       if (c == NSCarriageReturnCharacter || c == NSEnterCharacter)
 	{
+	  if ([self _enterFixes])
+	    {
+	      [self _refresh];
+	      return YES;
+	    }
+	  NSArray *tl = [self _tellComposition: YES];
 	  [_romaji flush];
 	  [self _commitString: [_romaji kana]];
+	  [self _sendTell: tl];
 	  return YES;
 	}
       if (c == NSDeleteCharacter || c == NSBackspaceCharacter)
@@ -1094,7 +1419,10 @@ is_toggle_key(NSString *key, unichar c, BOOL ctrl, BOOL shift, BOOL alt, BOOL cm
 	  if ([_romaji isEmpty])
 	    [self _cancel];
 	  else
-	    [self _refresh];
+	    {
+	      [self _updateSuggestions];
+	      [self _refresh];
+	    }
 	  return YES;
 	}
       if (c == 0x1b)
@@ -1118,6 +1446,7 @@ is_toggle_key(NSString *key, unichar c, BOOL ctrl, BOOL shift, BOOL alt, BOOL cm
 	{
 	  [self _beginWithClient: client];
 	  [self _type: t];
+	  [self _updateSuggestions];
 	  [self _refresh];
 	  return YES;
 	}

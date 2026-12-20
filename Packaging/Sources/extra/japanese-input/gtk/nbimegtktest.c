@@ -4,6 +4,8 @@
  *   GTK_IM_MODULE=nbime GTK_IM_MODULE_FILE=<a cache naming the module>
  *   HOME=<an empty directory> (default settings; learning kept apart)
  *   NBIME_ENGINE=mozc|mozlumi
+ * and NBIME_TYPO=1 for Mozlumi's typo fixes, as its manual shows them
+ * (an engine server of v4, a profile of its own: what it learns).
  */
 #include <gtk/gtk.h>
 #include <gdk/gdkx.h>
@@ -183,6 +185,145 @@ panel_visible(void)
 }
 
 static void
+collect_labels(GtkWidget *w, gpointer data)
+{
+  GString *s = data;
+  if (GTK_IS_LABEL(w) && gtk_widget_get_visible(w))
+    g_string_append_printf(s, "%s\n", gtk_label_get_text(GTK_LABEL(w)));
+  else if (GTK_IS_CONTAINER(w))
+    gtk_container_foreach(GTK_CONTAINER(w), collect_labels, data);
+}
+
+/* What the candidate window shows, a line a label ("" hidden). */
+static char *
+panel_text(void)
+{
+  GString *s = g_string_new(NULL);
+  GList *l = gtk_window_list_toplevels();
+  for (GList *i = l; i; i = i->next)
+    if (g_strcmp0(gtk_widget_get_name(i->data), "nbime-candidates") == 0
+	&& gtk_widget_get_visible(i->data))
+      collect_labels(i->data, s);
+  g_list_free(l);
+  return g_string_free(s, FALSE);
+}
+
+static void
+check_panel(const char *what, const char *want)
+{
+  pump(150);
+  char *got = panel_text();
+  gboolean ok = strstr(got, want) != NULL;
+  char *one = g_strdup(got);
+  g_strdelimit(one, "\n", '|');
+  printf("%s %-36s => \"%s\"%s%s%s\n", ok ? "OK  " : "FAIL", what, one,
+	 ok ? "" : " (want \"", ok ? "" : want, ok ? "" : "\")");
+  failures += !ok;
+  g_free(one);
+  g_free(got);
+}
+
+/* NBIME_SHOT=DIR: the screen as it is, in DIR/<name>.png (to look at). */
+static void
+shot(const char *name)
+{
+  const char *dir = getenv("NBIME_SHOT");
+  if (dir == NULL)
+    return;
+  pump(300);
+  char cmd[512];
+  snprintf(cmd, sizeof cmd, "import -window root png:%s/%s.png", dir, name);
+  if (system(cmd) != 0)
+    printf("     (no screenshot %s)\n", name);
+}
+
+/* Mozlumi's typo fixes as its manual shows them
+   (note.curren-lumi.blog/mozlumi-manual). */
+static void
+typo_fixes(void)
+{
+  printf("-- Mozlumi: typo fixes\n");
+  type("toukyiu");
+  shot("gtk3-suggestions");
+  check_panel("typing: suggestions", "東京");
+  check_panel("typing: the fixes marked", "補正");
+  check_panel("typing: Tab chooses", "Tab で選択");
+  tap(XK_Tab);
+  tap(XK_Return);
+  check("Tab, Return: the suggestion", "東京");
+  type("denhsa");
+  tap(XK_Down);
+  tap(XK_Down);
+  tap(XK_Return);
+  check("Down twice: the second", "電車");
+  type("kqisya");
+  tap(XK_Tab);
+  tap(XK_Tab);
+  type("ha");
+  tap(XK_Return);
+  check("typing on commits the suggestion", "会社は");
+
+  type("toukyiu");
+  tap(XK_space);
+  check_panel("Space: the badge", "補正：東京");
+  shot("gtk3-badge");
+  tap(XK_space);
+  shot("gtk3-list");
+  check_panel("list: the fix second, marked", "2  東京  補正");
+  tap(XK_Return);
+  check("Space twice, Return: the fix", "東京");
+  type("toukyiu");
+  tap(XK_space);
+  tap(XK_Return);
+  check("Space, Return: as converted", "冬季ぃう");
+  type("syooryuukenwoutu");
+  tap(XK_space);
+  tap(XK_space);
+  tap(XK_Return);
+  check("a fix of the whole sentence", "昇竜拳を打つ");
+  type("kyouhaiitenkidesyne");
+  tap(XK_space);
+  tap(XK_space);
+  tap(XK_Return);
+  check("a fix in the sentence", "今日はいい天気ですね");
+  type("syooryuukenwoutu");
+  for (int i = 0; i < 5; i++)
+    tap(XK_space);
+  tap(XK_Return);
+  check("past the fixes: the segments again", "諸おリュウケンを打つ");
+  type("yokuyary");
+  tap(XK_space);
+  tap(XK_Return);
+  check("romaji left at the end: fixed first", "よくやる");
+  type("eega");
+  tap(XK_space);
+  tap(XK_space);
+  tap(XK_Return);
+  check("long vowel as ee", "映画");
+
+  type("dakra");
+  tap(XK_Return);
+  check_panel("Enter: the fixes shown", "だから");
+  {
+    char *t = text();
+    gboolean ok = *t == '\0';
+    printf("%s %-36s => \"%s\"\n", ok ? "OK  " : "FAIL", "Enter: not committed", t);
+    failures += !ok;
+    g_free(t);
+  }
+  tap(XK_Return);
+  check("Enter twice: the first fix", "だから");
+  type("dakra");
+  tap(XK_Return);
+  tap(XK_Escape);
+  tap(XK_Return);
+  check("Enter, Escape, Enter: as typed", "だkら");
+  type("nihongo");
+  tap(XK_Return);
+  check("Enter without romaji left", "にほんご");
+}
+
+static void
 focus(GtkWidget *w)
 {
   gtk_widget_grab_focus(w);
@@ -300,6 +441,9 @@ run(gpointer data)
   tap(XK_F6);
   tap(XK_Return);
   check_pred("segments, resize, F6 on one", is_segmented);
+
+  if (g_getenv("NBIME_TYPO"))
+    typo_fixes();
 
   printf("-- modes\n");
   chord(XK_Control_L, XK_space);

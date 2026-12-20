@@ -21,7 +21,7 @@
 /* ------------------------------------------------------------------ */
 /* The candidate popup                                                  */
 
-static GtkWidget *panel, *panel_preedit, *panel_sep, *panel_list, *panel_page;
+static GtkWidget *panel, *panel_preedit, *panel_badge, *panel_sep, *panel_list, *panel_page;
 
 static void
 panel_build(void)
@@ -51,6 +51,8 @@ panel_build(void)
   gtk_container_set_border_width(GTK_CONTAINER(box), 3);
   panel_preedit = gtk_label_new(NULL);
   gtk_label_set_xalign(GTK_LABEL(panel_preedit), 0);
+  panel_badge = gtk_label_new(NULL);
+  gtk_label_set_xalign(GTK_LABEL(panel_badge), 0);
   panel_sep = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
   panel_list = gtk_list_box_new();
   gtk_list_box_set_selection_mode(GTK_LIST_BOX(panel_list), GTK_SELECTION_SINGLE);
@@ -59,6 +61,7 @@ panel_build(void)
   gtk_label_set_xalign(GTK_LABEL(panel_page), 0);
   gtk_style_context_add_class(gtk_widget_get_style_context(panel_page), "dim");
   gtk_box_pack_start(GTK_BOX(box), panel_preedit, FALSE, FALSE, 0);
+  gtk_box_pack_start(GTK_BOX(box), panel_badge, FALSE, FALSE, 0);
   gtk_box_pack_start(GTK_BOX(box), panel_sep, FALSE, FALSE, 0);
   gtk_box_pack_start(GTK_BOX(box), panel_list, FALSE, FALSE, 0);
   gtk_box_pack_start(GTK_BOX(box), panel_page, FALSE, FALSE, 0);
@@ -73,20 +76,28 @@ panel_hide(void)
     gtk_widget_hide(panel);
 }
 
-/* preedit: shown above the list when the client has no preedit of its
-   own; cands may be NULL. at: the caret, in root window coordinates. */
+/* The window (NBPanel): the preedit above the list when the client has
+   no preedit of its own, Mozlumi's badge, the candidates or the
+   suggestions. at: the caret, in root window coordinates. */
 static void
-panel_show(const char *preedit, GPtrArray *cands, int selected, GdkRectangle at)
+panel_show(const NBPanel *p, GdkRectangle at)
 {
   panel_build();
-  gboolean has_pre = preedit != NULL && *preedit;
+  gboolean has_pre = p->preedit != NULL && *p->preedit;
   if (has_pre)
     {
-      char *m = g_markup_printf_escaped("<u>%s</u>", preedit);
+      char *m = g_markup_printf_escaped("<u>%s</u>", p->preedit);
       gtk_label_set_markup(GTK_LABEL(panel_preedit), m);
       g_free(m);
     }
   gtk_widget_set_visible(panel_preedit, has_pre);
+  char *badge = nb_panel_badge_markup(p);
+  if (badge)
+    gtk_label_set_markup(GTK_LABEL(panel_badge), badge);
+  gtk_widget_set_visible(panel_badge, badge != NULL);
+  g_free(badge);
+  GPtrArray *cands = p->cands;
+  int selected = p->selected;
   gtk_widget_set_visible(panel_sep, has_pre && cands != NULL && cands->len > 0);
 
   GList *rows = gtk_container_get_children(GTK_CONTAINER(panel_list));
@@ -94,11 +105,12 @@ panel_show(const char *preedit, GPtrArray *cands, int selected, GdkRectangle at)
     gtk_widget_destroy(l->data);
   g_list_free(rows);
   int n = cands ? (int)cands->len : 0;
-  int first = (selected / MAX_SHOWN) * MAX_SHOWN;
+  int first = selected < 0 ? 0 : (selected / MAX_SHOWN) * MAX_SHOWN;
   for (int i = 0; i < MAX_SHOWN && first + i < n; i++)
     {
-      char *t = g_strdup_printf("%d  %s", i + 1, (char *)g_ptr_array_index(cands, first + i));
-      GtkWidget *lab = gtk_label_new(t);
+      char *t = nb_panel_row_markup(p, first + i);
+      GtkWidget *lab = gtk_label_new(NULL);
+      gtk_label_set_markup(GTK_LABEL(lab), t);
       g_free(t);
       gtk_label_set_xalign(GTK_LABEL(lab), 0);
       gtk_widget_show(lab);
@@ -107,14 +119,19 @@ panel_show(const char *preedit, GPtrArray *cands, int selected, GdkRectangle at)
 	gtk_list_box_select_row(GTK_LIST_BOX(panel_list),
 				gtk_list_box_get_row_at_index(GTK_LIST_BOX(panel_list), i));
     }
+  if (selected < 0)
+    gtk_list_box_unselect_all(GTK_LIST_BOX(panel_list));
   gtk_widget_set_visible(panel_list, n > 0);
-  if (n > MAX_SHOWN)
+  const char *footer = nb_panel_footer(p);
+  if (footer)
+    gtk_label_set_text(GTK_LABEL(panel_page), footer);
+  else if (n > MAX_SHOWN)
     {
       char *t = g_strdup_printf("%d / %d", selected + 1, n);
       gtk_label_set_text(GTK_LABEL(panel_page), t);
       g_free(t);
     }
-  gtk_widget_set_visible(panel_page, n > MAX_SHOWN);
+  gtk_widget_set_visible(panel_page, footer != NULL || n > MAX_SHOWN);
 
   /* The panel's top at the caret's bottom; kept on the monitor. */
   gtk_window_resize(GTK_WINDOW(panel), 1, 1);
@@ -230,12 +247,19 @@ host_commit(void *host, const char *text)
 }
 
 static void
-host_panel(void *host, const char *preedit, GPtrArray *cands, int selected)
+host_panel_full(void *host, const NBPanel *p)
 {
-  if ((preedit == NULL || !*preedit) && cands == NULL)
+  if ((p->preedit == NULL || !*p->preedit) && p->cands == NULL && p->badge == NULL)
     panel_hide();
   else
-    panel_show(preedit, cands, selected, caret_on_screen(host));
+    panel_show(p, caret_on_screen(host));
+}
+
+static void
+host_panel(void *host, const char *preedit, GPtrArray *cands, int selected)
+{
+  NBPanel p = { preedit, cands, NULL, selected, FALSE, NULL };
+  host_panel_full(host, &p);
 }
 
 static char *
@@ -254,7 +278,7 @@ host_text_before_caret(void *host)
 }
 
 static const NBCoreHost host_ops = {
-  host_preedit, host_commit, host_panel, host_text_before_caret
+  host_preedit, host_commit, host_panel, host_text_before_caret, host_panel_full
 };
 
 static gboolean

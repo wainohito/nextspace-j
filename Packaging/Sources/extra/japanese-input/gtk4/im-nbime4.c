@@ -139,9 +139,11 @@ preedit_markup(const char *text, const NBSpan *spans, int n)
    cands may be NULL. at: the caret on the screen. scale: GDK's
    (GDK_SCALE), by which the X pixels are larger than the application's. */
 static void
-panel_show(GdkDisplay *display, void *owner, const char *markup, GPtrArray *cands,
-	   int selected, GdkRectangle at, int scale)
+panel_show(GdkDisplay *display, void *owner, const char *markup, const NBPanel *p,
+	   GdkRectangle at, int scale)
 {
+  GPtrArray *cands = p->cands;
+  int selected = p->selected;
   if (!panel_open(display))
     return;
   panel.owner = owner;
@@ -161,23 +163,35 @@ panel_show(GdkDisplay *display, void *owner, const char *markup, GPtrArray *cand
 
   GPtrArray *lines = g_ptr_array_new_with_free_func(g_object_unref);
   int n = cands ? (int)cands->len : 0;
-  int first = (selected / MAX_SHOWN) * MAX_SHOWN;
+  int first = selected < 0 ? 0 : (selected / MAX_SHOWN) * MAX_SHOWN;
   int shown = MIN(MAX_SHOWN, n - first);
-  PangoLayout *pre = NULL, *page = NULL;
+  PangoLayout *pre = NULL, *page = NULL, *badge = NULL;
   if (markup != NULL && *markup)
     {
       pre = pango_layout_new(pc);
       pango_layout_set_markup(pre, markup, -1);
     }
+  char *bm = nb_panel_badge_markup(p);
+  if (bm)
+    {
+      badge = pango_layout_new(pc);
+      pango_layout_set_markup(badge, bm, -1);
+      g_free(bm);
+    }
   for (int i = 0; i < shown; i++)
     {
-      char *t = g_strdup_printf("%d  %s", i + 1, (char *)g_ptr_array_index(cands, first + i));
+      char *t = nb_panel_row_markup(p, first + i);
       PangoLayout *l = pango_layout_new(pc);
-      pango_layout_set_text(l, t, -1);
+      pango_layout_set_markup(l, t, -1);
       g_free(t);
       g_ptr_array_add(lines, l);
     }
-  if (n > MAX_SHOWN)
+  if (nb_panel_footer(p))
+    {
+      page = pango_layout_new(pc);
+      pango_layout_set_text(page, nb_panel_footer(p), -1);
+    }
+  else if (n > MAX_SHOWN)
     {
       char *t = g_strdup_printf("%d / %d", selected + 1, n);
       page = pango_layout_new(pc);
@@ -188,6 +202,12 @@ panel_show(GdkDisplay *display, void *owner, const char *markup, GPtrArray *cand
   if (pre)
     {
       pango_layout_get_pixel_size(pre, &lw, &lh);
+      w = MAX(w, lw);
+      h += lh + row_pad * 2 + (shown > 0 && !badge ? sep : 0);
+    }
+  if (badge)
+    {
+      pango_layout_get_pixel_size(badge, &lw, &lh);
       w = MAX(w, lw);
       h += lh + row_pad * 2 + (shown > 0 ? sep : 0);
     }
@@ -227,6 +247,23 @@ panel_show(GdkDisplay *display, void *owner, const char *markup, GPtrArray *cand
       pango_cairo_update_layout(cr, pre);
       pango_cairo_show_layout(cr, pre);
       y += lh + row_pad * 2;
+      if (shown > 0 && !badge)
+	{
+	  cairo_set_source_rgb(cr, 0.8, 0.8, 0.8);
+	  cairo_move_to(cr, pad, y + sep / 2.0);
+	  cairo_line_to(cr, w - pad, y + sep / 2.0);
+	  cairo_stroke(cr);
+	  y += sep;
+	}
+    }
+  if (badge)
+    {
+      pango_layout_get_pixel_size(badge, &lw, &lh);
+      cairo_set_source_rgb(cr, 0, 0, 0);
+      cairo_move_to(cr, pad + indent, y + row_pad);
+      pango_cairo_update_layout(cr, badge);
+      pango_cairo_show_layout(cr, badge);
+      y += lh + row_pad * 2;
       if (shown > 0)
 	{
 	  cairo_set_source_rgb(cr, 0.8, 0.8, 0.8);
@@ -265,6 +302,8 @@ panel_show(GdkDisplay *display, void *owner, const char *markup, GPtrArray *cand
   cairo_surface_destroy(xs);
   if (pre)
     g_object_unref(pre);
+  if (badge)
+    g_object_unref(badge);
   if (page)
     g_object_unref(page);
   g_ptr_array_unref(lines);
@@ -421,10 +460,11 @@ host_commit(void *host, const char *text)
 }
 
 static void
-host_panel(void *host, const char *preedit, GPtrArray *cands, int selected)
+host_panel_full(void *host, const NBPanel *p)
 {
   NBIMContext *c = host;
-  if ((preedit == NULL || !*preedit) && cands == NULL)
+  const char *preedit = p->preedit;
+  if ((preedit == NULL || !*preedit) && p->cands == NULL && p->badge == NULL)
     {
       if (panel.owner == c || panel.owner == NULL)
 	panel_hide();
@@ -435,9 +475,16 @@ host_panel(void *host, const char *preedit, GPtrArray *cands, int selected)
   char *markup = NULL;
   if (preedit != NULL && *preedit)
     markup = preedit_markup(preedit, (NBSpan *)c->spans->data, c->spans->len);
-  panel_show(gtk_widget_get_display(c->client), c, markup, cands, selected, caret_on_screen(c),
+  panel_show(gtk_widget_get_display(c->client), c, markup, p, caret_on_screen(c),
 	     client_scale(c));
   g_free(markup);
+}
+
+static void
+host_panel(void *host, const char *preedit, GPtrArray *cands, int selected)
+{
+  NBPanel p = { preedit, cands, NULL, selected, FALSE, NULL };
+  host_panel_full(host, &p);
 }
 
 static char *
@@ -457,7 +504,7 @@ host_text_before_caret(void *host)
 }
 
 static const NBCoreHost host_ops = {
-  host_preedit, host_commit, host_panel, host_text_before_caret
+  host_preedit, host_commit, host_panel, host_text_before_caret, host_panel_full
 };
 
 static gboolean

@@ -156,6 +156,20 @@ segments(void)
   return out;
 }
 
+/* NBIME_SHOT=DIR: the screen as it is, in DIR/<name>.png (to look at). */
+static void
+shot(const char *name)
+{
+  const char *dir = getenv("NBIME_SHOT");
+  if (dir == NULL)
+    return;
+  pump(0.3);
+  char cmd[512];
+  snprintf(cmd, sizeof cmd, "import -window root png:%s/%s.png", dir, name);
+  if (system(cmd) != 0)
+    printf("     (no screenshot %s)\n", name);
+}
+
 static void
 check(NSString *what, NSString *got, NSString *want)
 {
@@ -438,6 +452,68 @@ main(int argc, char **argv)
 	[field removeFromSuperview];
 	[w makeFirstResponder: tv];
       }
+
+      if (getenv("NBIME_TYPO"))
+	{
+	  /* Mozlumi's typo fixes as its manual shows them
+	     (note.curren-lumi.blog/mozlumi-manual); an engine server of v4. */
+	  printf("-- Mozlumi: typo fixes\n");
+	  Class pc = NSClassFromString(@"NBCandidatePanel");
+	  NSView *pv = [(NSWindow *)[pc performSelector: @selector(sharedPanel)] contentView];
+	  NSWindow *pw = [pv window];
+#define PANEL(k) ([pw isVisible] ? [[pv valueForKey: k] description] : @"(hidden)")
+#define JOINED(k) ([pw isVisible] && [pv valueForKey: k] \
+		   ? [[pv valueForKey: k] componentsJoinedByString: @"|"] : @"(hidden)")
+	  type(@"toukyiu");
+	  shot("gnustep-suggestions");
+	  check(@"typing: suggestions", JOINED(@"candidates"), @"東京|等級|東急");
+	  check(@"typing: the fixes marked", JOINED(@"notes"), @"補正|補正|補正");
+	  if (getenv("NBIME_SHOT"))
+	    printf("     panel %s, view %s, needed %s\n", [NSStringFromRect([pw frame]) UTF8String],
+		   [NSStringFromRect([pv frame]) UTF8String],
+		   [NSStringFromSize(((NSSize (*)(id, SEL))[pv methodForSelector: @selector(neededSize)])(pv, @selector(neededSize))) UTF8String]);
+	  special(NSTabCharacter);
+	  check(@"Tab chooses: shown inline", segments(), @"[東京]");
+	  special(NSCarriageReturnCharacter);
+	  expect(@"Tab, Return: the suggestion", @"東京");
+	  type(@"kqisya"); special(NSTabCharacter); special(NSTabCharacter); type(@"ha");
+	  special(NSCarriageReturnCharacter);
+	  expect(@"typing on commits the suggestion", @"会社は");
+	  type(@"toukyiu"); special(' ');
+	  check(@"Space: the badge", PANEL(@"badge"), @"補正：東京");
+	  shot("gnustep-badge");
+	  special(' ');
+	  shot("gnustep-list");
+	  NSArray *c = [pw isVisible] ? [pv valueForKey: @"candidates"] : nil;
+	  NSArray *n = [pw isVisible] ? [pv valueForKey: @"notes"] : nil;
+	  check(@"list: the fix second", [c count] > 1 ? [c objectAtIndex: 1] : @"", @"東京");
+	  check(@"list: marked", [n count] > 1 ? [n objectAtIndex: 1] : @"", @"補正");
+	  special(NSCarriageReturnCharacter);
+	  expect(@"Space twice, Return: the fix", @"東京");
+	  type(@"syooryuukenwoutu"); special(' '); special(' ');
+	  check(@"a fix of them all: one segment", segments(), @"[昇竜拳を打つ]");
+	  special(NSCarriageReturnCharacter);
+	  expect(@"a fix of the whole sentence", @"昇竜拳を打つ");
+	  type(@"kyouhaiitenkidesyne"); special(' '); special(' ');
+	  special(NSCarriageReturnCharacter);
+	  expect(@"a fix in the sentence", @"今日はいい天気ですね");
+	  type(@"syooryuukenwoutu");
+	  for (int i = 0; i < 5; i++)
+	    special(' ');
+	  special(NSCarriageReturnCharacter);
+	  expect(@"past the fixes: the segments again", @"諸おリュウケンを打つ");
+	  type(@"yokuyary"); special(' '); special(NSCarriageReturnCharacter);
+	  expect(@"romaji left at the end: fixed first", @"よくやる");
+	  type(@"dakra"); special(NSCarriageReturnCharacter);
+	  check(@"Enter: the fixes, not committed", segments(), @"[だから]");
+	  special(NSCarriageReturnCharacter);
+	  expect(@"Enter twice: the first fix", @"だから");
+	  type(@"dakra"); special(NSCarriageReturnCharacter); special(0x1b);
+	  special(NSCarriageReturnCharacter);
+	  expect(@"Enter, Escape, Enter: as typed", @"だkら");
+	  type(@"shinbun"); special(NSCarriageReturnCharacter);
+	  expect(@"Enter: a last n is ん", @"しんぶん");
+	}
 
       printf("-- Japanese keys (backend)\n");
       wskey(0xff34);				/* 英数 (Hangul_Hanja) */

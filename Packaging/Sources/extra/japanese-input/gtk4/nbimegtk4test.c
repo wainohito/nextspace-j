@@ -147,6 +147,20 @@ check_pred(const char *what, gboolean (*pred)(const char *))
   clear();
 }
 
+/* NBIME_SHOT=DIR: the screen as it is, in DIR/<name>.png (to look at). */
+static void
+shot(const char *name)
+{
+  const char *dir = getenv("NBIME_SHOT");
+  if (dir == NULL)
+    return;
+  pump(300);
+  char cmd[512];
+  snprintf(cmd, sizeof cmd, "import -window root png:%s/%s.png", dir, name);
+  if (system(cmd) != 0)
+    printf("     (no screenshot %s)\n", name);
+}
+
 static gboolean
 is_kanji_text(const char *s)
 {
@@ -365,6 +379,29 @@ run(gpointer data)
   type("ka");
   tap(XK_Return);
   check("left ⌘ held: no switch", "か");
+
+  if (getenv("NBIME_TYPO"))
+    {
+      /* Mozlumi's typo fixes (core/nbcore.c, as ../gtk/nbimegtktest
+         checks them all): the panel of this client */
+      printf("-- Mozlumi: typo fixes\n");
+      type("toukyiu");
+      shot("gtk4-suggestions");
+      tap(XK_Tab);
+      tap(XK_Return);
+      check("Tab, Return: the suggestion", "東京");
+      type("toukyiu");
+      tap(XK_space);
+      shot("gtk4-badge");
+      tap(XK_space);
+      shot("gtk4-list");
+      tap(XK_Return);
+      check("Space twice, Return: the fix", "東京");
+      type("dakra");
+      tap(XK_Return);
+      tap(XK_Return);
+      check("Enter twice: the first fix", "だから");
+    }
 
   printf("-- GtkEntry\n");
   focus(entry);
