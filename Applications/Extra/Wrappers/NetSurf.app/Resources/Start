@@ -1,0 +1,21 @@
+# Start NetSurf (netsurf-gtk, a small and fast browser) with the
+# Japanese messages of this wrapper (Resources/netsurf/ja/Messages: NetSurf
+# looks in $NETSURFRES before /usr/share/netsurf, which has no Japanese).
+# --class: the wrapper (WrappedAppClassName in GSWrapper.plist) tracks the
+# windows of this class, shows its menu for them and appears as running in
+# the Dock; WMWindowAttributes gives the class no appicon of its own.
+CLASS="Wrapper_NetSurf"
+cleanup() {
+  exit 0
+}
+trap cleanup 2 15
+
+export NETSURFRES="$(pwd)/Resources/netsurf/"
+
+if [ -n "$FILE" ];then
+  netsurf-gtk --class "$CLASS" "$FILE"
+else
+  netsurf-gtk --class "$CLASS"
+fi
+
+exit 0

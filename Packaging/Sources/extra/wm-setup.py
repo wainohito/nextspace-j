@@ -18,8 +18,8 @@ WebBrowserView: Chromium page windows that WebBrowser.app embeds
 (cdpbridge.py starts them with --class=WebBrowserView).  No appicon, not in
 window lists; they live inside WebBrowser.app's windows.
 
-Wrapper_Firefox, Wrapper_Chromium: browser windows started from
-/Applications/Firefox.app or Chromium.app (--class Wrapper_...).  The wrapper's appicon in
+Wrapper_Firefox, Wrapper_Chromium, Wrapper_NetSurf: browser windows started from
+/Applications/Firefox.app, Chromium.app or NetSurf.app (--class Wrapper_...).  The wrapper's appicon in
 the Dock stands for them, so the browser's own appicon (which would appear
 at the bottom-left corner as a second icon) is not shown.
 
@@ -51,6 +51,7 @@ ATTRS = {
     # WM's application menu for X11 apps would be a second one.
     "Wrapper_Firefox": {"NoAppIcon": "YES", "NoAppMenu": "YES"},
     "Wrapper_Chromium": {"NoAppIcon": "YES", "NoAppMenu": "YES"},
+    "Wrapper_NetSurf": {"NoAppIcon": "YES", "NoAppMenu": "YES"},
     # virt-manager from /Applications/VirtManager.app (it ignores --class)
     "Virt-manager": {"NoAppIcon": "YES", "NoAppMenu": "YES"},
     "virt-manager": {"NoAppMenu": "YES"},
@@ -105,6 +106,11 @@ if os.path.exists("/usr/bin/whitegate") and os.path.exists("/Applications/WhiteG
     wg = _dock_app("WhiteGate.GNUstep", "/Applications/WhiteGate.app/WhiteGate", 9)
     wg["AutoLaunch"] = "Yes"
     DOCK_APPS.append(wg)
+# --attributes: only the window attributes (WMWindowAttributes.plist), not
+# the fonts or the Dock: nextspace-autostart runs it at the first login
+# after this script changed, so new attributes (a new wrapper's) reach the
+# users set up before.
+ATTRS_ONLY = sys.argv[1:2] == ["--attributes"]
 # --dock NAME: only add that Dock entry (if missing), touch nothing else in
 # the Dock (used when an application, e.g. WhiteGate, is installed later)
 ONLY = None
@@ -138,6 +144,8 @@ def load(path):
 
 
 def save(path, old, new, what):
+    if ATTRS_ONLY and not what.startswith("WMWindowAttributes"):
+        return
     if new == old:
         print(what + ": up to date")
         return

@@ -553,6 +553,9 @@ if ! staged extra; then
   DESTDIR="$P" NO_DOCKAPPS=1 "$ROOT/Applications/Extra/build.sh" || die "Applications/Extra failed"
   done_staging extra
 fi
+# NetSurf.app (the light browser of slow machines): i386 only, where
+# nextspace-j-desktop brings netsurf-gtk
+[ "$ARCH" = i386 ] || rm -rf "$P/Applications/NetSurf.app"
 
 # WhiteGate.app may change WhiteGate's settings (whitegated accepts changes
 # from the programs it knows and those in /etc/whitegate/trusted-programs)
@@ -793,8 +796,14 @@ if [ "$DEB" -ge 13 ]; then
   INSPECTAN_DEPS=", inspectan, inspectan-gnustep"
   INSPECTAN_DESC=" and the Inspectan tamper detection"
 fi
+# NetSurf (i386: old, slow machines; with NetSurf.app of nextspace-j-extra)
+NETSURF_DEPS="" NETSURF_DESC=""
+if [ "$ARCH" = i386 ]; then
+  NETSURF_DEPS=", netsurf-gtk"
+  NETSURF_DESC=", the light NetSurf browser"
+fi
 make_deb nextspace-j-desktop \
-  "nextspace-j $V, nextspace-j-ja $V, nextspace-j-extra $V, nextspace-j-dockapps $V, nextspace-j-bootsplash $V, firefox-esr, webext-ublock-origin-firefox, chromium, whitegate (>= 0.3.0~), olaireky-nextspace$INSPECTAN_DEPS" \
+  "nextspace-j $V, nextspace-j-ja $V, nextspace-j-extra $V, nextspace-j-dockapps $V, nextspace-j-bootsplash $V, firefox-esr, webext-ublock-origin-firefox, chromium$NETSURF_DEPS, whitegate (>= 0.3.0~), olaireky-nextspace$INSPECTAN_DEPS" \
   "NEXTSPACE-J desktop (all packages)" \
-  "Installs the whole NEXTSPACE-J desktop: NEXTSPACE with Japanese localization and input, extra applications, dockapps, Firefox and Chromium, the WhiteGate personal firewall with Olaireky (which app sent and received how much)$INSPECTAN_DESC."
+  "Installs the whole NEXTSPACE-J desktop: NEXTSPACE with Japanese localization and input, extra applications, dockapps, Firefox and Chromium$NETSURF_DESC, the WhiteGate personal firewall with Olaireky (which app sent and received how much)$INSPECTAN_DESC."
 info "Done: $OUT"

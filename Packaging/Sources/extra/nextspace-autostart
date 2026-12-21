@@ -69,6 +69,17 @@ if [ -e "$pending" ] && [ -x "$here/nextspace-wm-setup" ]; then
   "$here/nextspace-wm-setup" >/dev/null 2>&1 && rm -f "$pending"
 fi
 
+# Window attributes of a newer nextspace-wm-setup (e.g. a new wrapper's: no
+# second appicon and menu for its windows), once per version of the script;
+# the WM reads them while it runs, so this is safe at every login.
+if [ -x "$here/nextspace-wm-setup" ]; then
+  v=$(cksum < "$here/nextspace-wm-setup")
+  if [ "$(cat "$state/wm-attributes-version" 2>/dev/null)" != "$v" ]; then
+    "$here/nextspace-wm-setup" --attributes >/dev/null 2>&1 &&
+      echo "$v" > "$state/wm-attributes-version"
+  fi
+fi
+
 # WhiteGate installed after the user's first login: put WhiteGate.app into
 # the Dock once (only that entry; if the person removes it, it stays out)
 if [ -x /usr/bin/whitegate ] && [ -d /Applications/WhiteGate.app ] &&

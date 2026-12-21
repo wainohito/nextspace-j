@@ -1,0 +1,1 @@
+NETSURFRES="$(pwd)/Resources/netsurf/" netsurf-gtk --class Wrapper_NetSurf "$1" >/dev/null 2>&1 </dev/null &
