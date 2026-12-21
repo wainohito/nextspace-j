@@ -1,0 +1,15 @@
+[Unit]
+Description=VAIO type P: the start without initramfs worked
+Documentation=man:vaiop-tuning
+# Started from GRUB's VAIO entry (09_vaiop-fast): counts this start as a
+# good one, so GRUB keeps the entry.
+ConditionKernelCommandLine=vaiop.fast
+After=local-fs.target
+RequiresMountsFor=/boot
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/grub-editenv /boot/grub/grubenv unset vaiop_fast_tries
+
+[Install]
+WantedBy=multi-user.target

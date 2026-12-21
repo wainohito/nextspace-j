@@ -10,8 +10,10 @@ Description: settings for the Sony VAIO type P and other GMA500 computers
  On a computer with the Intel GMA500 (Poulsbo) display adapter (VAIO type P:
  VGN-P and VPCP11): the X server with the modesetting driver, without
  acceleration and without GLX (OpenGL programs do not run), and the display
- driver loaded early so the login window comes sooner.  Nothing is changed
- on other computers.
+ driver loaded early so the login window comes sooner, and GRUB's first
+ entry the VAIO kernel (linux-image-vaiop) without initramfs, which GRUB
+ leaves out after two starts that failed.  Nothing is changed on other
+ computers.
  .
  The write cache of the SanDisk pSSD-P2 is turned off: with it on, the disk
  loses runs of written data.

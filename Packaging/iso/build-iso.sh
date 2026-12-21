@@ -8,6 +8,10 @@
 #   bookworm -> i386  (Debian 12; Debian 13 has no i386 installer)
 #   trixie   -> amd64 (Debian 13), or arm64 with ISO_ARCH=arm64
 #
+#   ISO_VARIANT=vaiop (bookworm): for the Sony VAIO type P (VPCP11, VGN-P),
+#   with its kernel and settings (Hardware/VAIO-P: linux-image-vaiop and
+#   vaiop-tuning, their .deb in DEB_DIR too): nextspace-j-DATE-i386-vaiop.iso
+#
 # DEB_DIR holds the nextspace-j*.deb of that Debian release and architecture
 # (Packaging/deb/build-debs.sh), with whitegate and (Debian 13) inspectan.  Needs: sudo apt install simple-cdd gpgv
 # Work files go to $ISO_WORK (default ~/nextspace-iso-work/DIST); a few GB.
@@ -25,6 +29,12 @@ case "$DIST" in
   trixie)   ARCH=${ISO_ARCH:-amd64}; DEBVER=13 ;;
   *) echo "usage: [ISO_ARCH=arm64] $0 bookworm|trixie DEB_DIR [OUTPUT_DIR]" >&2; exit 1 ;;
 esac
+VARIANT=${ISO_VARIANT:-}
+case "$VARIANT" in
+  "") ;;
+  vaiop) [ "$DIST" = bookworm ] || { echo "ISO_VARIANT=vaiop: bookworm (i386) only" >&2; exit 1; } ;;
+  *) echo "unknown ISO_VARIANT: $VARIANT (vaiop)" >&2; exit 1 ;;
+esac
 case "$DIST-$ARCH" in
   bookworm-i386 | trixie-amd64 | trixie-arm64) ;;
   *) echo "no ISO for $DIST $ARCH (bookworm: i386; trixie: amd64, arm64)" >&2; exit 1 ;;
@@ -32,7 +42,7 @@ esac
 [ -d "$DEBS" ] || { echo "no directory: $DEBS" >&2; exit 1; }
 DEBS=$(cd "$DEBS" && pwd)
 OUT=$(mkdir -p "${3:-$HERE/out}" && cd "${3:-$HERE/out}" && pwd)
-WORK=${ISO_WORK:-$HOME/nextspace-iso-work}/$DIST
+WORK=${ISO_WORK:-$HOME/nextspace-iso-work}/$DIST${VARIANT:+-$VARIANT}
 command -v build-simple-cdd >/dev/null || { echo "simple-cdd is not installed" >&2; exit 1; }
 command -v gpgv >/dev/null || { echo "gpgv is not installed (sudo apt install gpgv)" >&2; exit 1; }
 
@@ -47,6 +57,16 @@ for deb in "$DEBS"/nextspace-j*_*~deb${DEBVER}_${ARCH}.deb "$DEBS"/whitegate_*~d
   cp "$deb" "$WORK/local/"; n=$((n + 1))
 done
 [ $n -gt 0 ] || { echo "no nextspace-j*~deb${DEBVER}_${ARCH}.deb in $DEBS" >&2; exit 1; }
+if [ "$VARIANT" = vaiop ]; then
+  for p in linux-image-vaiop vaiop-tuning; do
+    ls "$DEBS"/${p}_*~deb${DEBVER}_*.deb >/dev/null 2>&1 || { echo "ISO_VARIANT=vaiop: no ${p}_*~deb${DEBVER}_*.deb in $DEBS" >&2; exit 1; }
+  done
+  # the newest kernel (linux-image-vaiop depends on it) and the settings
+  k=$(ls "$DEBS"/linux-image-vaiop_*~deb${DEBVER}_${ARCH}.deb | sort -V | tail -1)
+  kpkg=$(dpkg-deb -f "$k" Depends | sed 's/ *(.*//; s/,.*//')
+  cp "$k" "$(ls "$DEBS"/${kpkg}_*~deb${DEBVER}_${ARCH}.deb | sort -V | tail -1)" \
+     "$(ls "$DEBS"/vaiop-tuning_*~deb${DEBVER}_all.deb | sort -V | tail -1)" "$WORK/local/"
+fi
 VERSION=$(dpkg-deb -f "$(ls "$WORK"/local/nextspace-j-desktop_*.deb)" Version)
 
 # Installer images (dists/DIST/main/installer-ARCH/current/images), verified
@@ -114,6 +134,11 @@ fi
 if ls "$WORK"/local/inspectan_*.deb >/dev/null 2>&1; then
   printf 'clamav\nclamav-freshclam\n' >> "$WORK/profiles/nextspace-j.packages"
 fi
+# The VAIO type P: its kernel (GRUB starts it first, without initramfs:
+# vaiop-tuning's 09_vaiop-fast; Debian's 686 kernel stays as the spare)
+if [ "$VARIANT" = vaiop ]; then
+  printf 'linux-image-vaiop\nvaiop-tuning\n' >> "$WORK/profiles/nextspace-j.packages"
+fi
 cat > "$WORK/nextspace-j.conf" <<EOF
 profiles="nextspace-j"
 auto_profiles="nextspace-j"
@@ -126,7 +151,7 @@ export ARCH=$ARCH
 export ARCHES=$ARCH
 # Japanese installer: these are asked before the preseed file is read
 export KERNEL_PARAMS="preseed/file=/cdrom/simple-cdd/default.preseed locale=ja_JP.UTF-8 keyboard-configuration/xkb-keymap=jp"
-export DISKINFO="NEXTSPACE-J $VERSION: Debian GNU/Linux $DEBVER $DIST $ARCH"
+export DISKINFO="NEXTSPACE-J $VERSION${VARIANT:+ ($VARIANT)}: Debian GNU/Linux $DEBVER $DIST $ARCH"
 # No 32-bit UEFI boot files on the amd64 image: they come from the i386
 # installer, which Debian 13 does not have
 export DISABLE_UEFI_32=1
@@ -146,7 +171,7 @@ EOF
 cd "$WORK"
 build-simple-cdd --conf nextspace-j.conf --dist "$DIST" 2>&1 | tee build.log
 iso=$(ls -t images/*.iso | head -1)
-name="nextspace-j-$(echo "$VERSION" | cut -c1-8)-${ARCH}.iso"   # e.g. nextspace-j-20261128-amd64.iso
+name="nextspace-j-$(echo "$VERSION" | cut -c1-8)-${ARCH}${VARIANT:+-$VARIANT}.iso"   # e.g. nextspace-j-20261128-amd64.iso
 cp "$iso" "$OUT/$name"
 (cd "$OUT" && sha256sum "$name" > "$name.sha256")
 echo "ISO: $OUT/$name ($(du -h "$OUT/$name" | cut -f1))"

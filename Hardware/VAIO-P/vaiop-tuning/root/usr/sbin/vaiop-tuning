@@ -10,6 +10,9 @@
 #     GMA500 has no usable OpenGL; GLX loaded Mesa swrast and LLVM, 155 MB,
 #     at every start of the X server).  OpenGL programs do not run.
 #   - the display driver loaded early (vaiop-gpu-early.service).
+#   - GRUB's first entry: the VAIO kernel (linux-image-vaiop) without
+#     initramfs (/etc/grub.d/09_vaiop-fast), left out after two starts that
+#     failed; vaiop-fast-ok.service tells GRUB a start went well.
 #
 # The SanDisk pSSD-P2's write cache is turned off by a udev rule of the
 # package, whatever the computer (60-vaiop-ssd-write-cache.rules).
@@ -17,7 +20,16 @@ set -e
 SHARE=/usr/share/vaiop-tuning
 STATE=/var/lib/vaiop-tuning
 XCONF=/etc/X11/xorg.conf.d
-FILES="$XCONF/20-gma500.conf $XCONF/30-vaiop-noglx.conf /etc/systemd/system/vaiop-gpu-early.service"
+FILES="$XCONF/20-gma500.conf $XCONF/30-vaiop-noglx.conf /etc/systemd/system/vaiop-gpu-early.service /etc/systemd/system/vaiop-fast-ok.service"
+GRUBENV=/boot/grub/grubenv
+
+# GRUB's configuration again (09_vaiop-fast), once GRUB is installed (not
+# yet when the Debian installer installs the package)
+grub_update() {
+  if [ -f /boot/grub/grub.cfg ] && command -v update-grub >/dev/null; then
+    update-grub >/dev/null 2>&1 || echo "vaiop-tuning: update-grub failed" >&2
+  fi
+}
 
 has_gma500() {
   for d in /sys/bus/pci/devices/*; do
@@ -36,21 +48,29 @@ apply() {
   install -m 644 "$SHARE/20-gma500.conf" "$XCONF/20-gma500.conf"
   install -m 644 "$SHARE/30-vaiop-noglx.conf" "$XCONF/30-vaiop-noglx.conf"
   install -m 644 "$SHARE/vaiop-gpu-early.service" /etc/systemd/system/vaiop-gpu-early.service
+  install -m 644 "$SHARE/vaiop-fast-ok.service" /etc/systemd/system/vaiop-fast-ok.service
   if [ -d /run/systemd/system ]; then
     systemctl daemon-reload
   fi
-  systemctl enable vaiop-gpu-early.service >/dev/null 2>&1 || true
+  systemctl enable vaiop-gpu-early.service vaiop-fast-ok.service >/dev/null 2>&1 || true
   echo "$FILES" > "$STATE/applied"
+  # GRUB's VAIO entry, back if it was left out after failed starts
+  if [ -f "$GRUBENV" ]; then
+    grub-editenv "$GRUBENV" unset vaiop_fast_tries 2>/dev/null || true
+  fi
+  grub_update
   echo "vaiop-tuning: applied (the X server takes it at its next start)"
 }
 
 revert() {
   [ -f "$STATE/applied" ] || return 0
-  systemctl disable vaiop-gpu-early.service >/dev/null 2>&1 || true
+  systemctl disable vaiop-gpu-early.service vaiop-fast-ok.service >/dev/null 2>&1 || true
   for f in $(cat "$STATE/applied"); do
     rm -f "$f"
   done
   rm -f "$STATE/applied"
+  [ -f "$GRUBENV" ] && grub-editenv "$GRUBENV" unset vaiop_fast_tries 2>/dev/null || true
+  grub_update
   if [ -d /run/systemd/system ]; then
     systemctl daemon-reload
   fi
@@ -63,6 +83,15 @@ status() {
   for f in $FILES; do
     if [ -e "$f" ]; then echo "  $f"; fi
   done
+  if grep -qs "menuentry .* --id vaiop-fast" /boot/grub/grub.cfg; then
+    echo "GRUB: the VAIO entry without initramfs is there"
+    case "$(grub-editenv "$GRUBENV" list 2>/dev/null | sed -n 's/^vaiop_fast_tries=//p')" in
+      2) echo "  left out: it failed to start twice ('vaiop-tuning apply' brings it back)" ;;
+    esac
+  else
+    echo "GRUB: no VAIO entry without initramfs"
+  fi
+  if grep -qw vaiop.fast /proc/cmdline; then echo "  this start: from it"; fi
   for d in /sys/block/sd*; do
     [ -e "$d" ] || continue
     m=$(cat "$d/device/model" 2>/dev/null | sed 's/ *$//')

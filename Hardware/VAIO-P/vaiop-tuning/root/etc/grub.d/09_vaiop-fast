@@ -1,0 +1,55 @@
+#!/bin/sh
+# 09_vaiop-fast (vaiop-tuning): GRUB's first entry on a VAIO type P, the
+# newest VAIO kernel (linux-image-vaiop) started without initramfs.  The
+# kernel has the disk (PATA) and ext4 built in and finds the root partition
+# by its PARTUUID; the boot takes 2 to 3 seconds less than with the
+# initramfs.
+#
+# Only once "vaiop-tuning apply" found a GMA500, with a vaiop kernel in
+# /boot, and with / on ext4 on a plain disk partition (/dev/sdX: no LVM,
+# encryption or RAID, which need the initramfs).  Debian's entries follow
+# (10_linux, the same kernel with its initramfs).
+#
+# When the entry fails to start twice in a row (the kernel panics and
+# restarts after 10 s: panic=10), GRUB leaves it out and the next entry
+# starts.  vaiop-fast-ok.service counts a start that reached the system;
+# "vaiop-tuning apply" brings the entry back after it was left out.
+set -e
+
+[ -x /usr/sbin/vaiop-tuning ] && [ -f /var/lib/vaiop-tuning/applied ] || exit 0
+
+prefix=/usr
+exec_prefix=/usr
+datarootdir=/usr/share
+. /usr/share/grub/grub-mkconfig_lib
+
+k=$(ls /boot/vmlinuz-*-vaiop 2>/dev/null | sed 's|^/boot/vmlinuz-||' | sort -V | tail -1)
+[ -n "$k" ] || exit 0
+# (GRUB_FS says ext2 for ext2, 3 and 4: the type the kernel mounts)
+[ "$(findmnt -n -o FSTYPE /)" = ext4 ] || exit 0
+case "$GRUB_DEVICE" in /dev/sd[a-z][0-9]*) ;; *) exit 0 ;; esac
+[ -n "$GRUB_DEVICE_PARTUUID" ] || exit 0
+
+echo "Found VAIO type P kernel (no initramfs): /boot/vmlinuz-$k" >&2
+# The kernel command line of the Debian entries, and what the start
+# without initramfs wants (each word once)
+args="root=PARTUUID=$GRUB_DEVICE_PARTUUID rootfstype=ext4 ro"
+for w in $GRUB_CMDLINE_LINUX $GRUB_CMDLINE_LINUX_DEFAULT \
+         loglevel=3 nowatchdog nmi_watchdog=0 panic=10 vt.global_cursor_default=0 vaiop.fast; do
+  case " $args " in *" $w "*) ;; *) args="$args $w" ;; esac
+done
+kpath=$(make_system_path_relative_to_its_root "/boot/vmlinuz-$k")
+
+cat <<EOT
+if [ "\${vaiop_fast_tries}" != "2" ]; then
+menuentry 'Debian GNU/Linux (VAIO type P, $k)' --id vaiop-fast {
+	if [ "\${vaiop_fast_tries}" = "1" ]; then set vaiop_fast_tries=2; else set vaiop_fast_tries=1; fi
+	save_env vaiop_fast_tries
+	set gfxpayload=keep
+EOT
+prepare_grub_to_access_device "$GRUB_DEVICE_BOOT" | sed 's/^/\t/'
+cat <<EOT
+	linux $kpath $args
+}
+fi
+EOT

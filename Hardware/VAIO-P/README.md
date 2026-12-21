@@ -50,6 +50,27 @@ GMA500（PCI 8086:8108 / 8109）があるときだけ、インストール時に
   （GMA500 では OpenGL は使えず、GLX を読むだけで 100 MB 以上のライブラリを
   読み込んでいました）
 - 画面のドライバ（gma500_gfx）を起動の早い段階で読み込み、ログイン画面を早く出す
+- GRUB の最初の項目を、専用カーネルを initramfs なしで起動するものにする
+  （`/etc/grub.d/09_vaiop-fast`。ルートのパーティションを PARTUUID で探します）。
+  / が普通のパーティション（`/dev/sdX`）の ext4 のときだけで、LVM や暗号化
+  では作りません。続けて 2 回起動できなかったとき（カーネルが止まると
+  `panic=10` で 10 秒後に再起動します）は、GRUB がこの項目を外し、次の
+  Debian の項目（同じカーネルを initramfs で）が起動します。うまく起動すると
+  `vaiop-fast-ok.service` が数えなおします。外れた項目は
+  `sudo vaiop-tuning apply` で戻ります
 
 また SanDisk pSSD-P2 の書き込みキャッシュを切ります（有効だと書いたはずの
 データが失われることがあります）。
+
+## VAIO 用のインストーラ ISO
+
+i386 の ISO に、専用カーネルと vaiop-tuning を加えたものです。
+
+```
+ISO_VARIANT=vaiop Packaging/iso/build-iso.sh bookworm DEB_DIR [OUTPUT_DIR]
+```
+
+`DEB_DIR` には、ふだんの i386 のパッケージに加えて、`kernel/build.sh` と
+`vaiop-tuning/build.sh` が作った `.deb` を置きます。できるのは
+`nextspace-j-DATE-i386-vaiop.iso` です。Debian の 686 カーネルも入るので、
+専用カーネルで起動できないときはそちらで起動できます。
