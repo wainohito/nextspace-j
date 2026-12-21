@@ -2,29 +2,40 @@
 # LogoutHook (~/Library/Preferences/.NextSpace/Login): stop tray programs and
 # dockapps so they don't survive on the login screen and get re-managed at
 # next login.
+#
+# Each pkill reads all of /proc (about 70 ms on a VAIO type P), so the
+# dockapps are found in one list of the user's processes rather than with
+# one pkill each (with 46 dockapps, 2 x 46 calls took 7 s), and the wait for
+# what was asked to end stops as soon as it is gone.
+uid=$(id -u)
 pkill -x wmsystemtray
 pkill -x pasystray
-pkill -u "$(id -u)" -x nextspace-tray
+pkill -u "$uid" -x nextspace-tray
 # (the Python trays of NEXTSPACE-J 20261219 and older)
-pkill -u "$(id -u)" -f '^/usr/bin/python3 -I /usr/NextSpace/bin/nextspace-network-tray'
-pkill -u "$(id -u)" -f '^/usr/bin/python3 -I /usr/NextSpace/bin/nextspace-bluetooth tray'
-pkill -u "$(id -u)" -f '^/usr/bin/python3 -I /usr/NextSpace/bin/nextspace-sound-output (tray|watch)'
+pkill -u "$uid" -f '^/usr/bin/python3 -I /usr/NextSpace/bin/nextspace-(network-tray|bluetooth tray|sound-output (tray|watch))'
 # Dockapps of /Applications/Dockapps: each wrapper names its program in
 # Resources/dockapp.  (The Dock autolaunches the program itself, not the
-# wrapper, so the processes are found by name.)
-dockapps=""
-for f in /Applications/Dockapps/*.app/Resources/dockapp; do
-  [ -f "$f" ] && dockapps="$dockapps $(head -1 "$f" | cut -c1-15)"
-done
-for p in $dockapps; do pkill -u "$(id -u)" -x "$p"; done
+# wrapper, so the processes are found by name: the first 15 characters, as
+# the kernel keeps them and ps shows them.)
+dockapps=$(for f in /Applications/Dockapps/*.app/Resources/dockapp; do
+             [ -f "$f" ] && head -n 1 "$f"
+           done | cut -c1-15 | sort -u)
+# The user's processes named in $dockapps: their PIDs
+dockapp_pids() {
+  [ -n "$dockapps" ] || return 0
+  ps -u "$uid" -o pid=,comm= | awk -v names="$dockapps" '
+    BEGIN { n = split(names, a, "\n"); for (i = 1; i <= n; i++) want[a[i]] = 1 }
+    { pid = $1; sub(/^ *[0-9]+ /, ""); if ($0 in want) print pid }'
+}
+dockapp_pids | xargs -r kill 2>/dev/null
 # WhiteGate's desktop parts (its question agent and windows, Qt): started
 # by nextspace-autostart, they would outlive the session
-pkill -u "$(id -u)" -x whitegate
+pkill -u "$uid" -x whitegate
 # GNUstep applications still running after Workspace has quit (WhiteGate.app,
 # autolaunched by the Dock, stayed on the screen and the login window did not
 # show): asked to end, killed below if they are still there
 apps='^(/Applications|/usr/NextSpace/Apps|/Library/Applications|'"$HOME"'/Applications)/[^ ]*\.app/'
-pkill -u "$(id -u)" -f "$apps"
+pkill -u "$uid" -f "$apps"
 # Input method: NBInputMethod's engine servers (they save Mozc's learning
 # on SIGTERM), or fcitx5; started by the session (SessionScript).
 for s in "$HOME/Library/NBIME/bin/nbime-start.sh" /usr/lib/nbime/bin/nbime-start.sh; do
@@ -32,12 +43,28 @@ for s in "$HOME/Library/NBIME/bin/nbime-start.sh" /usr/lib/nbime/bin/nbime-start
 done
 # mozc_server ignores SIGTERM (systemd then waited for the stop timeout at
 # every shutdown), so it is killed; Mozc saves its learning data regularly.
-# fcitx5 of Debian 12 can also stay after SIGTERM: killed too if still there.
-pkill -x fcitx5
-sleep 2
-pkill -KILL -x mozc_server
-pkill -KILL -x fcitx5
-pkill -KILL -u "$(id -u)" -f "$apps"
+# fcitx5 of Debian 12 stays after SIGTERM (it did at every logout on a VAIO
+# type P): killed at once, not waited for.
+pkill -KILL -x 'mozc_server|fcitx5'
+# Up to 2 s for what was asked to end, no longer than needed.  One ps a round (each pgrep would read all of /proc
+# again); what is still there when the time is up is logged and killed.
+left() {
+  ps -u "$uid" -o pid=,comm=,args= | awk -v names="$dockapps" -v apps="$apps" '
+    BEGIN { n = split(names, a, "\n"); for (i = 1; i <= n; i++) want[a[i]] = 1 }
+    { pid = $1; comm = $2; args = $0; sub(/^ *[0-9]+ +[^ ]+ +/, "", args)
+      if ((comm in want) || args ~ apps) print comm }'
+}
+end=$(($(date +%s%N) / 1000000 + 2000))
+while :; do
+  rest=$(left)
+  [ -z "$rest" ] && break
+  if [ $(($(date +%s%N) / 1000000)) -ge $end ]; then
+    logger -t nextspace-logout "still running after 2 s, killed:" $rest
+    break
+  fi
+  sleep 0.1
+done
+pkill -KILL -u "$uid" -f "$apps"
 # Some dockapps ignore SIGTERM (wmbluecpu)
-for p in $dockapps; do pkill -KILL -u "$(id -u)" -x "$p"; done
+dockapp_pids | xargs -r kill -KILL 2>/dev/null
 exit 0

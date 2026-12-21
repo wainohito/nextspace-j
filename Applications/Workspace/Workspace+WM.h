@@ -33,7 +33,8 @@ extern CFRunLoopRef wm_runloop;
 
 typedef enum WorkspaceExitCode {
   WSLogoutOnQuit = 0,     // normal application quit
-  WSPowerOffOnQuit = 129  // ShutdownExitCode in Login/Controller.h
+  WSPowerOffOnQuit = 129, // ShutdownExitCode in Login/Controller.h
+  WSRebootOnQuit = 130    // RebootExitCode in Login/Controller.h
 } WorkspaceExitCode;
 extern WorkspaceExitCode ws_quit_code;
 

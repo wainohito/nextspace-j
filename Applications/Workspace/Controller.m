@@ -888,6 +888,9 @@ static NSString *installedNextSpaceVersion(void)
 
   // NEXTSPACE-J System Update: Info menu item, updates badge
   [self setupSystemUpdate];
+
+  // NEXTSPACE-J: Restart... after Log Out
+  [self setupRestartMenuItem];
 }
 
 - (void)activateApplication:(NSNotification *)aNotification
@@ -908,6 +911,64 @@ static NSString *installedNextSpaceVersion(void)
 // some removable media won't unmount/eject (optional: think).
 #define LogOut NSAlertDefaultReturn
 #define PowerOff NSAlertAlternateReturn
+
+// NEXTSPACE-J: Restart... and Power Off... in the main menu, after Log Out.
+// Asked here, then Workspace quits like for Log Out and tells Login with its
+// exit code to restart or power off, without showing the login window
+// again first.
+static WorkspaceExitCode requestedQuitCode = WSLogoutOnQuit;  // none: ask
+
+- (void)setupRestartMenuItem
+{
+  NSMenu *menu = [NSApp mainMenu];
+  NSInteger i = -1;
+
+  for (NSInteger k = 0; k < [menu numberOfItems]; k++) {
+    if (sel_isEqual([[menu itemAtIndex:k] action], @selector(terminate:))) {
+      i = k;
+      break;
+    }
+  }
+  if (i < 0) {
+    return;
+  }
+
+  NSMenuItem *item = [[[NSMenuItem alloc] initWithTitle:_(@"Restart...")
+                                                 action:@selector(restartComputer:)
+                                          keyEquivalent:@""] autorelease];
+  [item setTarget:self];
+  [menu insertItem:item atIndex:i + 1];
+  item = [[[NSMenuItem alloc] initWithTitle:_(@"Power Off...")
+                                     action:@selector(powerOffComputer:)
+                              keyEquivalent:@""] autorelease];
+  [item setTarget:self];
+  [menu insertItem:item atIndex:i + 2];
+}
+
+- (void)_quitWithCode:(WorkspaceExitCode)code
+{
+  requestedQuitCode = code;
+  [NSApp terminate:self];
+  // Still here: quitting was cancelled (an application refused)
+  requestedQuitCode = WSLogoutOnQuit;
+}
+
+- (void)restartComputer:(id)sender
+{
+  if (NXTRunAlertPanel(_(@"Restart"), _(@"Do you really want to restart the computer?"),
+                       _(@"Restart"), _(@"Cancel"), nil) == NSAlertDefaultReturn) {
+    [self _quitWithCode:WSRebootOnQuit];
+  }
+}
+
+- (void)powerOffComputer:(id)sender
+{
+  if (NXTRunAlertPanel(_(@"Power Off"), _(@"Do you really want to turn off the computer?"),
+                       _(@"Power off"), _(@"Cancel"), nil) == NSAlertDefaultReturn) {
+    [self _quitWithCode:WSPowerOffOnQuit];
+  }
+}
+
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender
 {
   NSApplicationTerminateReply terminateReply;
@@ -915,8 +976,14 @@ static NSString *installedNextSpaceVersion(void)
 
   wDefaultScreen()->flags.ignore_focus_events = 1;
 
-  switch (NXTRunAlertPanel(_(@"Log Out"), _(@"Do you really want to log out?"), _(@"Log out"),
+  switch (requestedQuitCode != WSLogoutOnQuit ? requestedQuitCode :
+          NXTRunAlertPanel(_(@"Log Out"), _(@"Do you really want to log out?"), _(@"Log out"),
                            _(@"Power off"), _(@"Cancel"))) {
+    case WSRebootOnQuit:    // Restart... (already asked)
+    case WSPowerOffOnQuit:  // Power Off... (already asked)
+        terminateReply = NSTerminateNow;
+        ws_quit_code = requestedQuitCode;
+      break;
     case LogOut:
         terminateReply = NSTerminateNow;
         ws_quit_code = WSLogoutOnQuit;
@@ -931,7 +998,8 @@ static NSString *installedNextSpaceVersion(void)
   }
 
   if (terminateReply == NSTerminateNow) {
-    terminateMode = (ws_quit_code == WSPowerOffOnQuit) ? @"Power Off" : @"Log Out";
+    terminateMode = (ws_quit_code == WSPowerOffOnQuit) ? @"Power Off" :
+                    (ws_quit_code == WSRebootOnQuit) ? @"Restart" : @"Log Out";
 
     // NSDebugLLog(@"Controller", @"Controller: sending NSWorkspaceWillPowerOffNotification");
     // Give a chance to apps to ask for more time before quit
