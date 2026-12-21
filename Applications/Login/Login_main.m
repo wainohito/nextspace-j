@@ -69,8 +69,34 @@ void plymouthQuit(BOOL withTransition)
     system("/usr/bin/plymouth quit");
 }
 
+// NEXTSPACE-J: not with the boot screen (nextspace-j-bootsplash: "bootsplash"
+// on the kernel command line draws "Shutting down...") nor with plymouth
+// turned off (plymouth.enable=0): plymouthd started here then wrote the
+// shutdown's messages over the screen, in text.
+static BOOL plymouthWanted(void)
+{
+  char line[4096] = "";
+  FILE *f = fopen("/proc/cmdline", "r");
+
+  if (f) {
+    if (!fgets(line, sizeof line, f)) {
+      line[0] = 0;
+    }
+    fclose(f);
+  }
+  for (char *w = strtok(line, " \n"); w; w = strtok(NULL, " \n")) {
+    if (strcmp(w, "bootsplash") == 0 || strcmp(w, "plymouth.enable=0") == 0) {
+      return NO;
+    }
+  }
+  return YES;
+}
+
 void plymouthStart(int mode)
 {
+  if (plymouthWanted() == NO) {
+    return;
+  }
   system("/usr/sbin/plymouthd");
   if (isPlymouthRunning() == YES) {
     system("/usr/bin/plymouth show-splash");
