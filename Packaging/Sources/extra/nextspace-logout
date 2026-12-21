@@ -43,27 +43,35 @@ for s in "$HOME/Library/NBIME/bin/nbime-start.sh" /usr/lib/nbime/bin/nbime-start
 done
 # mozc_server ignores SIGTERM (systemd then waited for the stop timeout at
 # every shutdown), so it is killed; Mozc saves its learning data regularly.
-# fcitx5 of Debian 12 stays after SIGTERM (it did at every logout on a VAIO
-# type P): killed at once, not waited for.
-pkill -KILL -x 'mozc_server|fcitx5'
-# Up to 2 s for what was asked to end, no longer than needed.  One ps a round (each pgrep would read all of /proc
-# again); what is still there when the time is up is logged and killed.
+pkill -KILL -u "$uid" -x mozc_server
+# fcitx5 is asked to end (it saves its settings and dictionaries then) but
+# waited for 0.5 s only: that of Debian 12 stays after SIGTERM (it did at
+# every logout on a VAIO type P), and is killed.
+pkill -u "$uid" -x fcitx5
+# Up to 2 s for what was asked to end (fcitx5: 0.5 s), no longer than
+# needed.  One ps a round (each pgrep would read all of /proc again); what
+# is still there when the time is up is logged and killed.
 left() {
-  ps -u "$uid" -o pid=,comm=,args= | awk -v names="$dockapps" -v apps="$apps" '
+  ps -u "$uid" -o pid=,comm=,args= | awk -v names="$dockapps" -v apps="$apps" -v im="$1" '
     BEGIN { n = split(names, a, "\n"); for (i = 1; i <= n; i++) want[a[i]] = 1 }
     { pid = $1; comm = $2; args = $0; sub(/^ *[0-9]+ +[^ ]+ +/, "", args)
-      if ((comm in want) || args ~ apps) print comm }'
+      if ((comm in want) || args ~ apps || (im && comm == "fcitx5")) print comm }'
 }
-end=$(($(date +%s%N) / 1000000 + 2000))
+now() { echo $(($(date +%s%N) / 1000000)); }
+start=$(now)
 while :; do
-  rest=$(left)
+  t=$(($(now) - start))
+  rest=$(left $([ $t -lt 500 ] && echo 1))
   [ -z "$rest" ] && break
-  if [ $(($(date +%s%N) / 1000000)) -ge $end ]; then
+  if [ $t -ge 2000 ]; then
     logger -t nextspace-logout "still running after 2 s, killed:" $rest
     break
   fi
   sleep 0.1
 done
+pgrep -u "$uid" -x fcitx5 >/dev/null &&
+  logger -t nextspace-logout "fcitx5 still running after 0.5 s, killed" &&
+  pkill -KILL -u "$uid" -x fcitx5
 pkill -KILL -u "$uid" -f "$apps"
 # Some dockapps ignore SIGTERM (wmbluecpu)
 dockapp_pids | xargs -r kill -KILL 2>/dev/null

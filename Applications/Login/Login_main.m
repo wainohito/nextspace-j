@@ -279,7 +279,8 @@ OSEDefaults *getDefaults(NSString *appPath)
   return systemDefaults;
 }
 
-// NEXTSPACE-J: whether a process of this name (its comm) runs.
+// NEXTSPACE-J: whether a process of this name (its comm) runs as this
+// user (Login: root).  Those of the people logged in do not count.
 BOOL isProgramRunning(const char *name)
 {
   DIR *proc = opendir("/proc");
@@ -294,6 +295,12 @@ BOOL isProgramRunning(const char *name)
     FILE *f;
 
     if (e->d_name[0] < '1' || e->d_name[0] > '9') {
+      continue;
+    }
+    struct stat st;
+
+    snprintf(path, sizeof(path), "/proc/%s", e->d_name);
+    if (stat(path, &st) != 0 || st.st_uid != getuid()) {
       continue;
     }
     snprintf(path, sizeof(path), "/proc/%s/comm", e->d_name);
