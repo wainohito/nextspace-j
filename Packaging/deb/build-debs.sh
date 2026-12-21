@@ -618,6 +618,8 @@ if [ "$1" = remove ]; then
   bootsplash-grub remove || true
 fi
 EOF
+# The initramfs again: its hook keeps fsck's report off the screen
+echo "activate-noawait update-initramfs" > "$STAGE/nextspace-j-bootsplash.debian/triggers"
 cat > "$STAGE/nextspace-j-bootsplash.debian/postrm" <<'EOF'
 #!/bin/sh
 set -e

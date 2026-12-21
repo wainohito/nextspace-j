@@ -11,6 +11,7 @@ bootsplash: bootsplash.c
 install: bootsplash
 	install -D -m 755 bootsplash $(DESTDIR)/usr/sbin/bootsplash
 	install -D -m 755 bootsplash-grub $(DESTDIR)/usr/sbin/bootsplash-grub
+	install -D -m 755 initramfs-hook $(DESTDIR)/usr/share/initramfs-tools/hooks/nextspace-j-bootsplash
 	install -d $(DESTDIR)$(SHARE)
 	install -m 644 data/panel-loading.ppm data/panel-progress.ppm \
 	        data/panel-testing.ppm data/panel-shutdown.ppm data/bar.txt $(DESTDIR)$(SHARE)/

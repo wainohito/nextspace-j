@@ -1,0 +1,27 @@
+#!/bin/sh
+# nextspace-j-bootsplash, initramfs-tools hook: the report of the file
+# system check ("/dev/sda1: clean, 1234/5678 files, ...") is printed by
+# logsave even with "quiet", and a kernel that shows the console at once
+# (Debian's) shows it between the boot screens.  With "bootsplash" on the
+# kernel command line, logsave writes it only to its log
+# (/run/initramfs/fsck.log).  A check that fails still stops the start
+# with the initramfs's message and its shell.
+PREREQ="fsck"
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs) prereqs; exit 0 ;; esac
+
+for l in "$DESTDIR/usr/sbin/logsave" "$DESTDIR/sbin/logsave"; do
+  [ -f "$l" ] && [ ! -L "$l" ] || continue
+  real="${l#"$DESTDIR"}.real"
+  mv "$l" "$DESTDIR$real"
+  cat > "$l" <<EOT
+#!/bin/sh
+case " \$(cat /proc/cmdline 2>/dev/null) " in
+  *" bootsplash "*) exec $real "\$@" > /dev/null ;;
+esac
+exec $real "\$@"
+EOT
+  chmod 755 "$l"
+  break
+done
+exit 0

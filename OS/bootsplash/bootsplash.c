@@ -25,6 +25,7 @@
  * firmware framebuffer (efifb, simpledrm) gives way to the real driver, the
  * picture is drawn again on the new /dev/fb0. */
 #define _GNU_SOURCE
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/fb.h>
@@ -172,6 +173,38 @@ static void fb_close(void) {
 }
 
 /* Maps /dev/fb0; 0 when it can be drawn on. */
+/* The size of the picture on the screen: the preferred mode of the first
+ * connected display, the built-in one first (as bootsplash-grub).  A DRM
+ * driver's framebuffer can be larger than that: i915's keeps the size of
+ * the firmware's (2560x1600 on a MacBook whose panel is 2304x1440) and the
+ * screen shows its top left corner. */
+static int screen_mode(int *w, int *h) {
+	static const char *const first[] = { "-eDP-", "-LVDS-", "-DSI-", "-" };
+	for (size_t k = 0; k < sizeof first / sizeof *first; k++) {
+		DIR *d = opendir("/sys/class/drm");
+		struct dirent *e;
+		if (!d) return -1;
+		while ((e = readdir(d)) != NULL) {
+			char path[300], line[64] = "";
+			if (strncmp(e->d_name, "card", 4) != 0 || !strstr(e->d_name, first[k])) continue;
+			snprintf(path, sizeof path, "/sys/class/drm/%.200s/status", e->d_name);
+			FILE *f = fopen(path, "re");
+			if (!f) continue;
+			int on = fgets(line, sizeof line, f) && strcmp(line, "connected\n") == 0;
+			fclose(f);
+			if (!on) continue;
+			snprintf(path, sizeof path, "/sys/class/drm/%.200s/modes", e->d_name);
+			f = fopen(path, "re");
+			if (!f) continue;
+			int ok = fgets(line, sizeof line, f) && sscanf(line, "%dx%d", w, h) == 2 && *w > 0 && *h > 0;
+			fclose(f);
+			if (ok) { closedir(d); return 0; }
+		}
+		closedir(d);
+	}
+	return -1;
+}
+
 static int fb_open(void) {
 	struct fb_var_screeninfo v;
 	struct fb_fix_screeninfo fx;
@@ -198,6 +231,12 @@ static int fb_open(void) {
 	close(fd);
 	if (fbmap == MAP_FAILED) { fbmap = NULL; return -1; }
 	fb = fbmap + (size_t)v.yoffset * stride + (size_t)v.xoffset * (bpp / 8);
+	/* only the part the screen shows (screen_mode) */
+	int sw, sh;
+	if (screen_mode(&sw, &sh) == 0 && sw <= fbw && sh <= fbh) {
+		fbw = sw;
+		fbh = sh;
+	}
 	scale = fbh >= 2000 ? fbh / 1000 : 1;
 	read_fbname(fbname, sizeof fbname);
 	return 0;
@@ -357,12 +396,47 @@ static int test_main(int argc, char **argv) {
 	return fclose(o) == 0 ? 0 : 1;
 }
 
+/* The X servers (Xorg) still running: their number; sig sent to each
+ * when not 0. */
+static int x_servers(int sig) {
+	DIR *d = opendir("/proc");
+	struct dirent *e;
+	int n = 0;
+	if (!d) return 0;
+	while ((e = readdir(d)) != NULL) {
+		char path[64], comm[32] = "";
+		if (e->d_name[0] < '1' || e->d_name[0] > '9') continue;
+		snprintf(path, sizeof path, "/proc/%.20s/comm", e->d_name);
+		FILE *f = fopen(path, "re");
+		if (!f) continue;
+		if (fgets(comm, sizeof comm, f) && strcmp(comm, "Xorg\n") == 0) {
+			n++;
+			if (sig) kill((pid_t)atoi(e->d_name), sig);
+		}
+		fclose(f);
+	}
+	closedir(d);
+	return n;
+}
+
+static void x_servers_wait(int tenths) {
+	for (int i = 0; i < tenths * 2 && x_servers(0) > 0; i++)
+		usleep(50000);
+}
+
 /* bootsplash shutdown: "Shutting down..." (bootsplash-shutdown.service,
  * when the login window has stopped): the screen would else show again
- * what the framebuffer had last, the boot screen with its full bar. */
+ * what the framebuffer had last, the boot screen with its full bar.
+ * The X server outlives the login window (KillMode=process) until the
+ * last SIGTERM of the shutdown, when it gives the console back in text
+ * mode, over the picture: with the login window gone nothing draws on it,
+ * so it is stopped first. */
 static int shutdown_main(void) {
 	Pic sd = { 0 };
 	if (load_ppm(SHARE "/panel-shutdown.ppm", &sd) != 0) return 1;
+	x_servers_wait(5);                       /* it may be ending already */
+	if (x_servers(SIGTERM) > 0) x_servers_wait(30);
+	if (x_servers(SIGKILL) > 0) x_servers_wait(10);
 	for (int i = 0; i < 50 && fb_open() != 0; i++)
 		usleep(20000);   /* the X server may still be giving it back */
 	if (!fb) return 0;

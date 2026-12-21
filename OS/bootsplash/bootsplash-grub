@@ -50,9 +50,12 @@ setup)
   # plymouth starts even without "splash" (in text) and the boot screen
   # keeps away from it: off, unless a disk is encrypted (it asks for the
   # passphrase then).
-  cmdline=bootsplash
+  # loglevel=3: the kernel's error messages (shown with quiet) stay off
+  # the screen, in the journal; a kernel that shows the console at once
+  # (no deferred take-over: Debian's) would show them between the screens
+  cmdline="bootsplash loglevel=3"
   if [ -e /usr/sbin/plymouthd ] && ! grep -qsv '^[[:space:]]*\(#\|$\)' /etc/crypttab; then
-    cmdline="bootsplash plymouth.enable=0"
+    cmdline="$cmdline plymouth.enable=0"
   fi
   /usr/sbin/bootsplash grub-image "$size" "$IMG.new"
   mv "$IMG.new" "$IMG"

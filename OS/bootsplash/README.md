@@ -14,6 +14,12 @@ NeXT のコンピュータの起動のように、3 段階の画面を出す起�
 伸び、ログイン画面 (`loginwindow.service` の `ExecStartPre`) で満タンになって
 終わります。その絵は X サーバーがそのまま引き継ぎます。
 
+- initramfs のファイルシステムの検査の報告 (`/dev/sda1: clean, ...`) は、
+  quiet でも画面に出ます。initramfs のフック
+  (`/usr/share/initramfs-tools/hooks/nextspace-j-bootsplash`) が、`bootsplash`
+  があるときは `/run/initramfs/fsck.log` にだけ書くようにします。
+- `bootsplash-grub` は `loglevel=3` も加えます (quiet でも出るカーネルのエラーの
+  メッセージを画面に出さず、ジャーナルにだけ残します)。
 - カーネルのコマンドラインに `bootsplash` があるときだけ動きます
   （`splash` ではありません。`splash` は plymouth を動かします）。plymouth が
   動いているときは動きません。plymouth が入っていると、`bootsplash-grub` は
