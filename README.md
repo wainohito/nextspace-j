@@ -40,6 +40,13 @@
 - **システム更新**: Workspace の「情報」→「システム更新...」で、NEXTSPACE-J だけ、
   または Debian も含めてすべてを、パスワードなしで更新できます (sudo グループの
   ユーザー)。更新があると、Dock の一番上 (Workspace のアイコン) に赤い数字が出ます。
+- **使っているアプリを優先**: アクティブなウインドウのアプリ (子プロセスも) の
+  優先度を上げ、裏で動くサービスの優先度を下げます (`nextspace-focusboost`)。
+  メモリの回収には MGLRU を使います。
+- **遅いマシン向けの設定** (`nextspace-lowspec`): メモリが 3.5 GB 未満のマシンでは
+  自動で有効になります。圧縮メモリのスワップ (zram)、Firefox と Chromium の軽量設定、
+  起動時にネットワークを待たない、などです。`sudo nextspace-lowspec on` / `off` で
+  切り替え、`nextspace-lowspec status` で状態を見られます。
 - **WhiteGate**: パーソナルファイアウォール [WhiteGate](https://github.com/wainohito/whitegate)
   を入れてあります。Dock の盾 (WG stat) で保護の状態を見て、モードの切り替えや
   接続の一覧を開けます。

@@ -1,0 +1,2 @@
+# NEXTSPACE-J: the CPU's speed follows the power source (nextspace-lowspec on)
+SUBSYSTEM=="power_supply", ACTION=="change", RUN+="/usr/NextSpace/bin/nextspace-lowspec cpu-power"

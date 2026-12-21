@@ -144,6 +144,13 @@ PY
   # previous one back when it goes): one process, one per display
   /usr/NextSpace/bin/nextspace-tray &
 
+  # The application with the active window gets the CPU first (its
+  # processes; the previous one goes back): one per display.  Not when
+  # ~/.local/state/nextspace/no-focusboost exists.
+  if [ ! -e "$state/no-focusboost" ] && [ -x "$here/nextspace-focusboost" ]; then
+    pgrep -u "$(id -u)" -f nextspace-focusboost >/dev/null || "$here/nextspace-focusboost" &
+  fi
+
   # WhiteGate: the first login after installing it opens its window once
   if [ -x /usr/bin/whitegate ]; then
     sleep 2

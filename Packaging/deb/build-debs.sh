@@ -274,6 +274,32 @@ make -s -C "$EXTRA_DIR/tray" clean
 make -s -C "$EXTRA_DIR/tray" CFLAGS="-O2 -g0" || die "nextspace-tray failed"
 install -D -m 755 "$EXTRA_DIR/tray/nextspace-tray" "$B/nextspace-tray"
 make -s -C "$EXTRA_DIR/tray" clean
+# The application in use gets the CPU first (nextspace-focusboost, started
+# by nextspace-autostart; the postinst gives it CAP_SYS_NICE)
+pkg-config --exists xres || sudo apt-get install -y -q libxres-dev >/dev/null ||
+  die "nextspace-focusboost: libxres-dev"
+make -s -C "$EXTRA_DIR/focusboost" clean
+make -s -C "$EXTRA_DIR/focusboost" CFLAGS="-O2 -g0" || die "nextspace-focusboost failed"
+install -D -m 755 "$EXTRA_DIR/focusboost/nextspace-focusboost" "$B/nextspace-focusboost"
+make -s -C "$EXTRA_DIR/focusboost" clean
+# Settings for slow, low-memory machines (nextspace-lowspec: on by itself
+# below 3.5 GB of RAM) and the ones for every machine (see the files)
+L="$EXTRA_DIR/lowspec"
+install -D -m 755 "$L/nextspace-lowspec" "$B/nextspace-lowspec"
+for f in sysctl-lowspec.conf firefox-lowspec.js chromium-lowspec journald-lowspec.conf \
+         90-nextspace-j-cpu-power.rules; do
+  install -D -m 644 "$L/$f" "$P/usr/share/nextspace-j/lowspec/$f"
+done
+for u in nextspace-j-zram nextspace-j-cpu-power; do
+  install -D -m 644 "$L/$u.service" "$P/usr/lib/systemd/system/$u.service"
+done
+install -D -m 644 "$L/tmpfiles-mglru.conf" "$P/usr/lib/tmpfiles.d/nextspace-j-mglru.conf"
+for u in dictd upower udisks2 avahi-daemon cron anacron lm-sensors bluetooth chrony \
+         whitegated apt-daily apt-daily-upgrade unattended-upgrades packagekit; do
+  install -D -m 644 "$L/background.conf" \
+          "$P/usr/lib/systemd/system/$u.service.d/nextspace-j-background.conf"
+done
+install -D -m 644 "$L/firefox-nextspace-j.js" "$P/etc/firefox-esr/nextspace-j.js"
 # Bluetooth (BlueZ): the commands of Preferences > Bluetooth
 install -D -m 755 "$EXTRA_DIR/nextspace-bluetooth" "$B/nextspace-bluetooth"
 # the sound output: the commands of Preferences > Sound > Advanced...
@@ -347,6 +373,19 @@ if [ "$1" = configure ]; then
   # out).  Only the files here: the switch happens at the next boot, not in
   # the middle of an upgrade that may run over this network.
   /usr/NextSpace/bin/nextspace-network-migrate >/dev/null 2>&1 || true
+  # nextspace-focusboost may give the application in use a higher priority
+  # (only the user's own processes; see its source)
+  setcap cap_sys_nice=ep /usr/NextSpace/bin/nextspace-focusboost 2>/dev/null || true
+  # The settings for slow machines: on by themselves, once, below 3.5 GB of
+  # RAM (nextspace-lowspec auto); on an upgrade, the newer files when on.
+  # The multi-generational LRU and the background services' priority
+  # (/usr/lib/tmpfiles.d, systemd drop-ins) for every machine.
+  if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload || true
+    systemd-tmpfiles --create nextspace-j-mglru.conf >/dev/null 2>&1 || true
+  fi
+  /usr/NextSpace/bin/nextspace-lowspec auto >/dev/null 2>&1 || true
+  /usr/NextSpace/bin/nextspace-lowspec refresh >/dev/null 2>&1 || true
   # NEXTSPACE profile for root (Login.app runs as root)
   [ -d /etc/skel/Library ] && mkdir -p /root/Library && cp -Rn /etc/skel/Library/. /root/Library/ || true
   [ -d /etc/skel/.config ] && cp -Rn /etc/skel/.config /root/ || true
@@ -365,6 +404,20 @@ cat > "$STAGE/nextspace-j-ja.debian/postrm" <<'EOF'
 set -e
 if [ "$1" = remove ] || [ "$1" = purge ]; then
   sed -i '/^QT_STYLE_OVERRIDE=nextspace$/d' /etc/environment 2>/dev/null || true
+  # the links of "nextspace-lowspec on" (into /usr/share/nextspace-j/lowspec)
+  for f in /etc/sysctl.d/90-nextspace-j-lowspec.conf /etc/firefox-esr/nextspace-j-lowspec.js \
+           /etc/chromium.d/nextspace-j-lowspec /etc/systemd/journald.conf.d/nextspace-j-lowspec.conf \
+           /etc/udev/rules.d/90-nextspace-j-cpu-power.rules; do
+    [ -L "$f" ] && rm -f "$f"
+  done
+  rm -f /etc/systemd/system/*.wants/nextspace-j-zram.service \
+        /etc/systemd/system/*.wants/nextspace-j-cpu-power.service
+  if [ -e /var/lib/nextspace-j/lowspec.wait-online ]; then
+    systemctl enable NetworkManager-wait-online.service >/dev/null 2>&1 || true
+  fi
+fi
+if [ "$1" = purge ]; then
+  rm -f /var/lib/nextspace-j/lowspec /var/lib/nextspace-j/lowspec.wait-online
 fi
 EOF
 
@@ -663,7 +716,7 @@ else
   JA_INPUT_DEPS="" JA_DEPS=$JAPANESE_DEPS JA_INPUT_DESC="fcitx5 + Mozc inline input"
 fi
 make_deb nextspace-j-ja \
-  "nextspace-j-core $V, python3, unattended-upgrades, ${JA_INPUT_DEPS:+$JA_INPUT_DEPS, }$( (shlib_deps "$STAGE/nextspace-j-ja"; echo $JA_DEPS $TRAY_DEPS) | deplist)" \
+  "nextspace-j-core $V, python3, unattended-upgrades, libcap2-bin, ${JA_INPUT_DEPS:+$JA_INPUT_DEPS, }$( (shlib_deps "$STAGE/nextspace-j-ja"; echo $JA_DEPS $TRAY_DEPS) | deplist)" \
   "NEXTSPACE-J Japanese environment" \
   "Session scripts and the first login settings of NEXTSPACE-J: Japanese UI and fonts, $JA_INPUT_DESC, a Qt style in NEXTSPACE's look, input mode, volume, network and Bluetooth in the Dock, NetworkManager for the network, BlueZ for Bluetooth, fontconfig fonts for NEXTSPACE, time zone changes from Preferences, automatic security updates."
 if [ -n "$WITH_NBIME" ]; then
@@ -696,7 +749,7 @@ if [ "$DEB" -ge 13 ]; then
   INSPECTAN_DESC=" and the Inspectan tamper detection"
 fi
 make_deb nextspace-j-desktop \
-  "nextspace-j $V, nextspace-j-ja $V, nextspace-j-extra $V, nextspace-j-dockapps $V, firefox-esr, chromium, whitegate (>= 0.3.0~), olaireky-nextspace$INSPECTAN_DEPS" \
+  "nextspace-j $V, nextspace-j-ja $V, nextspace-j-extra $V, nextspace-j-dockapps $V, firefox-esr, webext-ublock-origin-firefox, chromium, whitegate (>= 0.3.0~), olaireky-nextspace$INSPECTAN_DEPS" \
   "NEXTSPACE-J desktop (all packages)" \
   "Installs the whole NEXTSPACE-J desktop: NEXTSPACE with Japanese localization and input, extra applications, dockapps, Firefox and Chromium, the WhiteGate personal firewall with Olaireky (which app sent and received how much)$INSPECTAN_DESC."
 info "Done: $OUT"

@@ -1,0 +1,11 @@
+# NEXTSPACE-J: the CPU's speed by the power source (acpi-cpufreq only).
+# Enabled by "nextspace-lowspec on"; the udev rule follows the changes.
+[Unit]
+Description=NEXTSPACE-J CPU governor by power source
+
+[Service]
+Type=oneshot
+ExecStart=/usr/NextSpace/bin/nextspace-lowspec cpu-power
+
+[Install]
+WantedBy=multi-user.target

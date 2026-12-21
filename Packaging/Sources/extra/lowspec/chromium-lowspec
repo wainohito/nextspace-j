@@ -1,0 +1,7 @@
+# NEXTSPACE-J: Chromium (also WebBrowser.app) on a slow, low-memory machine.
+# Linked into /etc/chromium.d by "nextspace-lowspec on".
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --enable-low-end-device-mode"
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --renderer-process-limit=3"
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --disable-smooth-scrolling"
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --disable-quic"
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --disable-background-networking"

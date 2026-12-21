@@ -1,0 +1,16 @@
+# NEXTSPACE-J: swap in compressed RAM (lz4, 60% of the memory, used before
+# any swap on the disk).  Enabled by "nextspace-lowspec on".
+[Unit]
+Description=NEXTSPACE-J swap in compressed memory (zram)
+DefaultDependencies=no
+After=systemd-modules-load.service
+Before=swap.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/NextSpace/bin/nextspace-lowspec zram-start
+ExecStop=/usr/NextSpace/bin/nextspace-lowspec zram-stop
+
+[Install]
+WantedBy=swap.target

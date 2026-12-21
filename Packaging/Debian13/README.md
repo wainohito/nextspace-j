@@ -93,6 +93,32 @@ Inspectan も同じで、新しいリリースが出たときと、NEXTSPACE-J �
   スクロールバーの描画跡, 全画面ウインドウの上にメニューが残る, dockapp 起動時の
   Workspace クラッシュ ほか
 
+## 遅いマシン向けの設定 (パッケージ版)
+
+パッケージ (nextspace-j-ja) は、どのマシンでも次のことをします。
+
+- アクティブなウインドウのアプリと、その子プロセス (Firefox のページなど) の
+  優先度を上げます (nice -5、X サーバーも)。前のアプリは元に戻します。
+  `nextspace-focusboost` がログイン時に起動します。止めたいときは
+  `~/.local/state/nextspace/no-focusboost` を作ってください。
+- 裏で動くサービス (辞書・apt の自動更新・Bluetooth・時刻合わせなど) は
+  優先度を下げます (nice 10、ディスクは空いているときだけ)。
+- メモリの回収に MGLRU (multi-generational LRU) を使います。
+- Firefox: テレメトリなどの見えない通信を止めます。apt で入れたアドオン
+  (webext-ublock-origin-firefox など) を有効にします。
+
+メモリが 3.5 GB 未満かシングルコアのマシンでは、初めて入れたときに
+`nextspace-lowspec` の設定も有効になります。`sudo nextspace-lowspec on` / `off` で
+切り替えます (一部は再起動後に反映)。
+
+- 圧縮メモリのスワップ (zram、lz4、メモリの 60%)。ディスクのスワップより先に使います。
+- Firefox: プロセス数を減らします。描画は 30 フレームのソフトウェア描画です。
+  スムーズスクロールとアニメーションは切ります。動画は VP9/AV1 ではなく H.264 を
+  使い、自動再生はしません。キャッシュはメモリに置き、HTTP/3 は使いません。
+- Chromium (WebBrowser.app も): low-end device モード、レンダラーは 3 つまで、QUIC なし。
+- 起動時にネットワークの接続を待ちません。journal を小さくします。
+- 古い CPU (acpi-cpufreq): AC 電源では最高速度、バッテリーでは schedutil。
+
 ## フォントの追加
 
 NEXTSPACE の描画 (art バックエンド) は fontconfig ではなく `.nfont` パッケージだけを
