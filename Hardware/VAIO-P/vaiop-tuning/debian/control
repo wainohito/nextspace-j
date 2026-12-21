@@ -1,0 +1,17 @@
+Package: vaiop-tuning
+Version: @VERSION@
+Architecture: all
+Maintainer: NEXTSPACE-J <https://github.com/wainohito/nextspace-j>
+Homepage: https://github.com/wainohito/nextspace-j
+Depends: hdparm, systemd
+Section: admin
+Priority: optional
+Description: settings for the Sony VAIO type P and other GMA500 computers
+ On a computer with the Intel GMA500 (Poulsbo) display adapter (VAIO type P:
+ VGN-P and VPCP11): the X server with the modesetting driver, without
+ acceleration and without GLX (OpenGL programs do not run), and the display
+ driver loaded early so the login window comes sooner.  Nothing is changed
+ on other computers.
+ .
+ The write cache of the SanDisk pSSD-P2 is turned off: with it on, the disk
+ loses runs of written data.

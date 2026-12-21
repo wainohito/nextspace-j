@@ -1,0 +1,80 @@
+#!/bin/sh
+# vaiop-tuning apply|revert|status
+#
+# Settings for computers with the Intel GMA500 (Poulsbo, PCI 8086:8108 and
+# 8086:8109): the Sony VAIO type P (VGN-P, VPCP11) and the like.  apply
+# does nothing on other computers (unless --force); the package applies
+# them when installed and reverts them when removed.
+#
+#   - Xorg: the modesetting driver without acceleration, and no GLX (the
+#     GMA500 has no usable OpenGL; GLX loaded Mesa swrast and LLVM, 155 MB,
+#     at every start of the X server).  OpenGL programs do not run.
+#   - the display driver loaded early (vaiop-gpu-early.service).
+#
+# The SanDisk pSSD-P2's write cache is turned off by a udev rule of the
+# package, whatever the computer (60-vaiop-ssd-write-cache.rules).
+set -e
+SHARE=/usr/share/vaiop-tuning
+STATE=/var/lib/vaiop-tuning
+XCONF=/etc/X11/xorg.conf.d
+FILES="$XCONF/20-gma500.conf $XCONF/30-vaiop-noglx.conf /etc/systemd/system/vaiop-gpu-early.service"
+
+has_gma500() {
+  for d in /sys/bus/pci/devices/*; do
+    [ "$(cat "$d/vendor" 2>/dev/null)" = 0x8086 ] || continue
+    case "$(cat "$d/device" 2>/dev/null)" in 0x8108|0x8109) return 0 ;; esac
+  done
+  return 1
+}
+
+apply() {
+  if ! has_gma500 && [ "$1" != --force ]; then
+    echo "vaiop-tuning: no GMA500 here: nothing applied (--force to apply anyway)"
+    return 0
+  fi
+  mkdir -p "$XCONF" "$STATE"
+  install -m 644 "$SHARE/20-gma500.conf" "$XCONF/20-gma500.conf"
+  install -m 644 "$SHARE/30-vaiop-noglx.conf" "$XCONF/30-vaiop-noglx.conf"
+  install -m 644 "$SHARE/vaiop-gpu-early.service" /etc/systemd/system/vaiop-gpu-early.service
+  if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload
+  fi
+  systemctl enable vaiop-gpu-early.service >/dev/null 2>&1 || true
+  echo "$FILES" > "$STATE/applied"
+  echo "vaiop-tuning: applied (the X server takes it at its next start)"
+}
+
+revert() {
+  [ -f "$STATE/applied" ] || return 0
+  systemctl disable vaiop-gpu-early.service >/dev/null 2>&1 || true
+  for f in $(cat "$STATE/applied"); do
+    rm -f "$f"
+  done
+  rm -f "$STATE/applied"
+  if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload
+  fi
+  echo "vaiop-tuning: reverted"
+}
+
+status() {
+  if has_gma500; then echo "GMA500: yes"; else echo "GMA500: no"; fi
+  if [ -f "$STATE/applied" ]; then echo "applied: yes"; else echo "applied: no"; fi
+  for f in $FILES; do
+    if [ -e "$f" ]; then echo "  $f"; fi
+  done
+  for d in /sys/block/sd*; do
+    [ -e "$d" ] || continue
+    m=$(cat "$d/device/model" 2>/dev/null | sed 's/ *$//')
+    case "$m" in "SanDisk pSSD-P2"*)
+      echo "write cache of /dev/${d##*/} ($m): $(hdparm -W "/dev/${d##*/}" 2>/dev/null | sed -n 's/.*= *//p')" ;;
+    esac
+  done
+}
+
+case "$1" in
+  apply) apply "$2" ;;
+  revert) revert ;;
+  status|"") status ;;
+  *) echo "usage: vaiop-tuning apply [--force]|revert|status" >&2; exit 2 ;;
+esac

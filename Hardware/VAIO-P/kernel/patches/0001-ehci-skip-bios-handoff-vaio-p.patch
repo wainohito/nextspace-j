@@ -1,0 +1,28 @@
+--- a/drivers/usb/host/pci-quirks.c
++++ b/drivers/usb/host/pci-quirks.c
+@@ -847,6 +847,14 @@ static const struct dmi_system_id ehci_dmi_nohandoff_table[] = {
+ 			DMI_MATCH(DMI_BIOS_VERSION, "6.00"),
+ 		},
+ 	},
++	{
++		/* Sony VAIO type P (VPCP11): the handoff always times out
++		 * (~2s at boot); the controller is taken over anyway. */
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Sony Corporation"),
++			DMI_MATCH(DMI_PRODUCT_NAME, "VPCP11"),
++		},
++	},
+ 	{ }
+ };
+ 
+@@ -862,8 +870,8 @@ static void ehci_bios_handoff(struct pci_dev *pdev,
+ 	 *
+ 	 * The HASEE E200 hangs when the semaphore is set (bugzilla #77021).
+ 	 */
+-	if (pdev->vendor == 0x8086 && (pdev->device == 0x283a ||
+-			pdev->device == 0x27cc)) {
++	if (pdev->vendor == 0x8086 && (pdev->device == 0x283a ||
++			pdev->device == 0x27cc || pdev->device == 0x8117)) {
+ 		if (dmi_check_system(ehci_dmi_nohandoff_table))
+ 			try_handoff = 0;
+ 	}

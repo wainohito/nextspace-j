@@ -1,0 +1,13 @@
+[Unit]
+Description=vaiop: load the GMA500 display driver early
+# Nothing waits for this; it only starts gma500_gfx before udev gets to it,
+# so the login window (waiting for the display driver) does not have to.
+DefaultDependencies=no
+After=systemd-udevd.service
+
+[Service]
+Type=oneshot
+ExecStart=/sbin/modprobe -q gma500_gfx
+
+[Install]
+WantedBy=sysinit.target

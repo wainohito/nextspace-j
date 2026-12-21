@@ -1,0 +1,4 @@
+# vaiop-tuning: the SanDisk pSSD-P2 (VAIO type P) loses runs of 7.5-8 KB of
+# data written with its write cache on (seen on the Debian kernel as well):
+# the cache is turned off whenever the disk appears.  No other disk matches.
+ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="sd[a-z]", ENV{DEVTYPE}=="disk", ENV{ID_MODEL}=="SanDisk_pSSD-P2*", RUN+="/sbin/hdparm -W0 /dev/%k"

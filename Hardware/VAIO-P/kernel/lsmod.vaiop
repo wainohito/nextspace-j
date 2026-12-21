@@ -1,0 +1,127 @@
+Module                  Size  Used by
+cpuid                  16384  0
+rfcomm                 61440  4
+ccm                    20480  6
+udp_diag               16384  0
+tcp_diag               16384  0
+inet_diag              24576  2 tcp_diag,udp_diag
+nf_conntrack_netlink    40960  0
+nft_log                16384  4
+nft_ct                 20480  2
+nf_conntrack          122880  2 nft_ct,nf_conntrack_netlink
+bnep                   24576  2
+nf_defrag_ipv6         24576  1 nf_conntrack
+nf_defrag_ipv4         16384  1 nf_conntrack
+nf_tables             200704  24 nft_ct,nft_log
+libcrc32c              16384  2 nf_conntrack,nf_tables
+btusb                  53248  0
+btrtl                  24576  1 btusb
+btbcm                  24576  1 btusb
+nfnetlink_queue        28672  2
+btintel                36864  1 btusb
+nfnetlink_log          24576  11
+btmtk                  16384  1 btusb
+joydev                 24576  0
+nfnetlink              20480  8 nfnetlink_log,nfnetlink_queue,nf_conntrack_netlink,nf_tables
+r8153_ecm              16384  0
+bluetooth             598016  28 btrtl,btmtk,btintel,bnep,btbcm,rfcomm,btusb
+cdc_ether              20480  1 r8153_ecm
+hid_multitouch         28672  0
+usbnet                 36864  2 cdc_ether,r8153_ecm
+uvcvideo              102400  0
+hid_generic            16384  0
+videobuf2_vmalloc      20480  1 uvcvideo
+videobuf2_memops       20480  1 videobuf2_vmalloc
+usbhid                 49152  0
+r8152                  98304  1 r8153_ecm
+videobuf2_v4l2         24576  1 uvcvideo
+hid                   114688  3 hid_generic,usbhid,hid_multitouch
+mii                    16384  2 usbnet,r8152
+videobuf2_common       49152  4 uvcvideo,videobuf2_vmalloc,videobuf2_memops,videobuf2_v4l2
+videodev              184320  3 uvcvideo,videobuf2_common,videobuf2_v4l2
+mc                     49152  4 uvcvideo,videobuf2_common,videodev,videobuf2_v4l2
+sha3_generic           16384  1
+jitterentropy_rng      20480  1
+sha512_generic         20480  1
+ctr                    16384  2
+drbg                   36864  1
+ansi_cprng             16384  0
+iwldvm                126976  0
+ecdh_generic           16384  1 bluetooth
+ecc                    45056  1 ecdh_generic
+mac80211              790528  1 iwldvm
+snd_hda_codec_realtek   131072  1
+snd_hda_codec_generic    73728  1 snd_hda_codec_realtek
+libarc4                16384  1 mac80211
+ledtrig_audio          16384  1 snd_hda_codec_generic
+snd_hda_intel          40960  3
+iwlwifi               245760  1 iwldvm
+snd_intel_dspcfg       32768  1 snd_hda_intel
+snd_intel_sdw_acpi     20480  1 snd_intel_dspcfg
+binfmt_misc            24576  1
+snd_hda_codec         106496  3 snd_hda_intel,snd_hda_codec_generic,snd_hda_codec_realtek
+snd_hda_core           61440  4 snd_hda_intel,snd_hda_codec,snd_hda_codec_generic,snd_hda_codec_realtek
+cfg80211              733184  3 iwlwifi,mac80211,iwldvm
+ehci_pci               20480  0
+uhci_hcd               45056  0
+snd_hwdep              16384  1 snd_hda_codec
+ehci_hcd               69632  1 ehci_pci
+i2c_isch               20480  0
+snd_pcm                94208  3 snd_hda_intel,snd_hda_codec,snd_hda_core
+usbcore               212992  10 usbnet,uvcvideo,usbhid,ehci_hcd,cdc_ether,uhci_hcd,r8153_ecm,btusb,r8152,ehci_pci
+snd_timer              32768  1 snd_pcm
+coretemp               20480  0
+sky2                   61440  0
+snd                    73728  13 snd_hda_intel,snd_hwdep,snd_hda_codec,snd_timer,snd_hda_codec_generic,snd_hda_codec_realtek,snd_pcm
+sony_laptop            49152  0
+usb_common             16384  4 uvcvideo,ehci_hcd,uhci_hcd,usbcore
+lpc_sch                16384  0
+soundcore              16384  1 snd
+battery                24576  0
+rfkill                 24576  6 bluetooth,sony_laptop,cfg80211
+button                 20480  0
+ac                     20480  0
+acpi_cpufreq           24576  0
+sg                     28672  0
+lz4                    16384  2
+lz4_compress           24576  1 lz4
+zram                   28672  2
+zsmalloc               24576  1 zram
+fuse                  114688  1
+loop                   28672  0
+dm_mod                118784  0
+efi_pstore             16384  0
+configfs               36864  1
+ip_tables              24576  0
+x_tables               28672  1 ip_tables
+autofs4                40960  2
+ext4                  684032  1
+crc16                  16384  2 bluetooth,ext4
+mbcache                16384  1 ext4
+jbd2                  110592  1 ext4
+crc32c_generic         16384  3
+sd_mod                 53248  3
+t10_pi                 16384  1 sd_mod
+crc64_rocksoft         20480  1 t10_pi
+crc64                  20480  1 crc64_rocksoft
+crc_t10dif             20480  1 t10_pi
+crct10dif_generic      16384  1
+gma500_gfx            151552  2
+crct10dif_common       16384  2 crct10dif_generic,crc_t10dif
+ata_generic            16384  0
+i2c_algo_bit           16384  1 gma500_gfx
+drm_kms_helper        110592  1 gma500_gfx
+pata_sch               16384  2
+syscopyarea            16384  1 drm_kms_helper
+libata                262144  2 pata_sch,ata_generic
+sysfillrect            16384  1 drm_kms_helper
+sysimgblt              16384  1 drm_kms_helper
+fb_sys_fops            16384  1 drm_kms_helper
+scsi_mod              188416  3 sd_mod,libata,sg
+drm                   368640  4 gma500_gfx,drm_kms_helper
+psmouse               147456  0
+evdev                  20480  18
+scsi_common            16384  3 libata,sg,scsi_mod
+serio_raw              20480  0
+video                  57344  2 sony_laptop,gma500_gfx
+wmi                    24576  1 video
