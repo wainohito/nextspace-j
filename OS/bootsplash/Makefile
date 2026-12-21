@@ -13,9 +13,10 @@ install: bootsplash
 	install -D -m 755 bootsplash-grub $(DESTDIR)/usr/sbin/bootsplash-grub
 	install -d $(DESTDIR)$(SHARE)
 	install -m 644 data/panel-loading.ppm data/panel-progress.ppm \
-	        data/panel-testing.ppm data/bar.txt $(DESTDIR)$(SHARE)/
+	        data/panel-testing.ppm data/panel-shutdown.ppm data/bar.txt $(DESTDIR)$(SHARE)/
 	install -d $(DESTDIR)$(UNITS)
-	install -m 644 systemd/bootsplash.service systemd/bootsplash-next.service $(DESTDIR)$(UNITS)/
+	install -m 644 systemd/bootsplash.service systemd/bootsplash-next.service \
+	        systemd/bootsplash-shutdown.service $(DESTDIR)$(UNITS)/
 	install -D -m 644 README.md $(DESTDIR)/usr/share/doc/nextspace-j-bootsplash/README.md
 
 clean:

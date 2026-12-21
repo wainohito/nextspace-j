@@ -4,6 +4,7 @@ computer's start, with our own mark):
   panel-testing.ppm   "Testing system..."    (GRUB's picture)
   panel-loading.ppm   "Loading from disk..." (from the display driver on)
   panel-progress.ppm  the NEXTSPACE panel with an empty progress bar
+  panel-shutdown.ppm  "Shutting down..."     (when the computer stops)
   bar.txt             the bar in panel-progress: x y width height
 (and *.png, the panels and whole 1600x768 screens to look at; not
 installed).  From SpacePanel.tiff of Login.app and NEXTSPACE.tiff and
@@ -108,15 +109,16 @@ def screen(panel):
 
 t = message_panel(["Testing", "system..."], "NEXTSPACE.tiff")
 l = message_panel(["Loading", "from", "disk..."], "HDD.fs.tiff")
+sd = message_panel(["Shutting", "down..."], "NEXTSPACE.tiff")
 p, bar = progress_panel()
-for name, panel in [("testing", t), ("loading", l), ("progress", p)]:
+for name, panel in [("testing", t), ("loading", l), ("progress", p), ("shutdown", sd)]:
     panel.save(os.path.join(OUT, "panel-%s.png" % name))
     img, pos = screen(panel)
     img.save(os.path.join(OUT, "%s.png" % name))
 with open(os.path.join(OUT, "bar.txt"), "w") as f:
     # the bar in the progress panel: x y width height
     f.write("%d %d %d %d\n" % bar)
-for name in ("loading", "progress", "testing"):
+for name in ("loading", "progress", "testing", "shutdown"):
     # the splash program reads binary PPM, flat on the gray
     q = Image.open(os.path.join(OUT, "panel-%s.png" % name)).convert("RGBA")
     g = Image.new("RGBA", q.size, BG + (255,)); g.alpha_composite(q)

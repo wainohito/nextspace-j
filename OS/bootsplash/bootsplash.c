@@ -9,6 +9,8 @@
  *   bootsplash next    to the progress panel (bootsplash-next.service,
  *                      after basic.target)
  *   bootsplash quit    the end (before the login window)
+ *   bootsplash shutdown  "Shutting down..." (bootsplash-shutdown.service,
+ *                      when the computer stops)
  *
  * The console is put in graphics mode so its text does not overwrite the
  * picture; if "quit" never comes (90 s), text mode is back.
@@ -111,11 +113,21 @@ static void fill(int x, int y, int w, int h, uint32_t c) {
 			put(i, j, c);
 }
 
+/* The panel shown last (on this framebuffer): only its place is cleared
+ * for the next one, the rest of the screen is already the background. */
+static const Pic *shown_pic;
+
 /* The panel at the center of the screen, enlarged on big screens;
  * returns its top-left corner. */
 static void show(const Pic *p, int *ox, int *oy) {
 	int x0 = (fbw - p->w * scale) / 2, y0 = (fbh - p->h * scale) / 2;
-	fill(0, 0, fbw, fbh, BG);
+	if (!shown_pic) {
+		fill(0, 0, fbw, fbh, BG);
+	} else if (shown_pic != p) {
+		const Pic *q = shown_pic;
+		fill((fbw - q->w * scale) / 2, (fbh - q->h * scale) / 2, q->w * scale, q->h * scale, BG);
+	}
+	shown_pic = p;
 	for (int j = 0; j < p->h * scale; j++)
 		for (int i = 0; i < p->w * scale; i++)
 			put(x0 + i, y0 + j, p->px[(j / scale) * p->w + i / scale]);
@@ -155,6 +167,7 @@ static void read_fbname(char *buf, size_t n) {
 static void fb_close(void) {
 	if (fbmap) munmap(fbmap, fblen);
 	fb = fbmap = NULL;
+	shown_pic = NULL;
 }
 
 /* Maps /dev/fb0; 0 when it can be drawn on. */
@@ -169,6 +182,14 @@ static int fb_open(void) {
 		close(fd);
 		return -1;
 	}
+	/* Show this framebuffer: with the console's deferred take-over
+	 * (FRAMEBUFFER_CONSOLE_DEFERRED_TAKEOVER) nobody has set a DRM
+	 * driver's emulated framebuffer up yet, and what we draw would stay
+	 * unseen (a black screen) until the X server sets its own mode. */
+	v.activate = FB_ACTIVATE_NOW | FB_ACTIVATE_FORCE;
+	ioctl(fd, FBIOPUT_VSCREENINFO, &v);
+	ioctl(fd, FBIOGET_VSCREENINFO, &v);
+	ioctl(fd, FBIOGET_FSCREENINFO, &fx);
 	fbw = v.xres; fbh = v.yres; bpp = v.bits_per_pixel; stride = fx.line_length;
 	fr = v.red; fgc = v.green; fbl = v.blue;
 	fblen = (size_t)stride * (v.yoffset + fbh);
@@ -286,8 +307,12 @@ static int daemon_main(void) {
 		usleep(40000);
 	}
 	if (got_quit && fb) {
-		if (stage == 1) save_duration(known, now_ms() - next_at);
-		draw(1, 1000);
+		if (stage == 1) {
+			save_duration(known, now_ms() - next_at);
+			draw_bar(1000);   /* only the bar: no flicker */
+		} else {
+			draw(1, 1000);
+		}
 		/* left in graphics mode: the X server comes next */
 	} else if (tty >= 0) {
 		ioctl(tty, KDSETMODE, KD_TEXT); /* nobody came: the console back */
@@ -318,6 +343,7 @@ static int test_main(int argc, char **argv) {
 	uint8_t *mem = fb;
 	for (int k = 0; k < 2; k++) {
 		fb = mem + (size_t)k * stride * fbh;
+		shown_pic = NULL;   /* a new, empty screen */
 		draw(k, 600);
 	}
 	for (int y = 0; y < fbh * 2; y++)
@@ -328,6 +354,25 @@ static int test_main(int argc, char **argv) {
 			fwrite(rgb, 1, 3, o);
 		}
 	return fclose(o) == 0 ? 0 : 1;
+}
+
+/* bootsplash shutdown: "Shutting down..." (bootsplash-shutdown.service,
+ * when the login window has stopped): the screen would else show again
+ * what the framebuffer had last, the boot screen with its full bar. */
+static int shutdown_main(void) {
+	Pic sd = { 0 };
+	if (load_ppm(SHARE "/panel-shutdown.ppm", &sd) != 0) return 1;
+	for (int i = 0; i < 50 && fb_open() != 0; i++)
+		usleep(20000);   /* the X server may still be giving it back */
+	if (!fb) return 0;
+	int tty = open("/dev/tty1", O_RDWR | O_CLOEXEC | O_NOCTTY);
+	if (tty >= 0) {
+		ioctl(tty, KDSETMODE, KD_GRAPHICS);
+		close(tty);
+	}
+	show(&sd, NULL, NULL);
+	fb_close();
+	return 0;
 }
 
 /* bootsplash grub-image WxH OUT.tga: GRUB's picture ("Testing system...",
@@ -382,11 +427,12 @@ static int grub_image_main(int argc, char **argv) {
 int main(int argc, char **argv) {
 	const char *cmd = argc > 1 ? argv[1] : "";
 	if (strcmp(cmd, "start") == 0) return daemon_main();
+	if (strcmp(cmd, "shutdown") == 0) return shutdown_main();
 	if (strcmp(cmd, "test") == 0) return test_main(argc, argv);
 	if (strcmp(cmd, "grub-image") == 0) return grub_image_main(argc, argv);
 	if (strcmp(cmd, "next") == 0) return signal_daemon(SIGUSR1);
 	if (strcmp(cmd, "quit") == 0) return signal_daemon(SIGUSR2);
-	fprintf(stderr, "usage: bootsplash start|next|quit\n"
+	fprintf(stderr, "usage: bootsplash start|next|quit|shutdown\n"
 	                "       bootsplash grub-image WxH OUT.tga\n"
 	                "       bootsplash test WxH BPP OUT.ppm\n");
 	return 2;

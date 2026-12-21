@@ -603,7 +603,7 @@ cat > "$STAGE/nextspace-j-bootsplash.debian/postinst" <<'EOF'
 #!/bin/sh
 set -e
 if [ "$1" = configure ]; then
-  systemctl enable bootsplash.service bootsplash-next.service >/dev/null 2>&1 || true
+  systemctl enable bootsplash.service bootsplash-next.service bootsplash-shutdown.service >/dev/null 2>&1 || true
   bootsplash-grub setup || echo "nextspace-j-bootsplash: bootsplash-grub failed" >&2
 fi
 EOF
@@ -611,7 +611,7 @@ cat > "$STAGE/nextspace-j-bootsplash.debian/prerm" <<'EOF'
 #!/bin/sh
 set -e
 if [ "$1" = remove ]; then
-  systemctl disable bootsplash.service bootsplash-next.service >/dev/null 2>&1 || true
+  systemctl disable bootsplash.service bootsplash-next.service bootsplash-shutdown.service >/dev/null 2>&1 || true
   bootsplash-grub remove || true
 fi
 EOF

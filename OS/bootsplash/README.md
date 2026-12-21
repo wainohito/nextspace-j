@@ -8,6 +8,7 @@ NeXT のコンピュータの起動のように、3 段階の画面を出す起�
 | Testing system... | GRUB からカーネルの起動中 | GRUB の背景 (`bootsplash-grub`) |
 | Loading from disk... | 画面のドライバ (`/dev/fb0`) が使えてから | `bootsplash.service` |
 | NEXTSPACE とプログレスバー | `basic.target` の後 (`bootsplash-next.service`) からログイン画面まで | 同上 |
+| Shutting down... | 電源を切る・再起動するとき、ログイン画面が終わってから | `bootsplash-shutdown.service` |
 
 バーは前の起動でかかった時間 (`/var/lib/bootsplash/duration`) で満ちるように
 伸び、ログイン画面 (`loginwindow.service` の `ExecStartPre`) で満タンになって

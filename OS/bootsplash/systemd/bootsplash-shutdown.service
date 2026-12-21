@@ -1,0 +1,19 @@
+[Unit]
+Description=Boot screen: "Shutting down..." when the computer stops
+Documentation=file:///usr/share/doc/nextspace-j-bootsplash/README.md
+ConditionKernelCommandLine=splash
+DefaultDependencies=no
+# Stopped after the login window (Before=: stopped in the reverse order)
+# and before the file systems go.
+Before=display-manager.service
+After=local-fs.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/usr/sbin/bootsplash shutdown
+
+[Install]
+WantedBy=multi-user.target
