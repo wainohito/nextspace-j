@@ -341,7 +341,7 @@ static BOOL isValidThemeName(NSString *name)
   int status = -1;
 
   [task setLaunchPath:@"/usr/bin/xrdb"];
-  [task setArguments:@[ @"-merge" ]];
+  [task setArguments:@[ @"-nocpp", @"-merge" ]];
   [task setStandardInput:pipe];
   [task setStandardError:[NSFileHandle fileHandleWithNullDevice]];
   NS_DURING

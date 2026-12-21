@@ -19,6 +19,7 @@
 // Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111 USA.
 //
 
+#include <unistd.h>
 #include <sys/wait.h>
 #include <sys/stat.h>
 #include <dispatch/dispatch.h>
@@ -112,16 +113,23 @@ int startWindowServer()
       [serverArgs release];
     }
 
-    // Wait for X server connection
+    // Wait for X server connection.
+    // NEXTSPACE-J: not in a busy loop: on a single core (VAIO P, Atom) it
+    // took the CPU from the X server it was waiting for.
     while (xDisplay == NULL) {
       xDisplay = XOpenDisplay(NULL);  // NULL == getenv("DISPLAY")
-      if ([xorgTask isRunning] == NO) {
-        return 1;
+      if (xDisplay == NULL) {
+        if ([xorgTask isRunning] == NO) {
+          return 1;
+        }
+        usleep(20000);
       }
     }
 
     // X11 Resources
-    system("xrdb -merge /etc/X11/Xresources.nextspace");
+    // NEXTSPACE-J: -nocpp: the file has no preprocessor lines, and cpp
+    // (cc1 of gcc, 36 MB) took 0.66 s to start cold, before the login window.
+    system("xrdb -nocpp -merge /etc/X11/Xresources.nextspace");
     // Root window and it's background
     xRootWindow = RootWindow(xDisplay, DefaultScreen(xDisplay));
 

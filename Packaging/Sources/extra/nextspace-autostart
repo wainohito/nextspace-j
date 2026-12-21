@@ -34,7 +34,7 @@ case "$scale" in ''|*[!0-9.]*) scale=1 ;; esac
 awk -v s="$scale" 'BEGIN {
   if (s < 1) s = 1; if (s > 3) s = 3
   printf "Xft.dpi: %d\nXcursor.size: %d\n", 96 * s + 0.5, 24 * s + 0.5
-}' | xrdb -merge 2>/dev/null
+}' | xrdb -nocpp -merge 2>/dev/null
 
 # Cursor theme (Preferences > Mouse: MouseCursorTheme of NXGlobalDomain):
 # Login merges "Xcursor.theme: NextSpace" when the X server starts; the
@@ -45,7 +45,7 @@ theme=$(sed -n 's/^[[:space:]]*MouseCursorTheme = "\{0,1\}\([A-Za-z0-9_+-][A-Za-
 if [ -n "$theme" ]; then
   for d in "$HOME/.local/share/icons" "$HOME/.icons" /usr/share/icons /usr/local/share/icons; do
     if [ -d "$d/$theme/cursors" ]; then
-      printf 'Xcursor.theme: %s\n' "$theme" | xrdb -merge 2>/dev/null
+      printf 'Xcursor.theme: %s\n' "$theme" | xrdb -nocpp -merge 2>/dev/null
       break
     fi
   done
