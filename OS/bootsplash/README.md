@@ -14,8 +14,12 @@ NeXT のコンピュータの起動のように、3 段階の画面を出す起�
 伸び、ログイン画面 (`loginwindow.service` の `ExecStartPre`) で満タンになって
 終わります。その絵は X サーバーがそのまま引き継ぎます。
 
-- カーネルのコマンドラインに `splash` があるときだけ動きます。plymouth が
-  動いているときは動きません。
+- カーネルのコマンドラインに `bootsplash` があるときだけ動きます
+  （`splash` ではありません。`splash` は plymouth を動かします）。plymouth が
+  動いているときは動きません。plymouth が入っていると、`bootsplash-grub` は
+  `plymouth.enable=0` も加えて plymouth を止めます。ただし暗号化したディスク
+  (`/etc/crypttab`) があるときは、パスフレーズを尋ねる plymouth を残します
+  (このときは起動画面は出ません)。
 - 画素の形式は 16 / 24 / 32 ビットのどれでも、画面の大きさに合わせて中央に
   (縦 2000 ピクセル以上では 2 倍以上に) 描きます。efifb や simpledrm から
   本来のドライバに替わったときは描き直します。
@@ -26,7 +30,8 @@ NeXT のコンピュータの起動のように、3 段階の画面を出す起�
 パッケージを入れると `bootsplash-grub` が、画面の大きさ (つながっている画面の
 推奨モード) の絵を `/boot/grub/nextspace-j-bootsplash.tga` に作り、
 `/etc/default/grub.d/nextspace-j-bootsplash.cfg` に設定を書いて `update-grub`
-します。GRUB のメニューは隠れます (表示中に Esc で出ます)。画面を替えたら
+します。GRUB のメニューは、ほかの OS がないときだけ隠れます (表示中に Esc で
+出ます)。ほかの OS があるときは、絵の上にメニューが出ます。画面を替えたら
 `sudo bootsplash-grub` をもう一度実行してください。
 
 カーネルが `CONFIG_FRAMEBUFFER_CONSOLE_DEFERRED_TAKEOVER` なしで作られていると
@@ -39,7 +44,7 @@ GRUB を使わない機種 (U-Boot、Raspberry Pi) では `Loading from disk...`
 ## やめるには
 
 `sudo apt remove nextspace-j-bootsplash` で GRUB の設定も元に戻ります。一時的に
-やめるときは GRUB のメニューで `e` を押し、`splash` を消して起動します。
+やめるときは GRUB のメニューで `e` を押し、`bootsplash` を消して起動します。
 
 ## 絵を変えるには
 

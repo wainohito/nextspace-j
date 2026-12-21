@@ -1,8 +1,9 @@
 [Unit]
 Description=Boot screen
 Documentation=file:///usr/share/doc/nextspace-j-bootsplash/README.md
-# Only with "splash" on the kernel's command line, and not with plymouth.
-ConditionKernelCommandLine=splash
+# Only with "bootsplash" on the kernel's command line (not "splash", which
+# starts plymouth), and not when plymouth runs anyway.
+ConditionKernelCommandLine=bootsplash
 ConditionPathExists=!/run/plymouth/pid
 DefaultDependencies=no
 # It waits for /dev/fb0 itself; nothing waits for it.

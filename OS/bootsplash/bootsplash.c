@@ -12,6 +12,7 @@
  *   bootsplash shutdown  "Shutting down..." (bootsplash-shutdown.service,
  *                      when the computer stops)
  *
+ * Only with "bootsplash" on the kernel command line (the units' condition).
  * The console is put in graphics mode so its text does not overwrite the
  * picture; if "quit" never comes (90 s), text mode is back.
  *

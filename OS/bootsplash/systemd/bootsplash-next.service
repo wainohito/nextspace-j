@@ -1,7 +1,7 @@
 [Unit]
 Description=Boot screen: the progress panel
 Documentation=file:///usr/share/doc/nextspace-j-bootsplash/README.md
-ConditionKernelCommandLine=splash
+ConditionKernelCommandLine=bootsplash
 After=basic.target
 
 [Service]

@@ -4,14 +4,19 @@
 #   bootsplash-grub [setup]   /boot/grub/nextspace-j-bootsplash.tga for the
 #                             screen's own size, and the GRUB settings in
 #                             /etc/default/grub.d/nextspace-j-bootsplash.cfg
-#                             ("splash" on the kernel's command line, the
-#                             picture kept by the kernel: gfxpayload=keep);
+#                             ("bootsplash" on the kernel's command line, not
+#                             "splash": that starts plymouth when installed;
+#                             plymouth.enable=0 too with plymouth and no
+#                             encrypted disk; the picture kept by the
+#                             kernel: gfxpayload=keep);
 #                             update-grub
 #   bootsplash-grub remove    takes them away; update-grub
 #
 # The size is the preferred mode of the first connected display (the
-# built-in one first), else 1024x768.  GRUB's menu stays hidden: Esc while
-# the picture is shown brings it (GRUB_TIMEOUT_STYLE, unless set already).
+# built-in one first), else 1024x768.  GRUB's menu is hidden (Esc while the
+# picture is shown brings it) only when Debian is the only system GRUB
+# found (os-prober) and GRUB_TIMEOUT_STYLE is not set already: with other
+# systems the menu stays, over the picture.
 # Without GRUB (U-Boot, the Raspberry Pi's firmware): nothing to do, the
 # boot screen begins with "Loading from disk...".
 set -e
@@ -38,18 +43,29 @@ case "${1:-setup}" in
 setup)
   [ -d /boot/grub ] || exit 0
   size=$(screen_size)
+  style='${GRUB_TIMEOUT_STYLE:-hidden}'
+  if grep -qs osprober /boot/grub/grub.cfg; then
+    style='${GRUB_TIMEOUT_STYLE:-menu}'   # other systems: the menu stays
+  fi
+  # plymouth starts even without "splash" (in text) and the boot screen
+  # keeps away from it: off, unless a disk is encrypted (it asks for the
+  # passphrase then).
+  cmdline=bootsplash
+  if [ -e /usr/sbin/plymouthd ] && ! grep -qsv '^[[:space:]]*\(#\|$\)' /etc/crypttab; then
+    cmdline="bootsplash plymouth.enable=0"
+  fi
   /usr/sbin/bootsplash grub-image "$size" "$IMG.new"
   mv "$IMG.new" "$IMG"
   mkdir -p /etc/default/grub.d
   cat > "$CFG.new" <<EOT
 # Written by bootsplash-grub (nextspace-j-bootsplash): run it again after a
 # change of the screen; "bootsplash-grub remove" takes this away.
-GRUB_CMDLINE_LINUX_DEFAULT="\$GRUB_CMDLINE_LINUX_DEFAULT splash"
+GRUB_CMDLINE_LINUX_DEFAULT="\$GRUB_CMDLINE_LINUX_DEFAULT $cmdline"
 GRUB_TERMINAL_OUTPUT=gfxterm
 GRUB_GFXMODE=$size,auto
 GRUB_GFXPAYLOAD_LINUX=keep
 GRUB_BACKGROUND=$IMG
-GRUB_TIMEOUT_STYLE=\${GRUB_TIMEOUT_STYLE:-hidden}
+GRUB_TIMEOUT_STYLE=$style
 EOT
   mv "$CFG.new" "$CFG"
   update

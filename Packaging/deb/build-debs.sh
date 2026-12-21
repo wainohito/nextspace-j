@@ -778,7 +778,7 @@ make_deb nextspace-j-extra \
 make_deb nextspace-j-bootsplash \
   "$( (shlib_deps "$STAGE/nextspace-j-bootsplash"; echo systemd) | deplist)" \
   "NEXTSPACE-J boot screen" \
-  "Boot screens in the manner of a NeXT computer's start: Testing system... from GRUB, Loading from disk... once the display driver is up, then the NEXTSPACE panel with a progress bar until the login window, drawn on the framebuffer by a small program (no plymouth). The bar fills in the time the last start took. Only with splash on the kernel command line, which the package adds to the GRUB settings."
+  "Boot screens in the manner of a NeXT computer's start: Testing system... from GRUB, Loading from disk... once the display driver is up, then the NEXTSPACE panel with a progress bar until the login window, drawn on the framebuffer by a small program (no plymouth). The bar fills in the time the last start took. Only with bootsplash on the kernel command line (not splash, which starts plymouth), which the package adds to the GRUB settings."
 make_deb nextspace-j-dockapps \
   "nextspace-j $V, $( (shlib_deps "$STAGE/nextspace-j-dockapps"; echo $DOCKAPP_PKGS) | deplist)" \
   "NEXTSPACE-J dockapps" \

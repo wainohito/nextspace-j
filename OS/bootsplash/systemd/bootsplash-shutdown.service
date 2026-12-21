@@ -1,7 +1,7 @@
 [Unit]
 Description=Boot screen: "Shutting down..." when the computer stops
 Documentation=file:///usr/share/doc/nextspace-j-bootsplash/README.md
-ConditionKernelCommandLine=splash
+ConditionKernelCommandLine=bootsplash
 DefaultDependencies=no
 # Stopped after the login window (Before=: stopped in the reverse order)
 # and before the file systems go.
