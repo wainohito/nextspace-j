@@ -499,8 +499,11 @@ void wApplicationDestroy(WApplication *wapp)
   
   wapp->refcount--;
 
+  /* An application without an icon of its own (Qt programs, wrapped
+     applications given no appicon in WMWindowAttributes) has no app_icon. */
   WMLogInfo("DESTROY main window:%lu name:%s windows #:%li refcount:%i", wapp->main_window,
-            wapp->app_icon->wm_instance, CFArrayGetCount(wapp->windows), wapp->refcount);
+            wapp->app_icon ? wapp->app_icon->wm_instance : wapp->main_wwin->wm_instance,
+            CFArrayGetCount(wapp->windows), wapp->refcount);
 
   scr = wapp->main_wwin->screen;
   
@@ -907,7 +910,7 @@ void wApplicationForceQuit(WApplication *wapp)
 
   WCHANGE_STATE(WSTATE_MODAL);
 
-  shortname = basename(wapp->app_icon->wm_instance);
+  shortname = basename(wapp->app_icon ? wapp->app_icon->wm_instance : wapp->main_wwin->wm_instance);
   fPtr = wapp->main_wwin->fake_group;
 
   buffer = wstrconcat(wapp->app_icon ? shortname : NULL, _(" will be forcibly closed.\n"
