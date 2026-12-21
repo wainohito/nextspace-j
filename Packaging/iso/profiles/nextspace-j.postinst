@@ -12,6 +12,13 @@ if [ -f "$g" ] && grep -q '^GRUB_TIMEOUT=5$' "$g" &&
   $IN update-grub || true
 fi
 
+# The boot screen: nextspace-j-bootsplash was installed before GRUB, so
+# its GRUB settings (/etc/default/grub.d/nextspace-j-bootsplash.cfg and
+# the picture for this screen) are written now.
+if [ -x "$R/usr/sbin/bootsplash-grub" ]; then
+  $IN /usr/sbin/bootsplash-grub setup || true
+fi
+
 # Bluetooth.  The installer loads no Bluetooth driver, so it installs no
 # firmware for it: the package of the vendor of each USB Bluetooth adapter
 # (most are on the Wi-Fi card, whose firmware may already be there).
