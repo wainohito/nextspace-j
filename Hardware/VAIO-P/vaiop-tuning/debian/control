@@ -12,8 +12,9 @@ Description: settings for the Sony VAIO type P and other GMA500 computers
  acceleration and without GLX (OpenGL programs do not run), and the display
  driver loaded early so the login window comes sooner, and GRUB's first
  entry the VAIO kernel (linux-image-vaiop) without initramfs, which GRUB
- leaves out after two starts that failed.  Nothing is changed on other
- computers.
+ leaves out after two starts that failed.  dictd and networking.service
+ (when ifupdown has only the loopback) are not started at boot.  Nothing is
+ changed on other computers.
  .
  The write cache of the SanDisk pSSD-P2 is turned off: with it on, the disk
  loses runs of written data.

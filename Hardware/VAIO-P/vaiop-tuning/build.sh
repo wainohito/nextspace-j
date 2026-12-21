@@ -3,7 +3,7 @@
 # (VERSION ends in ~deb12: the apt repository files it under bookworm)
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
-VERSION=${VERSION:-0.3~deb12}
+VERSION=${VERSION:-0.4~deb12}
 OUT=$(mkdir -p "${1:-$HERE/out}" && cd "${1:-$HERE/out}" && pwd)
 B=$(mktemp -d)
 trap 'rm -rf "$B"' EXIT

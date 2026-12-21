@@ -13,6 +13,10 @@
 #   - GRUB's first entry: the VAIO kernel (linux-image-vaiop) without
 #     initramfs (/etc/grub.d/09_vaiop-fast), left out after two starts that
 #     failed; vaiop-fast-ok.service tells GRUB a start went well.
+#   - not started at boot (the start waited for them): dictd, the
+#     dictionary server, and networking.service (ifupdown) when it has
+#     nothing but the loopback to bring up (NetworkManager does the rest).
+#     Those turned off are noted and turned on again by revert.
 #
 # The SanDisk pSSD-P2's write cache is turned off by a udev rule of the
 # package, whatever the computer (60-vaiop-ssd-write-cache.rules).
@@ -22,6 +26,36 @@ STATE=/var/lib/vaiop-tuning
 XCONF=/etc/X11/xorg.conf.d
 FILES="$XCONF/20-gma500.conf $XCONF/30-vaiop-noglx.conf /etc/systemd/system/vaiop-gpu-early.service /etc/systemd/system/vaiop-fast-ok.service"
 GRUBENV=/boot/grub/grubenv
+
+# Services the start waits for and a VAIO P seldom needs: the ones enabled
+# are turned off and noted in $STATE/disabled
+ifupdown_loopback_only() {
+  ! grep -hsE '^[[:space:]]*(auto|allow-[a-z]+|iface)[[:space:]]' \
+      /etc/network/interfaces /etc/network/interfaces.d/* |
+    grep -qvE '^[[:space:]]*(auto|allow-[a-z]+)[[:space:]]+lo[[:space:]]*$|^[[:space:]]*iface[[:space:]]+lo[[:space:]]'
+}
+
+services_off() {
+  : > "$STATE/disabled.new"
+  for u in dictd.service networking.service; do
+    [ "$u" != networking.service ] || ifupdown_loopback_only || continue
+    if [ "$(systemctl is-enabled "$u" 2>/dev/null)" = enabled ]; then
+      systemctl disable "$u" >/dev/null 2>&1 && echo "$u" >> "$STATE/disabled.new"
+    fi
+  done
+  # those turned off before stay noted
+  cat "$STATE/disabled" "$STATE/disabled.new" 2>/dev/null | sort -u > "$STATE/disabled.all"
+  mv "$STATE/disabled.all" "$STATE/disabled"
+  rm -f "$STATE/disabled.new"
+}
+
+services_on() {
+  [ -f "$STATE/disabled" ] || return 0
+  for u in $(cat "$STATE/disabled"); do
+    systemctl enable "$u" >/dev/null 2>&1 || true
+  done
+  rm -f "$STATE/disabled"
+}
 
 # GRUB's configuration again (09_vaiop-fast), once GRUB is installed (not
 # yet when the Debian installer installs the package)
@@ -54,6 +88,7 @@ apply() {
   fi
   systemctl enable vaiop-gpu-early.service vaiop-fast-ok.service >/dev/null 2>&1 || true
   echo "$FILES" > "$STATE/applied"
+  services_off
   # GRUB's VAIO entry, back if it was left out after failed starts
   if [ -f "$GRUBENV" ]; then
     grub-editenv "$GRUBENV" unset vaiop_fast_tries 2>/dev/null || true
@@ -69,6 +104,7 @@ revert() {
     rm -f "$f"
   done
   rm -f "$STATE/applied"
+  services_on
   [ -f "$GRUBENV" ] && grub-editenv "$GRUBENV" unset vaiop_fast_tries 2>/dev/null || true
   grub_update
   if [ -d /run/systemd/system ]; then
@@ -83,6 +119,9 @@ status() {
   for f in $FILES; do
     if [ -e "$f" ]; then echo "  $f"; fi
   done
+  if [ -s "$STATE/disabled" ]; then
+    echo "not started at boot: $(tr '\n' ' ' < "$STATE/disabled")"
+  fi
   if grep -qs "menuentry .* --id vaiop-fast" /boot/grub/grub.cfg; then
     echo "GRUB: the VAIO entry without initramfs is there"
     case "$(grub-editenv "$GRUBENV" list 2>/dev/null | sed -n 's/^vaiop_fast_tries=//p')" in

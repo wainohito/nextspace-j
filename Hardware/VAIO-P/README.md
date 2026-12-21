@@ -58,6 +58,10 @@ GMA500（PCI 8086:8108 / 8109）があるときだけ、インストール時に
   Debian の項目（同じカーネルを initramfs で）が起動します。うまく起動すると
   `vaiop-fast-ok.service` が数えなおします。外れた項目は
   `sudo vaiop-tuning apply` で戻ります
+- 起動を待たせるサービスを、起動時には動かさない: 辞書サーバの `dictd` と、
+  ifupdown にループバックのほかに何もないときの `networking.service`
+  （ネットワークは NetworkManager が受け持ちます）。止めたものは覚えておき、
+  `revert` で元に戻します
 
 また SanDisk pSSD-P2 の書き込みキャッシュを切ります（有効だと書いたはずの
 データが失われることがあります）。
