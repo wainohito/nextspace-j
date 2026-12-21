@@ -54,6 +54,7 @@ OUT=$(mkdir -p "${1:-$HERE/out}" && cd "${1:-$HERE/out}" && pwd)
 . /etc/os-release
 DEB=${VERSION_ID%%.*}
 ARCH=$(dpkg --print-architecture)
+MULTIARCH=$(dpkg-architecture -qDEB_HOST_MULTIARCH)
 VERSION=$(git -C "$ROOT" log -1 --format=%cd --date=format:%Y%m%d.%H%M)+g$(git -C "$ROOT" rev-parse --short=8 HEAD)~deb$DEB
 MAINTAINER="NEXTSPACE-J <https://github.com/wainohito/nextspace-j>"
 APT_URL=https://wainohito.github.io/nextspace-j-apt/
@@ -89,7 +90,11 @@ shlib_deps() {
     xargs -0 -r file -N -F '|' | grep -E '\| *ELF' | cut -d'|' -f1 |
     while read -r f; do objdump -p "$f" 2>/dev/null | awk '/NEEDED/{print $2}'; done |
     sort -u | while read -r lib; do
-      path=$(/sbin/ldconfig -p | awk -v l="$lib" '$1 == l {print $NF; exit}')
+      # (the build architecture's library: ldconfig also lists the other
+      # ones, libc6-amd64's /lib64 on i386 first, for one)
+      path=$(/sbin/ldconfig -p | awk -v l="$lib" -v ma="/$MULTIARCH/" '
+        $1 == l { if (!first) first = $NF; if (!own && index($NF, ma)) own = $NF }
+        END { print (own ? own : first) }')
       [ -n "$path" ] || continue
       path=$(readlink -f "$path")
       pkg=$(dpkg -S "$path" 2>/dev/null || dpkg -S "${path#/usr}" 2>/dev/null || true)
