@@ -1,6 +1,9 @@
 [Unit]
 Description=GNUstep Distributed Objects
-After=syslog.target network.target
+# NEXTSPACE-J: not after network.target: gdomap answers on the loopback
+# address only (gdomap.interfaces, libs-base_LocalOnly.patch), and the
+# login window, after gdnc, waited for the network with it.
+After=local-fs.target
 
 [Service]
 Type=forking

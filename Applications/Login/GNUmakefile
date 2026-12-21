@@ -34,6 +34,7 @@ Login_RESOURCE_FILES = \
 	Resources/loginwindow.tiff \
 	Resources/Login \
 	Resources/Login.user \
+	Resources/wait-gpu \
 	Preferences/Login.preferences
 
 

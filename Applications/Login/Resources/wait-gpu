@@ -1,0 +1,26 @@
+#!/bin/sh
+# loginwindow.service, before Login: wait for the kernel's display driver.
+#
+# The display driver can be a module that udev loads only after the login
+# window's service has started (on a VAIO type P, gma500_gfx): the X server
+# then found no screen and the login window stayed black.  Waited for, up
+# to 10 s, only while a display adapter (PCI class 03) has no driver yet and
+# udev is still at work; with a driver bound (or none to come: udev idle
+# for 1 s), Login starts at once.
+i=0
+while [ $i -lt 100 ]; do
+  [ -e /dev/dri/card0 ] && exit 0
+  waiting=no
+  for d in /sys/bus/pci/devices/*; do
+    case "$(cat "$d/class" 2>/dev/null)" in
+      0x03*) [ -e "$d/driver" ] || waiting=yes ;;
+    esac
+  done
+  [ "$waiting" = no ] && exit 0
+  if [ $i -ge 10 ] && udevadm settle --timeout=0 2>/dev/null; then
+    exit 0
+  fi
+  sleep 0.1
+  i=$((i + 1))
+done
+exit 0

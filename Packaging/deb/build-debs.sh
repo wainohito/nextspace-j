@@ -294,8 +294,10 @@ for u in nextspace-j-zram nextspace-j-cpu-power; do
   install -D -m 644 "$L/$u.service" "$P/usr/lib/systemd/system/$u.service"
 done
 install -D -m 644 "$L/tmpfiles-mglru.conf" "$P/usr/lib/tmpfiles.d/nextspace-j-mglru.conf"
+# (not whitegated: the network waits for it, Before=network-pre.target, so
+# at nice 10 with idle I/O it held back the network at every start)
 for u in dictd upower udisks2 avahi-daemon cron anacron lm-sensors bluetooth chrony \
-         whitegated apt-daily apt-daily-upgrade unattended-upgrades packagekit; do
+         apt-daily apt-daily-upgrade unattended-upgrades packagekit; do
   install -D -m 644 "$L/background.conf" \
           "$P/usr/lib/systemd/system/$u.service.d/nextspace-j-background.conf"
 done
