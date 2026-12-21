@@ -19,6 +19,7 @@
 // Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111 USA.
 //
 
+#include <dirent.h>
 #include <unistd.h>
 #include <sys/wait.h>
 #include <sys/stat.h>
@@ -278,6 +279,37 @@ OSEDefaults *getDefaults(NSString *appPath)
   return systemDefaults;
 }
 
+// NEXTSPACE-J: whether a process of this name (its comm) runs.
+BOOL isProgramRunning(const char *name)
+{
+  DIR *proc = opendir("/proc");
+  struct dirent *e;
+  BOOL found = NO;
+
+  if (proc == NULL) {
+    return NO;
+  }
+  while (found == NO && (e = readdir(proc)) != NULL) {
+    char path[64], comm[64];
+    FILE *f;
+
+    if (e->d_name[0] < '1' || e->d_name[0] > '9') {
+      continue;
+    }
+    snprintf(path, sizeof(path), "/proc/%s/comm", e->d_name);
+    if ((f = fopen(path, "r")) == NULL) {
+      continue;
+    }
+    if (fgets(comm, sizeof(comm), f) != NULL) {
+      comm[strcspn(comm, "\n")] = '\0';
+      found = (strcmp(comm, name) == 0);
+    }
+    fclose(f);
+  }
+  closedir(proc);
+  return found;
+}
+
 NSString *commandForExitCode(int exitCode)
 {
   NSString *shutdownHook;
@@ -363,7 +395,12 @@ int main(int argc, const char **argv)
     // Setup layout and gamma.
     setupDisplays();
 
-    gpbs_pid = runCommand(@"/Library/bin/gpbs --daemon", NO);
+    // NEXTSPACE-J: not when one runs already (gpbs.service): the second
+    // one loaded its libraries only to find the first and quit, 1 s of a
+    // VAIO P (Atom) taken before the login window.
+    if (isProgramRunning("gpbs") == NO) {
+      gpbs_pid = runCommand(@"/Library/bin/gpbs --daemon", NO);
+    }
     // NEXTSPACE-J: keeping the splash is only safe when we started Xorg (it
     // sets the mode and takes over the display). A reused Xorg does not, so
     // a retained splash would stay on the screen.

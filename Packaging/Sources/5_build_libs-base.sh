@@ -41,6 +41,8 @@ if [ ! -d ${BUILD_ROOT}/${GIT_PKG_NAME} ]; then
 	cd ${GIT_PKG_NAME}
 	# NEXTSPACE-J: Distributed Objects and gdomap on the loopback address only
 	patch -p1 < ${BASE_PATCHES}/libs-base_LocalOnly.patch || exit 1
+	# NEXTSPACE-J: no iconv //TRANSLIT probe of every encoding at start
+	patch -p1 < ${BASE_PATCHES}/libs-base_LazyTranslit.patch || exit 1
 	echo "$BASE_STAMP" > .nextspace-j-patches
 	cd ../..
 fi
