@@ -1,0 +1,12 @@
+[Unit]
+Description=Boot screen: the progress panel
+Documentation=file:///usr/share/doc/nextspace-j-bootsplash/README.md
+ConditionKernelCommandLine=splash
+After=basic.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/bootsplash next
+
+[Install]
+WantedBy=multi-user.target

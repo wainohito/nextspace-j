@@ -27,6 +27,9 @@ OnFailure=plymouth-quit.service
 # NEXTSPACE-J: the display driver first, when udev is still loading it
 # (else the X server finds no screen: a black screen).
 ExecStartPre=-/bin/sh /usr/NextSpace/Apps/Login.app/Resources/wait-gpu
+# The boot screen (nextspace-j-bootsplash, when installed) ends with its bar
+# full; the X server takes its picture over.
+ExecStartPre=-/bin/sh -c "[ ! -x /usr/sbin/bootsplash ] || exec /usr/sbin/bootsplash quit"
 ExecStart=/usr/NextSpace/Apps/Login.app/Login
 ExecStartPost=-/bin/bash -c "TERM=linux /usr/bin/clear > /dev/tty1"
 KillMode=process

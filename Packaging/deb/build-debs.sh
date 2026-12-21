@@ -26,6 +26,7 @@
 #                         NBIME=0: not built, fcitx5 as on other architectures)
 #   nextspace-j-extra     Applications/Extra and the browser wrappers
 #   nextspace-j-dockapps  /Applications/Dockapps
+#   nextspace-j-bootsplash  the boot screen (OS/bootsplash)
 #   nextspace-j-apple-bt-dkms
 #                         amd64: Hardware/apple-bt-serdev (DKMS), the UART
 #                         Bluetooth of Intel Macs (MacBook8,1)
@@ -589,6 +590,39 @@ fi
 DOCKAPP_PKGS=$(awk -F'|' '!/^#/ && $4 ~ /deb:/ {sub(/.*deb:/, "", $4); gsub(/ /, "", $4); print $4}' \
                "$ROOT/Applications/Extra/Dockapps/dockapps.list")
 
+#================================================================ bootsplash
+# The boot screen (OS/bootsplash): a small C program, staged every time
+info "nextspace-j-bootsplash"
+P="$STAGE/nextspace-j-bootsplash"
+rm -rf "$P" "$STAGE/nextspace-j-bootsplash.debian"
+make -s -C "$ROOT/OS/bootsplash" clean
+make -s -C "$ROOT/OS/bootsplash" DESTDIR="$P" install || die "OS/bootsplash failed"
+make -s -C "$ROOT/OS/bootsplash" clean
+mkdir -p "$STAGE/nextspace-j-bootsplash.debian"
+cat > "$STAGE/nextspace-j-bootsplash.debian/postinst" <<'EOF'
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+  systemctl enable bootsplash.service bootsplash-next.service >/dev/null 2>&1 || true
+  bootsplash-grub setup || echo "nextspace-j-bootsplash: bootsplash-grub failed" >&2
+fi
+EOF
+cat > "$STAGE/nextspace-j-bootsplash.debian/prerm" <<'EOF'
+#!/bin/sh
+set -e
+if [ "$1" = remove ]; then
+  systemctl disable bootsplash.service bootsplash-next.service >/dev/null 2>&1 || true
+  bootsplash-grub remove || true
+fi
+EOF
+cat > "$STAGE/nextspace-j-bootsplash.debian/postrm" <<'EOF'
+#!/bin/sh
+set -e
+if [ "$1" = purge ]; then
+  rm -rf /var/lib/bootsplash
+fi
+EOF
+
 #================================================================ whitegate
 # WhiteGate (the personal firewall, its own repository): built with its
 # debian/ directory when WHITEGATE_SRC names a checkout of it; the version
@@ -738,6 +772,10 @@ make_deb nextspace-j-extra \
   "nextspace-j $V, $( (shlib_deps "$STAGE/nextspace-j-extra"; echo $EXTRA_APPS_RUN_DEPS) | deplist)" \
   "NEXTSPACE-J extra applications" \
   "Applications ported from GNUstep Desktop (gs-desktop) with Japanese localization, WebBrowser, and the Firefox.app, Chromium.app and VirtManager.app wrappers."
+make_deb nextspace-j-bootsplash \
+  "$( (shlib_deps "$STAGE/nextspace-j-bootsplash"; echo systemd) | deplist)" \
+  "NEXTSPACE-J boot screen" \
+  "Boot screens in the manner of a NeXT computer's start: Testing system... from GRUB, Loading from disk... once the display driver is up, then the NEXTSPACE panel with a progress bar until the login window, drawn on the framebuffer by a small program (no plymouth). The bar fills in the time the last start took. Only with splash on the kernel command line, which the package adds to the GRUB settings."
 make_deb nextspace-j-dockapps \
   "nextspace-j $V, $( (shlib_deps "$STAGE/nextspace-j-dockapps"; echo $DOCKAPP_PKGS) | deplist)" \
   "NEXTSPACE-J dockapps" \
@@ -756,7 +794,7 @@ if [ "$DEB" -ge 13 ]; then
   INSPECTAN_DESC=" and the Inspectan tamper detection"
 fi
 make_deb nextspace-j-desktop \
-  "nextspace-j $V, nextspace-j-ja $V, nextspace-j-extra $V, nextspace-j-dockapps $V, firefox-esr, webext-ublock-origin-firefox, chromium, whitegate (>= 0.3.0~), olaireky-nextspace$INSPECTAN_DEPS" \
+  "nextspace-j $V, nextspace-j-ja $V, nextspace-j-extra $V, nextspace-j-dockapps $V, nextspace-j-bootsplash $V, firefox-esr, webext-ublock-origin-firefox, chromium, whitegate (>= 0.3.0~), olaireky-nextspace$INSPECTAN_DEPS" \
   "NEXTSPACE-J desktop (all packages)" \
   "Installs the whole NEXTSPACE-J desktop: NEXTSPACE with Japanese localization and input, extra applications, dockapps, Firefox and Chromium, the WhiteGate personal firewall with Olaireky (which app sent and received how much)$INSPECTAN_DESC."
 info "Done: $OUT"

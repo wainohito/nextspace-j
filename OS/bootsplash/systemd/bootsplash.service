@@ -1,0 +1,15 @@
+[Unit]
+Description=Boot screen
+Documentation=file:///usr/share/doc/nextspace-j-bootsplash/README.md
+# Only with "splash" on the kernel's command line, and not with plymouth.
+ConditionKernelCommandLine=splash
+ConditionPathExists=!/run/plymouth/pid
+DefaultDependencies=no
+# It waits for /dev/fb0 itself; nothing waits for it.
+
+[Service]
+Type=simple
+ExecStart=/usr/sbin/bootsplash start
+
+[Install]
+WantedBy=sysinit.target

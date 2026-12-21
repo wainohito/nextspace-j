@@ -1,0 +1,65 @@
+#!/bin/sh
+# bootsplash-grub: GRUB shows the first boot screen ("Testing system...").
+#
+#   bootsplash-grub [setup]   /boot/grub/nextspace-j-bootsplash.tga for the
+#                             screen's own size, and the GRUB settings in
+#                             /etc/default/grub.d/nextspace-j-bootsplash.cfg
+#                             ("splash" on the kernel's command line, the
+#                             picture kept by the kernel: gfxpayload=keep);
+#                             update-grub
+#   bootsplash-grub remove    takes them away; update-grub
+#
+# The size is the preferred mode of the first connected display (the
+# built-in one first), else 1024x768.  GRUB's menu stays hidden: Esc while
+# the picture is shown brings it (GRUB_TIMEOUT_STYLE, unless set already).
+# Without GRUB (U-Boot, the Raspberry Pi's firmware): nothing to do, the
+# boot screen begins with "Loading from disk...".
+set -e
+CFG=/etc/default/grub.d/nextspace-j-bootsplash.cfg
+IMG=/boot/grub/nextspace-j-bootsplash.tga
+
+update() {
+  if command -v update-grub >/dev/null 2>&1 && [ -e /boot/grub/grub.cfg ]; then
+    update-grub >/dev/null 2>&1 || echo "bootsplash-grub: update-grub failed" >&2
+  fi
+}
+
+screen_size() {
+  for c in /sys/class/drm/card*-eDP-* /sys/class/drm/card*-LVDS-* /sys/class/drm/card*-DSI-* \
+           /sys/class/drm/card*-*; do
+    [ -r "$c/status" ] && [ "$(cat "$c/status")" = connected ] || continue
+    m=$(head -n 1 "$c/modes" 2>/dev/null)
+    case "$m" in [0-9]*x[0-9]*) echo "${m%%[!0-9x]*}"; return ;; esac
+  done
+  echo 1024x768
+}
+
+case "${1:-setup}" in
+setup)
+  [ -d /boot/grub ] || exit 0
+  size=$(screen_size)
+  /usr/sbin/bootsplash grub-image "$size" "$IMG.new"
+  mv "$IMG.new" "$IMG"
+  mkdir -p /etc/default/grub.d
+  cat > "$CFG.new" <<EOT
+# Written by bootsplash-grub (nextspace-j-bootsplash): run it again after a
+# change of the screen; "bootsplash-grub remove" takes this away.
+GRUB_CMDLINE_LINUX_DEFAULT="\$GRUB_CMDLINE_LINUX_DEFAULT splash"
+GRUB_TERMINAL_OUTPUT=gfxterm
+GRUB_GFXMODE=$size,auto
+GRUB_GFXPAYLOAD_LINUX=keep
+GRUB_BACKGROUND=$IMG
+GRUB_TIMEOUT_STYLE=\${GRUB_TIMEOUT_STYLE:-hidden}
+EOT
+  mv "$CFG.new" "$CFG"
+  update
+  ;;
+remove)
+  rm -f "$CFG" "$IMG"
+  update
+  ;;
+*)
+  echo "usage: bootsplash-grub [setup|remove]" >&2
+  exit 2
+  ;;
+esac
