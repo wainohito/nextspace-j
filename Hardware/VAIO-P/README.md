@@ -6,7 +6,7 @@ apt リポジトリの bookworm i386 に置いて、`apt upgrade` で更新で�
 
 | パッケージ | 内容 |
 |---|---|
-| `linux-image-vaiop` | 専用カーネル（いまは `linux-image-6.1.195-vaiop-pb`）。新しく作ったカーネルに依存が移るので、`apt upgrade` で更新されます |
+| `linux-image-vaiop` | 専用カーネル（いまは `linux-image-6.1.195-vaiop-pb`）。新しく作ったカーネルに依存が移るので、`apt upgrade` で更新されます。`vaiop-poulsback` にも依存するので、元のドライバのカーネルから更新すると GPU のドライバも入ります |
 | `linux-headers-vaiop` | そのヘッダ（DKMS を使うときだけ） |
 | `vaiop-tuning` | GMA500 の機種だけの設定（下記）。ほかの機種では何もしません |
 | `vaiop-poulsback` | Poulsback の OpenGL・VA-API・X ドライバと、その apt リポジトリ（下記） |
@@ -20,7 +20,9 @@ kernel/build.sh config /boot/config-6.1.0-NN-686 # vaiop.config を作り直す
 
 どの x86 の Debian でも作れます（amd64 では ARCH=i386 で作ります）。ソースは
 kernel.org から取り、`patches/` を当てます。新しい版にするときは `build.sh` の
-`V` を変え、同じ版を作り直すときは `REV` を 1 つ上げてください。
+`V` を変え、同じ版を作り直すときは `REV` を 1 つ上げてください。メタパッケージ
+（`linux-image-vaiop`・`linux-headers-vaiop`）の依存だけを変えるときは `MREV` を上げて
+`kernel/build.sh meta OUT_DIR` で作ります（版は `$V-$REV$MREV~deb12`）。
 
 GMA500 のドライバは [Poulsback](https://poulsback.in)（MIT /
 GPL-2.0）のものです。リリースのカーネルの corresponding-source（`build.sh` の
