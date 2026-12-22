@@ -24,6 +24,8 @@ set -euo pipefail
 
 V=6.1.195        # the kernel.org version
 REV=5            # our package revision: one more for each new build of $V
+MREV=+1          # the metapackages' own change on top ($V-$REV$MREV~deb12;
+                 # "" again with a new REV): "build.sh meta OUT_DIR" makes them alone
 LV=-vaiop-pb     # local version: a new name keeps the older kernel installed
 # Poulsback: the release, its kernel corresponding-source archive and the
 # kernel uapi version its user-space packages ask for (packaging/packages.json)
@@ -170,7 +172,7 @@ meta_package() {  # NAME DEPENDS DESCRIPTION
   rm -rf "$d"; mkdir -p "$d/DEBIAN"
   cat > "$d/DEBIAN/control" <<EOT
 Package: $1
-Version: $V-$REV~deb12
+Version: $V-$REV$MREV~deb12
 Architecture: i386
 Maintainer: NEXTSPACE-J <https://github.com/wainohito/nextspace-j>
 Depends: $2
@@ -182,7 +184,18 @@ Description: $3
  VGN-P: Atom Z5xx, GMA500) by NEXTSPACE-J, so that apt upgrade brings
  the new ones.
 EOT
-  dpkg-deb --root-owner-group -Zxz --build "$d" "$OUT/${1}_$V-$REV~deb12_i386.deb" >/dev/null
+  dpkg-deb --root-owner-group -Zxz --build "$d" "$OUT/${1}_$V-$REV$MREV~deb12_i386.deb" >/dev/null
+}
+
+# linux-image-vaiop brings the GPU drivers too: the kernel's driver is
+# Poulsback's, and an upgrade from the gma500_gfx kernel must not leave
+# out its user space (vaiop-poulsback is a new package: apt upgrade alone
+# would not install it)
+meta_packages() {
+  meta_package linux-image-vaiop "linux-image-$V$LV (= $V-$REV~deb12), vaiop-poulsback" \
+    "Linux kernel for the Sony VAIO type P (latest)"
+  meta_package linux-headers-vaiop "linux-headers-$V$LV (= $V-$REV~deb12), linux-image-vaiop (= $V-$REV$MREV~deb12)" \
+    "Linux kernel headers for the Sony VAIO type P (latest)"
 }
 
 provides() {  # DEB "PROVIDES": add a Provides line to a built package
@@ -200,6 +213,14 @@ if [ "${1:-}" = config ]; then
   exit 0
 fi
 
+if [ "${1:-}" = meta ]; then
+  OUT=$(mkdir -p "${2:-$HERE/out}" && cd "${2:-$HERE/out}" && pwd)
+  WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
+  meta_packages
+  ls -la "$OUT"/linux-*-vaiop_*
+  exit 0
+fi
+
 OUT=$(mkdir -p "${1:-$HERE/out}" && cd "${1:-$HERE/out}" && pwd)
 source_tree
 cp "$HERE/vaiop.config" "$OBJ/.config"
@@ -214,8 +235,5 @@ for p in linux-image linux-headers; do
   mv "$WORK/$p-$V${LV}_$V-$REV~deb12_i386.deb" "$OUT/"
 done
 rm -f "$WORK"/linux-libc-dev_*.deb "$WORK"/linux-upstream_*
-meta_package linux-image-vaiop "linux-image-$V$LV (= $V-$REV~deb12)" \
-  "Linux kernel for the Sony VAIO type P (latest)"
-meta_package linux-headers-vaiop "linux-headers-$V$LV (= $V-$REV~deb12), linux-image-vaiop (= $V-$REV~deb12)" \
-  "Linux kernel headers for the Sony VAIO type P (latest)"
+meta_packages
 ls -la "$OUT"
