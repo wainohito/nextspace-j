@@ -6,9 +6,13 @@
 # does nothing on other computers (unless --force); the package applies
 # them when installed and reverts them when removed.
 #
-#   - Xorg: the modesetting driver without acceleration, and no GLX (the
-#     GMA500 has no usable OpenGL; GLX loaded Mesa swrast and LLVM, 155 MB,
-#     at every start of the X server).  OpenGL programs do not run.
+#   - Xorg on the stock driver (gma500_gfx): the modesetting driver without
+#     acceleration (20-gma500.conf; a kernel with Poulsback's driver gets
+#     Poulsback's X driver instead).
+#   - without Poulsback's OpenGL (poulsback-mesa): no GLX (the stock driver
+#     has no usable OpenGL; GLX loaded Mesa swrast and LLVM, 155 MB, at every
+#     start of the X server).  OpenGL programs do not run.  With it, GLX
+#     stays; the package's trigger applies again when it comes or goes.
 #   - the display driver loaded early (vaiop-gpu-early.service).
 #   - GRUB's first entry: the VAIO kernel (linux-image-vaiop) without
 #     initramfs (/etc/grub.d/09_vaiop-fast), left out after two starts that
@@ -26,6 +30,8 @@ STATE=/var/lib/vaiop-tuning
 XCONF=/etc/X11/xorg.conf.d
 FILES="$XCONF/20-gma500.conf $XCONF/30-vaiop-noglx.conf /etc/systemd/system/vaiop-gpu-early.service /etc/systemd/system/vaiop-fast-ok.service"
 GRUBENV=/boot/grub/grubenv
+# Poulsback's OpenGL (poulsback-mesa): GLX is wanted
+PB_GL=/usr/lib/i386-linux-gnu/libGLX_poulsback.so.0
 
 # Services the start waits for and a VAIO P seldom needs: the ones enabled
 # are turned off and noted in $STATE/disabled
@@ -80,7 +86,11 @@ apply() {
   fi
   mkdir -p "$XCONF" "$STATE"
   install -m 644 "$SHARE/20-gma500.conf" "$XCONF/20-gma500.conf"
-  install -m 644 "$SHARE/30-vaiop-noglx.conf" "$XCONF/30-vaiop-noglx.conf"
+  if [ -e "$PB_GL" ]; then
+    rm -f "$XCONF/30-vaiop-noglx.conf"
+  else
+    install -m 644 "$SHARE/30-vaiop-noglx.conf" "$XCONF/30-vaiop-noglx.conf"
+  fi
   install -m 644 "$SHARE/vaiop-gpu-early.service" /etc/systemd/system/vaiop-gpu-early.service
   install -m 644 "$SHARE/vaiop-fast-ok.service" /etc/systemd/system/vaiop-fast-ok.service
   if [ -d /run/systemd/system ]; then
@@ -122,8 +132,15 @@ status() {
   if [ -s "$STATE/disabled" ]; then
     echo "not started at boot: $(tr '\n' ' ' < "$STATE/disabled")"
   fi
+  if [ -e "$PB_GL" ]; then echo "Poulsback OpenGL: yes (GLX on)"; else echo "Poulsback OpenGL: no"; fi
+  for d in /sys/class/drm/card[0-9]; do
+    [ -e "$d/device/driver" ] || continue
+    echo "display driver: $(basename "$(readlink "$d/device/driver")")"
+  done
   if grep -qs "menuentry .* --id vaiop-fast" /boot/grub/grub.cfg; then
-    echo "GRUB: the VAIO entry without initramfs is there"
+    echo "GRUB: the VAIO entry without initramfs is there: $(sed -n "s/^menuentry .*(VAIO type P, \(.*\))' --id vaiop-fast.*/\1/p" /boot/grub/grub.cfg)"
+  elif [ ! -r /boot/grub/grub.cfg ]; then
+    echo "GRUB: (run as root to see the entries)"
     case "$(grub-editenv "$GRUBENV" list 2>/dev/null | sed -n 's/^vaiop_fast_tries=//p')" in
       2) echo "  left out: it failed to start twice ('vaiop-tuning apply' brings it back)" ;;
     esac

@@ -1,6 +1,6 @@
 #!/bin/sh
 # 09_vaiop-fast (vaiop-tuning): GRUB's first entry on a VAIO type P, the
-# newest VAIO kernel (linux-image-vaiop) started without initramfs.  The
+# VAIO kernel (linux-image-vaiop) started without initramfs.  The
 # kernel has the disk (PATA) and ext4 built in and finds the root partition
 # by its PARTUUID; the boot takes 2 to 3 seconds less than with the
 # initramfs.
@@ -23,7 +23,14 @@ exec_prefix=/usr
 datarootdir=/usr/share
 . /usr/share/grub/grub-mkconfig_lib
 
-k=$(ls /boot/vmlinuz-*-vaiop 2>/dev/null | sed 's|^/boot/vmlinuz-||' | sort -V | tail -1)
+# The kernel linux-image-vaiop depends on (it moves to each new one), else
+# the newest VAIO kernel (releases *-vaiop, *-vaiop-*)
+k=$(dpkg-query -W -f '${Depends}' linux-image-vaiop 2>/dev/null |
+    sed -n 's/^linux-image-\([^ ,]*\).*/\1/p')
+if [ -z "$k" ] || [ ! -f "/boot/vmlinuz-$k" ]; then
+  k=$(ls /boot/vmlinuz-*-vaiop /boot/vmlinuz-*-vaiop-* 2>/dev/null |
+      sed 's|^/boot/vmlinuz-||' | sort -V | tail -1)
+fi
 [ -n "$k" ] || exit 0
 # (GRUB_FS says ext2 for ext2, 3 and 4: the type the kernel mounts)
 [ "$(findmnt -n -o FSTYPE /)" = ext4 ] || exit 0

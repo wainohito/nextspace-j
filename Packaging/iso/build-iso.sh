@@ -9,8 +9,10 @@
 #   trixie   -> amd64 (Debian 13), or arm64 with ISO_ARCH=arm64
 #
 #   ISO_VARIANT=vaiop (bookworm): for the Sony VAIO type P (VPCP11, VGN-P),
-#   with its kernel and settings (Hardware/VAIO-P: linux-image-vaiop and
-#   vaiop-tuning, their .deb in DEB_DIR too): nextspace-j-DATE-i386-vaiop.iso
+#   with its kernel, settings and GPU drivers (Hardware/VAIO-P:
+#   linux-image-vaiop, vaiop-tuning and vaiop-poulsback, with Poulsback's
+#   poulsback-mesa, poulsback-vaapi and xserver-xorg-video-poulsback; their
+#   .deb in DEB_DIR too): nextspace-j-DATE-i386-vaiop.iso
 #
 # DEB_DIR holds the nextspace-j*.deb of that Debian release and architecture
 # (Packaging/deb/build-debs.sh), with whitegate and (Debian 13) inspectan.  Needs: sudo apt install simple-cdd gpgv
@@ -58,14 +60,18 @@ for deb in "$DEBS"/nextspace-j*_*~deb${DEBVER}_${ARCH}.deb "$DEBS"/whitegate_*~d
 done
 [ $n -gt 0 ] || { echo "no nextspace-j*~deb${DEBVER}_${ARCH}.deb in $DEBS" >&2; exit 1; }
 if [ "$VARIANT" = vaiop ]; then
-  for p in linux-image-vaiop vaiop-tuning; do
+  VAIOP_PKGS="vaiop-tuning vaiop-poulsback poulsback-mesa poulsback-vaapi xserver-xorg-video-poulsback"
+  for p in linux-image-vaiop $VAIOP_PKGS; do
     ls "$DEBS"/${p}_*~deb${DEBVER}_*.deb >/dev/null 2>&1 || { echo "ISO_VARIANT=vaiop: no ${p}_*~deb${DEBVER}_*.deb in $DEBS" >&2; exit 1; }
   done
-  # the newest kernel (linux-image-vaiop depends on it) and the settings
+  # the newest kernel (linux-image-vaiop depends on it), the settings and
+  # the GPU drivers (Poulsback's user space; the kernel has its driver)
   k=$(ls "$DEBS"/linux-image-vaiop_*~deb${DEBVER}_${ARCH}.deb | sort -V | tail -1)
   kpkg=$(dpkg-deb -f "$k" Depends | sed 's/ *(.*//; s/,.*//')
-  cp "$k" "$(ls "$DEBS"/${kpkg}_*~deb${DEBVER}_${ARCH}.deb | sort -V | tail -1)" \
-     "$(ls "$DEBS"/vaiop-tuning_*~deb${DEBVER}_all.deb | sort -V | tail -1)" "$WORK/local/"
+  cp "$k" "$(ls "$DEBS"/${kpkg}_*~deb${DEBVER}_${ARCH}.deb | sort -V | tail -1)" "$WORK/local/"
+  for p in $VAIOP_PKGS; do
+    cp "$(ls "$DEBS"/${p}_*~deb${DEBVER}_*.deb | sort -V | tail -1)" "$WORK/local/"
+  done
 fi
 VERSION=$(dpkg-deb -f "$(ls "$WORK"/local/nextspace-j-desktop_*.deb)" Version)
 
@@ -136,8 +142,9 @@ if ls "$WORK"/local/inspectan_*.deb >/dev/null 2>&1; then
 fi
 # The VAIO type P: its kernel (GRUB starts it first, without initramfs:
 # vaiop-tuning's 09_vaiop-fast; Debian's 686 kernel stays as the spare)
+# and the GPU drivers (vaiop-poulsback brings the rest)
 if [ "$VARIANT" = vaiop ]; then
-  printf 'linux-image-vaiop\nvaiop-tuning\n' >> "$WORK/profiles/nextspace-j.packages"
+  printf 'linux-image-vaiop\nvaiop-tuning\nvaiop-poulsback\n' >> "$WORK/profiles/nextspace-j.packages"
 fi
 cat > "$WORK/nextspace-j.conf" <<EOF
 profiles="nextspace-j"

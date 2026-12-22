@@ -1,0 +1,13 @@
+{
+    ApplicationName = TubeView;
+    ApplicationDescription = "Search YouTube and play videos with mpv";
+    ApplicationIcon = "TubeView.tiff";
+    ApplicationRelease = "0.2";
+    FullVersionID = "0.2";
+    Copyright = "NEXTSPACE-J";
+    CopyrightDescription = "GPL-2.0-or-later";
+    NSExecutable = TubeView;
+    NSIcon = "TubeView.tiff";
+    NSPrincipalClass = NSApplication;
+    NSRole = Viewer;
+}

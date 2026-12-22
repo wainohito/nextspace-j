@@ -1,6 +1,12 @@
 #!/bin/sh
 set -e
-if [ "$1" = configure ]; then
-  /usr/sbin/vaiop-tuning apply
-  udevadm trigger --subsystem-match=block --action=change >/dev/null 2>&1 || true
-fi
+case "$1" in
+  configure)
+    /usr/sbin/vaiop-tuning apply
+    udevadm trigger --subsystem-match=block --action=change >/dev/null 2>&1 || true
+    ;;
+  triggered)
+    # only where the settings are in use
+    if [ -f /var/lib/vaiop-tuning/applied ]; then /usr/sbin/vaiop-tuning apply >/dev/null; fi
+    ;;
+esac

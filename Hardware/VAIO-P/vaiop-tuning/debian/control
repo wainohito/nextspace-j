@@ -8,9 +8,10 @@ Section: admin
 Priority: optional
 Description: settings for the Sony VAIO type P and other GMA500 computers
  On a computer with the Intel GMA500 (Poulsbo) display adapter (VAIO type P:
- VGN-P and VPCP11): the X server with the modesetting driver, without
- acceleration and without GLX (OpenGL programs do not run), and the display
- driver loaded early so the login window comes sooner, and GRUB's first
+ VGN-P and VPCP11): with the stock display driver, the X server with the
+ modesetting driver without acceleration; without Poulsback's OpenGL
+ (poulsback-mesa), no GLX (OpenGL programs do not run); the display driver
+ loaded early so the login window comes sooner; and GRUB's first
  entry the VAIO kernel (linux-image-vaiop) without initramfs, which GRUB
  leaves out after two starts that failed.  dictd and networking.service
  (when ifupdown has only the loopback) are not started at boot.  Nothing is

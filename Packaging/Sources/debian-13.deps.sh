@@ -240,6 +240,8 @@ EXTRA_APPS_RUN_DEPS="
     vlc-bin
     vlc-plugin-base
     vlc-plugin-video-output
+    mpv
+    curl
     scrot
     slop
     ffmpeg

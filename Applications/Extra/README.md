@@ -15,7 +15,7 @@ DocumentViewer is built PDF-only; HTML viewing needs the WebKit framework
 from gs-webbrowser (`make html=yes`).
 
 Runtime dependencies (Debian 13): vlc-bin vlc-plugin-base vlc-plugin-video-output
-(Player), scrot slop ffmpeg (ScreenShot), sane-utils (ScanImage), avahi-utils
+(Player), mpv curl python3 (TubeView), scrot slop ffmpeg (ScreenShot), sane-utils (ScanImage), avahi-utils
 (NetHood), recollcmd poppler-utils unrtf (Librarian), freerdp3-x11 (RemoteView), rclone (CloudManager).
 Build dependencies: libfreetype-dev (PDFKit), libsdl2-dev libvncserver-dev (RemoteView).
 

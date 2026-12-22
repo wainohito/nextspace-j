@@ -1,0 +1,6 @@
+# vaiop-poulsback: Poulsback's user space only.  Its own kernel (and the
+# metapackages that bring it) stay out: linux-image-vaiop has the driver
+# (poulsback.ko) and Provides the poulsback-kernel-uapi the rest asks for.
+Package: poulsback poulsback-xorg poulsback-xlibre poulsback-wayland poulsback-initramfs linux-image-*poulsback* linux-headers-*poulsback*
+Pin: release o=Poulsback
+Pin-Priority: -1

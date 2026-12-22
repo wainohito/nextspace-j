@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+# the same repository written by hand (poulsback.in's instructions): once
+if [ "$1" = configure ] && grep -qs 'repo\.poulsback\.in/debian/bookworm' /etc/apt/sources.list.d/poulsback.list; then
+  rm -f /etc/apt/sources.list.d/poulsback.list
+fi

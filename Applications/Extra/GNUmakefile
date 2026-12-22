@@ -33,6 +33,7 @@ SUBPROJECTS = \
 	Sketch \
 	SystemManager \
 	SystemUpdate \
+	TubeView \
 	VolMon \
 	WebBrowser \
 	WhiteGate \

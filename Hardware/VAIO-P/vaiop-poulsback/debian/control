@@ -1,0 +1,14 @@
+Package: vaiop-poulsback
+Version: @VERSION@
+Architecture: all
+Maintainer: NEXTSPACE-J <https://github.com/wainohito/nextspace-j>
+Homepage: https://github.com/wainohito/nextspace-j
+Depends: linux-image-vaiop (>= 6.1.195-5~deb12), poulsback-mesa, poulsback-vaapi, xserver-xorg-video-poulsback, mpv
+Section: x11
+Priority: optional
+Description: GPU drawing and video decoding for the Sony VAIO type P
+ Poulsback (https://poulsback.in) on the VAIO kernel (linux-image-vaiop,
+ whose GMA500 driver is Poulsback's poulsback.ko): OpenGL 2.1 / OpenGL ES
+ 2.0 (poulsback-mesa), H.264, MPEG-2, MPEG-4 and VC-1 decoding on the GPU
+ with VA-API (poulsback-vaapi, mpv --hwdec=vaapi) and its X driver.  Also
+ Poulsback's apt repository and signing key, without its own kernel.

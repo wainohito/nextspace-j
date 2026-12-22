@@ -1,0 +1,9 @@
+# vaiop-poulsback: Poulsback's OpenGL, VA-API and X driver for the GMA500
+# (https://poulsback.in).  Only its user space: the kernel driver is in
+# linux-image-vaiop (see /etc/apt/preferences.d/vaiop-poulsback).
+Types: deb
+URIs: https://repo.poulsback.in/debian/bookworm
+Suites: bookworm
+Components: main
+Architectures: i386
+Signed-By: /usr/share/keyrings/poulsback.gpg
