@@ -1979,6 +1979,25 @@ Bool _get_next_prop_new_event(Display *display, XEvent *event, char *arg) {
       *t = extents[2];
       *b = extents[3];
       XFree(extents);
+      /* NEXTSPACE-J: what the window manager says of a decorated window
+         of this style is what the next ones get too (the frame and content
+         rectangles of a window not yet on the screen are computed with no
+         window): sizes measured in another session, at another scale
+         factor (_GNUSTEP_FRAME_OFFSETS on the root window), or before the
+         window manager changed its frames, put the content 12 points too
+         low. Only titled windows with a frame (not a borderless, a
+         fullscreen or a shaded one, whose extents are not the style's). */
+      if ((style & NSTitledWindowMask) && *t > 0 && *b > 0) {
+        o = generic.offsets + (style & 15);
+        if (o->known == NO || o->l != *l || o->r != *r || o->t != *t || o->b != *b) {
+          NSDebugLLog(@"Offset", @"Style %u offsets now %f, %f, %f, %f", style, *l, *r, *t, *b);
+          o->l = *l;
+          o->r = *r;
+          o->t = *t;
+          o->b = *b;
+          o->known = YES;
+        }
+      }
       return;
     }
   }

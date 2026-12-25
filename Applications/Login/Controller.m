@@ -19,6 +19,7 @@
 // Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111 USA.
 //
 
+#include <X11/Xlib.h>
 #import "Controller.h"
 #import "UserSession.h"
 
@@ -82,6 +83,28 @@ LoginExitCode panelExitCode;
   }
 }
 
+// NEXTSPACE-J: GNUstep applications keep the sizes of the window manager's
+// frames (title bar, resize bar) on the root window (_GNUSTEP_FRAME_OFFSETS)
+// once one of them has measured them, and the X server outlives the
+// session. A session with another scale factor (Preferences > Scale) has
+// other frames: with the old sizes its windows were drawn 12 points too
+// low, a black band under the title bar and the bottom cut off. Forgotten
+// at each login: the first application of the session measures them again.
+static void forgetFrameOffsets(void)
+{
+  Display *dpy = XOpenDisplay(NULL);
+  Atom atom;
+
+  if (dpy == NULL) {
+    return;
+  }
+  atom = XInternAtom(dpy, "_GNUSTEP_FRAME_OFFSETS", True);
+  if (atom != None) {
+    XDeleteProperty(dpy, DefaultRootWindow(dpy), atom);
+  }
+  XCloseDisplay(dpy);
+}
+
 - (void)openSessionForUser:(NSString *)user
 {
   UserSession *session;
@@ -100,6 +123,7 @@ LoginExitCode panelExitCode;
   [userSessions setObject:session forKey:user];  // remember user session
   [session release];
 
+  forgetFrameOffsets();
   [self runUserSession:session];
 
   NSLog(@"(openSessionForUser:) session was STARTED!");
