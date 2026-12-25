@@ -1455,6 +1455,11 @@ is_toggle_key(NSString *key, unichar c, BOOL ctrl, BOOL shift, BOOL alt, BOOL cm
   return NO;
 }
 
+- (BOOL) handleKeyEvent: (NSEvent *)event client: (id)client
+{
+  return [event type] == NSKeyDown && [self _handleKey: event client: client];
+}
+
 - (void) handleKeyboardEvents: (NSArray *)eventArray client: (id)client
 {
   for (NSEvent *e in eventArray)

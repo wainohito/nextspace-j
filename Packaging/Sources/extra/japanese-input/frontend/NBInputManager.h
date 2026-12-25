@@ -29,5 +29,11 @@ extern NSString * const NBInputMethodStateNotification;
 /* Tells the menu bar the mode, when the app is the active one. */
 - (void) postStateIfActive;
 - (void) setEngine: (NSString *)engine;
+/* For a view that reads its keys itself instead of interpretKeyEvents:
+   (Terminal's TerminalView, which handles setMarkedText:selectedRange:,
+   insertText: and firstRectForCharacterRange:): a key down for the
+   composer and the toggle key. NO when not taken: the view handles it as
+   it does without an input method. */
+- (BOOL) handleKeyEvent: (NSEvent *)event client: (id)client;
 
 @end

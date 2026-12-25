@@ -209,6 +209,8 @@ struct selection_range {
 @interface TerminalView (InputMethod)
 - (void)setMarkedText:(id)aString selectedRange:(NSRange)selRange;
 - (BOOL)hasMarkedText;
+- (void)insertText:(id)aString;
+- (NSRect)firstRectForCharacterRange:(NSRange)range;
 - (NSRange)markedRange;
 - (void)unmarkText;
 - (void)updateInputMethodSpot:(BOOL)force;

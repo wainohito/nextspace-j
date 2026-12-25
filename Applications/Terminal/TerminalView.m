@@ -1350,6 +1350,20 @@ static BOOL isEastAsianWide(unichar ch)
     return;
   }
 
+  // NEXTSPACE-J: NBInputMethod, the Japanese input inside the application
+  // (an NSInputManager: other views reach it through interpretKeyEvents:,
+  // which this one doesn't call, so its toggle key and its composition
+  // never saw a key here). The key goes to it first; what it doesn't take
+  // goes to the terminal as before. Its text comes back by insertText:,
+  // its composition by setMarkedText:selectedRange: (as with XIM).
+  {
+    id im = [NSInputManager currentInputManager];
+    if ([im respondsToSelector:@selector(handleKeyEvent:client:)] &&
+        [im handleKeyEvent:e client:self]) {
+      return;
+    }
+  }
+
   [terminalParser handleKeyEvent:e];
 
   // Catch Retrun and Conrtol+C key press
@@ -1537,6 +1551,39 @@ static int utf8FromUnichar(unichar uch, char *buf)
 - (BOOL)hasMarkedText
 {
   return [markedText length] > 0;
+}
+
+// Text from an input method (NBInputMethod: the converted text) goes to the
+// program as if typed
+- (void)insertText:(id)aString
+{
+  NSString *str = [aString isKindOfClass:[NSAttributedString class]] ? [aString string] : aString;
+
+  if (markedText != nil) {
+    [self setMarkedText:@"" selectedRange:NSMakeRange(0, 0)];
+  }
+  if ([str length] > 0 && master_fd != -1) {
+    [terminalParser sendString:str];
+  }
+}
+
+// Where the input method's candidate list goes: under the caret of the
+// composition (screen coordinates)
+- (NSRect)firstRectForCharacterRange:(NSRange)range
+{
+  NSWindow *window = [self window];
+  NSRect r;
+  int x, y;
+
+  if (window == nil || fx <= 0 || fy <= 0) {
+    return NSZeroRect;
+  }
+  [self _markedTextCellForIndex:markedCaret x:&x y:&y];
+  if (y >= screen_height) {
+    y = screen_height - 1;
+  }
+  r = [self convertRect:[self _rectForCellX:x Y:y width:1] toView:nil];
+  return [window convertRectToScreen:r];
 }
 
 - (NSRange)markedRange
