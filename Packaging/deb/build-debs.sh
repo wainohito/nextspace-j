@@ -326,6 +326,11 @@ install -D -m 755 "$EXTRA_DIR/nextspace-clock-save" "$B/nextspace-clock-save"
 for u in nextspace-j-clock.service nextspace-j-clock-save.service nextspace-j-clock.timer; do
   install -D -m 644 "$EXTRA_DIR/$u" "$P/usr/lib/systemd/system/$u"
 done
+# NetworkManager asks a page over plain HTTP whether the internet is
+# reached, and so finds the networks that want a login first (the tray
+# opens their page)
+install -D -m 644 "$EXTRA_DIR/nm-connectivity.conf" \
+        "$P/usr/lib/NetworkManager/conf.d/20-nextspace-j-connectivity.conf"
 install -D -m 755 "$EXTRA_DIR/nextspace-login-setting" "$B/nextspace-login-setting"
 install -D -m 440 "$EXTRA_DIR/nextspace-login-setting.sudoers" "$P/etc/sudoers.d/nextspace-login-setting"
 install -D -m 440 "$EXTRA_DIR/nextspace-timezone.sudoers" "$P/etc/sudoers.d/nextspace-timezone"
@@ -400,10 +405,11 @@ if [ "$1" = configure ]; then
   /usr/NextSpace/bin/nextspace-lowspec auto >/dev/null 2>&1 || true
   /usr/NextSpace/bin/nextspace-lowspec refresh >/dev/null 2>&1 || true
   # The time remembered at shutdown and every 15 minutes (a clock lost
-  # while off), once now
+  # while off), once now; NetworkManager reads its connectivity check
   systemctl enable nextspace-j-clock.service nextspace-j-clock.timer >/dev/null 2>&1 || true
   if [ -d /run/systemd/system ]; then
     systemctl start nextspace-j-clock.service nextspace-j-clock.timer >/dev/null 2>&1 || true
+    systemctl reload NetworkManager.service >/dev/null 2>&1 || true
   fi
   # NEXTSPACE profile for root (Login.app runs as root)
   [ -d /etc/skel/Library ] && mkdir -p /root/Library && cp -Rn /etc/skel/Library/. /root/Library/ || true

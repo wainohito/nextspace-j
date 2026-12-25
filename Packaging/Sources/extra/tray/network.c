@@ -5,7 +5,12 @@
  * A click opens Preferences > Network; the menu also switches wireless.
  *
  * The state comes from NetworkManager (libnm: D-Bus signals, no polling;
- * a slow refresh for the signal strength). */
+ * a slow refresh for the signal strength).
+ *
+ * A network that wants a login first (on a train, at a hotel: NetworkManager
+ * finds it with its connectivity check, 20-nextspace-j-connectivity.conf):
+ * the gauge is yellow and the login page opens in the browser, once when
+ * the network is found, then with a click on the icon or from the menu. */
 #include <NetworkManager.h>
 #include <math.h>
 
@@ -24,7 +29,14 @@ static struct {
   int level;  /* percent */
   const double *color;
   char *tip;
+  gboolean portal;  /* the network wants a login */
+  char *portal_conn; /* the connection whose login page was opened */
 } net = {.size = 24};
+
+/* Plain HTTP (a login page can only take over a page that is not
+ * encrypted): the page NetworkManager checks, which says "NetworkManager
+ * is online" once the login is done */
+#define PORTAL_PROBE_URL "http://network-test.debian.org/nm"
 
 static const double GREEN[] = {0.16, 0.70, 0.22}, YELLOW[] = {0.93, 0.72, 0.10},
                     RED[] = {0.86, 0.16, 0.14}, DARK[] = {0.12, 0.12, 0.12};
@@ -112,9 +124,14 @@ static void describe(enum kind *kind, int *level, const double **color, GString 
     if (addrs && addrs->len)
       g_string_append_printf(tip, "\n%s", nm_ip_address_get_address(g_ptr_array_index(addrs, 0)));
     NMConnectivityState cs = nm_client_get_connectivity(net.client);
-    if (cs == NM_CONNECTIVITY_NONE || cs == NM_CONNECTIVITY_LIMITED)
-      g_string_append_printf(tip, "\n%s", tr("(no internet)", "(インターネットに届きません)"));
     *color = GREEN;
+    if (cs == NM_CONNECTIVITY_PORTAL) {
+      g_string_append_printf(tip, "\n%s", tr("This network wants a login: click to open its page",
+                                             "ログインが必要なネットワークです: クリックでログインページを開きます"));
+      *color = YELLOW;
+    } else if (cs == NM_CONNECTIVITY_NONE || cs == NM_CONNECTIVITY_LIMITED) {
+      g_string_append_printf(tip, "\n%s", tr("(no internet)", "(インターネットに届きません)"));
+    }
     return;
   }
   if (st >= NM_DEVICE_STATE_PREPARE && st < NM_DEVICE_STATE_ACTIVATED) {
@@ -130,6 +147,20 @@ static void describe(enum kind *kind, int *level, const double **color, GString 
   else
     why = tr("disconnected", "接続していません");
   g_string_printf(tip, "%s (%s): %s", kind_text, name, why);
+}
+
+static gboolean in_portal(void)
+{
+  return net.client != NULL && nm_client_get_nm_running(net.client) &&
+         nm_client_get_connectivity(net.client) == NM_CONNECTIVITY_PORTAL;
+}
+
+/* The login page: the browser asks for a plain HTTP page, which the network
+ * answers with its own */
+static void open_portal(void)
+{
+  const char *argv[] = {"xdg-open", PORTAL_PROBE_URL, NULL};
+  spawn(argv);
 }
 
 static void changed(void) { update(); }
@@ -236,6 +267,19 @@ static void update(void)
   GString *tip = g_string_new(NULL);
 
   describe(&kind, &level, &color, tip);
+  /* A network found to want a login: its page, once for each connection
+   * (not again if the state comes and goes) */
+  gboolean portal = in_portal();
+  if (portal && !net.portal) {
+    NMActiveConnection *ac = nm_client_get_primary_connection(net.client);
+    const char *conn = ac ? nm_object_get_path(NM_OBJECT(ac)) : "";
+    if (net.portal_conn == NULL || strcmp(net.portal_conn, conn) != 0) {
+      g_free(net.portal_conn);
+      net.portal_conn = g_strdup(conn);
+      open_portal();
+    }
+  }
+  net.portal = portal;
   if (kind != net.kind || level != net.level || color != net.color) {
     net.kind = kind, net.level = level, net.color = color;
     redraw();
@@ -253,6 +297,10 @@ static gboolean tick(gpointer unused)
   /* the signal strength changes on the access point: a slow refresh is
    * enough for the gauge */
   update();
+  /* While a login is awaited, NetworkManager is asked again soon (it would
+   * check again only after its interval, 5 minutes) */
+  if (net.portal)
+    nm_client_check_connectivity_async(net.client, NULL, NULL, NULL);
   return G_SOURCE_CONTINUE;
 }
 
@@ -269,7 +317,15 @@ static gboolean on_size(GtkStatusIcon *icon, int size, gpointer u)
 
 static void on_activate(GtkStatusIcon *icon, gpointer u)
 {
-  open_preferences("Network");
+  if (in_portal())
+    open_portal();
+  else
+    open_preferences("Network");
+}
+
+static void on_portal(GtkMenuItem *item, gpointer u)
+{
+  open_portal();
 }
 
 static void on_prefs(GtkMenuItem *item, gpointer u)
@@ -289,7 +345,13 @@ static void on_menu(GtkStatusIcon *icon, guint button, guint time, gpointer u)
   if (menu)
     gtk_widget_destroy(menu);
   menu = gtk_menu_new();
-  GtkWidget *item = gtk_menu_item_new_with_label(tr("Network Preferences...", "ネットワークの設定..."));
+  GtkWidget *item;
+  if (in_portal()) {
+    item = gtk_menu_item_new_with_label(tr("Open the Login Page...", "ログインページを開く..."));
+    g_signal_connect(item, "activate", G_CALLBACK(on_portal), NULL);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
+  }
+  item = gtk_menu_item_new_with_label(tr("Network Preferences...", "ネットワークの設定..."));
   g_signal_connect(item, "activate", G_CALLBACK(on_prefs), NULL);
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
 
