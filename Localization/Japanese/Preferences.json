@@ -339,6 +339,7 @@
 "Off: set the time by hand": "オフ: 時刻は手動で設定します",
 "Set by NTP (synchronized)": "NTP で自動設定中 (同期済み)",
 "Set by NTP (not synchronized yet)": "NTP で自動設定中 (未同期)",
+"Until then, the time can be set by hand.": "同期するまでは、手動でも設定できます。",
 "The time is set automatically by NTP. Turn NTP off to set it by hand.": "時刻は NTP で自動設定されています。手動で設定するには NTP をオフにします。",
 "Earlier (the hour, minute or second the cursor is in)": "戻す (カーソルのある時・分・秒)",
 "Later (the hour, minute or second the cursor is in)": "進める (カーソルのある時・分・秒)",

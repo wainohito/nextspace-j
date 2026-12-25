@@ -1,0 +1,17 @@
+#!/bin/sh
+# NEXTSPACE-J: remembers the time, for computers whose clock is lost while
+# they are off (a flat clock battery: the clock starts at 2023-01-01 or
+# so). systemd sets the clock forward at the next start to the time of
+# /var/lib/systemd/timesync/clock when it is behind it, which
+# systemd-timesyncd keeps; NEXTSPACE-J uses chrony, so this does it: at
+# shutdown and every 15 minutes (nextspace-j-clock.service, .timer), and
+# when the time is set in Preferences (nextspace-timezone-helper).
+#
+# Without it the clock started at systemd's own date (some months back)
+# until a time server answered: with no network, or on a network that
+# wants a login first (on a train, at a hotel), the login page failed on a
+# certificate "not yet valid".
+set -u
+dir=/var/lib/systemd/timesync
+[ "$(id -u)" = 0 ] || { echo "must run as root" >&2; exit 1; }
+mkdir -p "$dir" && touch "$dir/clock"

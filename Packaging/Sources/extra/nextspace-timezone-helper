@@ -1,6 +1,7 @@
 #!/bin/sh
 # NEXTSPACE-J Preferences (Date & Time): sets the system time zone, turns
-# time synchronization (NTP) on or off, or sets the clock (NTP off).
+# time synchronization (NTP) on or off, or sets the clock (NTP off, or on
+# and not synchronized yet).
 # Run with sudo (no password for the sudo group:
 # /etc/sudoers.d/nextspace-timezone):
 #
@@ -40,7 +41,17 @@ if [ $# -eq 2 ] && [ "$1" = "--set-time" ]; then
   fi
   # In the system's time zone (/etc/localtime), as Preferences shows it
   unset TZ
-  exec timedatectl set-time -- "$t"
+  # timedated refuses while NTP is on; Preferences offers the change then
+  # too, while NTP has not reached a server yet (no network, or one that
+  # wants a login first): NTP is turned off for it and on again (chrony,
+  # started again, corrects the clock once a server answers)
+  ntp=$(timedatectl show -p NTP --value 2>/dev/null)
+  [ "$ntp" = yes ] && timedatectl set-ntp false
+  timedatectl set-time -- "$t"; rc=$?
+  [ "$ntp" = yes ] && timedatectl set-ntp true
+  # Remembered for the next start (nextspace-clock-save)
+  [ $rc -eq 0 ] && /usr/NextSpace/bin/nextspace-clock-save 2>/dev/null
+  exit $rc
 fi
 [ $# -eq 1 ] || usage
 zone=$1

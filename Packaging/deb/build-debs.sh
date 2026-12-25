@@ -321,6 +321,11 @@ install -D -m 644 "$EXTRA_DIR/apt-99nextspace-fonts" "$P/etc/apt/apt.conf.d/99ne
 # unattended-upgrades makes 20auto-upgrades itself: a later file wins
 install -D -m 644 "$EXTRA_DIR/apt-20auto-upgrades" "$P/etc/apt/apt.conf.d/21nextspace-auto-upgrades"
 install -D -m 755 "$EXTRA_DIR/nextspace-timezone-helper" "$B/nextspace-timezone-helper"
+# The time remembered for the next start (a clock lost while off; see the file)
+install -D -m 755 "$EXTRA_DIR/nextspace-clock-save" "$B/nextspace-clock-save"
+for u in nextspace-j-clock.service nextspace-j-clock-save.service nextspace-j-clock.timer; do
+  install -D -m 644 "$EXTRA_DIR/$u" "$P/usr/lib/systemd/system/$u"
+done
 install -D -m 755 "$EXTRA_DIR/nextspace-login-setting" "$B/nextspace-login-setting"
 install -D -m 440 "$EXTRA_DIR/nextspace-login-setting.sudoers" "$P/etc/sudoers.d/nextspace-login-setting"
 install -D -m 440 "$EXTRA_DIR/nextspace-timezone.sudoers" "$P/etc/sudoers.d/nextspace-timezone"
@@ -394,6 +399,12 @@ if [ "$1" = configure ]; then
   fi
   /usr/NextSpace/bin/nextspace-lowspec auto >/dev/null 2>&1 || true
   /usr/NextSpace/bin/nextspace-lowspec refresh >/dev/null 2>&1 || true
+  # The time remembered at shutdown and every 15 minutes (a clock lost
+  # while off), once now
+  systemctl enable nextspace-j-clock.service nextspace-j-clock.timer >/dev/null 2>&1 || true
+  if [ -d /run/systemd/system ]; then
+    systemctl start nextspace-j-clock.service nextspace-j-clock.timer >/dev/null 2>&1 || true
+  fi
   # NEXTSPACE profile for root (Login.app runs as root)
   [ -d /etc/skel/Library ] && mkdir -p /root/Library && cp -Rn /etc/skel/Library/. /root/Library/ || true
   [ -d /etc/skel/.config ] && cp -Rn /etc/skel/.config /root/ || true
@@ -419,7 +430,9 @@ if [ "$1" = remove ] || [ "$1" = purge ]; then
     [ -L "$f" ] && rm -f "$f"
   done
   rm -f /etc/systemd/system/*.wants/nextspace-j-zram.service \
-        /etc/systemd/system/*.wants/nextspace-j-cpu-power.service
+        /etc/systemd/system/*.wants/nextspace-j-cpu-power.service \
+        /etc/systemd/system/*.wants/nextspace-j-clock.service \
+        /etc/systemd/system/*.wants/nextspace-j-clock.timer
   if [ -e /var/lib/nextspace-j/lowspec.wait-online ]; then
     systemctl enable NetworkManager-wait-online.service >/dev/null 2>&1 || true
   fi

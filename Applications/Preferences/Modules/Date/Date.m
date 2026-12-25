@@ -281,8 +281,11 @@
 
   [ntpButton setEnabled:canNTP];
   [ntpButton setState:(canNTP && ntpOn) ? NSOnState : NSOffState];
-  // The time and date can be set by hand only while NTP is off
-  [self _setManualEnabled:!(canNTP && ntpOn)];
+  // The time and date can be set by hand while NTP is off, and while it is
+  // on but has not reached a server yet (no network, or a network that
+  // wants a login first, where a wrong clock makes its page fail): the
+  // helper turns NTP off for the change and on again.
+  [self _setManualEnabled:!(canNTP && ntpOn && synced)];
 
   if (!canNTP) {
     [lines addObject:NSLocalizedString(@"No NTP service is installed.", @"")];
@@ -292,6 +295,7 @@
     [lines addObject:NSLocalizedString(@"Set by NTP (synchronized)", @"")];
   } else {
     [lines addObject:NSLocalizedString(@"Set by NTP (not synchronized yet)", @"")];
+    [lines addObject:NSLocalizedString(@"Until then, the time can be set by hand.", @"")];
   }
 
   if (canNTP && ntpOn) {
@@ -765,7 +769,9 @@ static void collectButtons(NSView *v, NSMutableArray *out)
 }
 
 // Same way as the time zone: timedated if polkit allows it, else the helper
-// a passwordless sudo rule allows (it accepts "YYYY-MM-DD HH:MM:SS" only)
+// a passwordless sudo rule allows (it accepts "YYYY-MM-DD HH:MM:SS" only).
+// timedated refuses while NTP is on (not synchronized yet): the helper
+// turns it off for the change and on again.
 - (void)setDateAndTime:(id)sender
 {
   NSCalendarDate *day = [calendarView date];

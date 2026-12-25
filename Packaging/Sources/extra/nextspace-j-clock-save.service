@@ -1,0 +1,10 @@
+# NEXTSPACE-J: the time remembered every 15 minutes (nextspace-j-clock.timer),
+# for a start after the power was cut without a shutdown
+[Unit]
+Description=Remember the time for the next start
+Documentation=file:/usr/NextSpace/bin/nextspace-clock-save
+ConditionFileIsExecutable=!/usr/lib/systemd/systemd-timesyncd
+
+[Service]
+Type=oneshot
+ExecStart=/usr/NextSpace/bin/nextspace-clock-save

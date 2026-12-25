@@ -1,0 +1,11 @@
+# NEXTSPACE-J: see nextspace-j-clock-save.service
+[Unit]
+Description=Remember the time every 15 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+Unit=nextspace-j-clock-save.service
+
+[Install]
+WantedBy=timers.target
