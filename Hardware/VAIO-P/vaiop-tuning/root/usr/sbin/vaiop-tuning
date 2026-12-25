@@ -20,7 +20,9 @@
 #   - not started at boot (the start waited for them): dictd, the
 #     dictionary server, and networking.service (ifupdown) when it has
 #     nothing but the loopback to bring up (NetworkManager does the rest).
-#     Those turned off are noted and turned on again by revert.
+#     Those turned off are noted and turned on again by revert, but for
+#     dictd where NEXTSPACE-J starts it for each connection
+#     (nextspace-j-dictd.socket): the socket is kept (and turned on).
 #
 # The SanDisk pSSD-P2's write cache is turned off by a udev rule of the
 # package, whatever the computer (60-vaiop-ssd-write-cache.rules).
@@ -41,8 +43,18 @@ ifupdown_loopback_only() {
     grep -qvE '^[[:space:]]*(auto|allow-[a-z]+)[[:space:]]+lo[[:space:]]*$|^[[:space:]]*iface[[:space:]]+lo[[:space:]]'
 }
 
+# NEXTSPACE-J's socket for dictd (started for each connection, nothing
+# at boot): preferred to dictd.service, on or off
+DICTD_SOCKET=nextspace-j-dictd.socket
+dictd_socket_known() {
+  systemctl cat "$DICTD_SOCKET" >/dev/null 2>&1
+}
+
 services_off() {
   : > "$STATE/disabled.new"
+  if dictd_socket_known; then
+    systemctl enable "$DICTD_SOCKET" >/dev/null 2>&1 || true
+  fi
   for u in dictd.service networking.service; do
     [ "$u" != networking.service ] || ifupdown_loopback_only || continue
     if [ "$(systemctl is-enabled "$u" 2>/dev/null)" = enabled ]; then
@@ -58,6 +70,8 @@ services_off() {
 services_on() {
   [ -f "$STATE/disabled" ] || return 0
   for u in $(cat "$STATE/disabled"); do
+    # dictd stays on its socket (the dictionary still answers)
+    [ "$u" != dictd.service ] || ! dictd_socket_known || continue
     systemctl enable "$u" >/dev/null 2>&1 || true
   done
   rm -f "$STATE/disabled"

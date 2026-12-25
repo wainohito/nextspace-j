@@ -14,8 +14,10 @@ Description: settings for the Sony VAIO type P and other GMA500 computers
  loaded early so the login window comes sooner; and GRUB's first
  entry the VAIO kernel (linux-image-vaiop) without initramfs, which GRUB
  leaves out after two starts that failed.  dictd and networking.service
- (when ifupdown has only the loopback) are not started at boot.  Nothing is
- changed on other computers.
+ (when ifupdown has only the loopback) are not started at boot; dictd
+ is started for each connection where NEXTSPACE-J has its socket
+ (nextspace-j-dictd.socket), kept on revert.  Nothing is changed on
+ other computers.
  .
  The write cache of the SanDisk pSSD-P2 is turned off: with it on, the disk
  loses runs of written data.
