@@ -1,0 +1,18 @@
+# NEXTSPACE-J: the dictionary server (dictd) only while it is used. It kept
+# some 50 MB from the start for Dictionary.app's lookups; started for each
+# connection instead (Dictionary.app keeps its connection: about 0.3 s at
+# its first lookup). The daemon (dictd.service) is turned off by the
+# package's postinst.
+[Unit]
+Description=Dictionary server (DICT) started when used
+Documentation=man:dictd(8)
+Conflicts=dictd.service
+After=dictd.service
+
+[Socket]
+ListenStream=127.0.0.1:2628
+Accept=yes
+MaxConnections=16
+
+[Install]
+WantedBy=sockets.target

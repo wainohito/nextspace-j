@@ -326,6 +326,11 @@ install -D -m 755 "$EXTRA_DIR/nextspace-clock-save" "$B/nextspace-clock-save"
 for u in nextspace-j-clock.service nextspace-j-clock-save.service nextspace-j-clock.timer; do
   install -D -m 644 "$EXTRA_DIR/$u" "$P/usr/lib/systemd/system/$u"
 done
+# The dictionary server only while it is used (socket activation; see the
+# files): installed only with dictd (Depends of the Japanese dictionaries)
+for u in nextspace-j-dictd.socket nextspace-j-dictd@.service; do
+  install -D -m 644 "$EXTRA_DIR/$u" "$P/usr/lib/systemd/system/$u"
+done
 # NetworkManager asks a page over plain HTTP whether the internet is
 # reached, and so finds the networks that want a login first (the tray
 # opens their page)
@@ -407,6 +412,17 @@ if [ "$1" = configure ]; then
   # The time remembered at shutdown and every 15 minutes (a clock lost
   # while off), once now; NetworkManager reads its connectivity check
   systemctl enable nextspace-j-clock.service nextspace-j-clock.timer >/dev/null 2>&1 || true
+  # dictd: started for each connection, not kept from the start (once: a
+  # later "systemctl enable dictd" is the administrator's choice)
+  if [ -x /usr/sbin/dictd ] && [ ! -e /var/lib/nextspace-j/dictd-socket ]; then
+    systemctl disable dictd.service >/dev/null 2>&1 || true
+    systemctl enable nextspace-j-dictd.socket >/dev/null 2>&1 || true
+    if [ -d /run/systemd/system ]; then
+      systemctl stop dictd.service >/dev/null 2>&1 || true
+      systemctl start nextspace-j-dictd.socket >/dev/null 2>&1 || true
+    fi
+    mkdir -p /var/lib/nextspace-j && touch /var/lib/nextspace-j/dictd-socket
+  fi
   if [ -d /run/systemd/system ]; then
     systemctl start nextspace-j-clock.service nextspace-j-clock.timer >/dev/null 2>&1 || true
     systemctl reload NetworkManager.service >/dev/null 2>&1 || true
@@ -438,13 +454,19 @@ if [ "$1" = remove ] || [ "$1" = purge ]; then
   rm -f /etc/systemd/system/*.wants/nextspace-j-zram.service \
         /etc/systemd/system/*.wants/nextspace-j-cpu-power.service \
         /etc/systemd/system/*.wants/nextspace-j-clock.service \
-        /etc/systemd/system/*.wants/nextspace-j-clock.timer
+        /etc/systemd/system/*.wants/nextspace-j-clock.timer \
+        /etc/systemd/system/*.wants/nextspace-j-dictd.socket
+  # the dictionary server as a daemon again
+  if [ -e /var/lib/nextspace-j/dictd-socket ] && [ -x /usr/sbin/dictd ]; then
+    systemctl enable dictd.service >/dev/null 2>&1 || true
+  fi
   if [ -e /var/lib/nextspace-j/lowspec.wait-online ]; then
     systemctl enable NetworkManager-wait-online.service >/dev/null 2>&1 || true
   fi
 fi
 if [ "$1" = purge ]; then
-  rm -f /var/lib/nextspace-j/lowspec /var/lib/nextspace-j/lowspec.wait-online
+  rm -f /var/lib/nextspace-j/lowspec /var/lib/nextspace-j/lowspec.wait-online \
+        /var/lib/nextspace-j/dictd-socket
 fi
 EOF
 

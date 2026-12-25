@@ -1,0 +1,13 @@
+# NEXTSPACE-J: one dictd for each connection (nextspace-j-dictd.socket)
+[Unit]
+Description=Dictionary server (DICT) for one connection
+Documentation=man:dictd(8)
+
+[Service]
+ExecStart=-/usr/sbin/dictd --inetd
+StandardInput=socket
+StandardError=journal
+User=dictd
+Group=dictd
+Nice=10
+IOSchedulingClass=idle
