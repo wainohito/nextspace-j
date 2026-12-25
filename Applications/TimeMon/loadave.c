@@ -10,20 +10,35 @@ int la_init(unsigned long long *times)
 
 #if defined( linux )
 
+#include <fcntl.h>
+#include <unistd.h>
+
+/* NEXTSPACE-J: /proc/stat is opened once and read again from its start at
+ * each step (it was opened and closed twice a second, and left open when
+ * it could not be parsed). Only its first line is needed. */
+static int stat_fd = -1;
+
 int la_read(unsigned long long *times)
 {
   int i;
   unsigned long long c_idle,c_sys,c_nice,c_iow,c_user,c_xxx,c_yyy;
-  FILE *f=fopen("/proc/stat","rt");
-  if (!f)
+  char buf[256];
+  ssize_t n;
+
+  if (stat_fd < 0)
+    stat_fd = open("/proc/stat", O_RDONLY | O_CLOEXEC);
+  if (stat_fd < 0)
     return LA_ERROR;
-  i=fscanf(f,"cpu %Lu %Lu %Lu %Lu %Lu %Lu %Lu\n",
+  n = pread(stat_fd, buf, sizeof(buf) - 1, 0);
+  if (n <= 0)
+    return LA_ERROR;
+  buf[n] = 0;
+  i=sscanf(buf,"cpu %Lu %Lu %Lu %Lu %Lu %Lu %Lu",
     &c_user,&c_nice,&c_sys,&c_idle,&c_iow,&c_xxx,&c_yyy);
   if (i<4)
     return LA_ERROR;
   if (i<5)
     c_iow=0;
-  fclose(f);
   times[CP_IDLE] = c_idle;
   times[CP_SYS] = c_sys;
   times[CP_NICE] = c_nice;

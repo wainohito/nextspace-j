@@ -203,6 +203,10 @@ static void _fixRightsField(NSView *view)
 
 - (void)drawRings
 {
+  // NEXTSPACE-J: the flags were never cleared, so once one ring had
+  // changed the icon was redrawn at every step (twice a second), changed
+  // or not.
+  updateFlags[0] = updateFlags[1] = updateFlags[2] = NO;
   [self drawImageRep];
   if (te == nil) {
     [[NSImage imageNamed:@"TimeMonP"] compositeToPoint:NSZeroPoint
@@ -267,7 +271,9 @@ static void _fixRightsField(NSView *view)
   // Look through the rings and see if any values changed by
   // one percent or more, and if so mark that and inner rings
   // for update.
-  for (i = 0; i < CPUSTATES; i++) {
+  // NEXTSPACE-J: three rings, not CPUSTATES (5): the loop read past the
+  // end of pcents.
+  for (i = 0; i < 3; i++) {
     for (j = 0; j < CPUSTATES; j++) {
       if (rint(pcents[i][j] * 100) != rint(lpcents[i][j] * 100)) {
         for ( ; i < 3; i++) {
