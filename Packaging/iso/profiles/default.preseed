@@ -26,6 +26,22 @@ d-i apt-setup/non-free-firmware boolean true
 # is the desktop
 tasksel tasksel/first multiselect
 
+# The SanDisk pSSD-P2 (VAIO type P) loses runs of the data written with
+# its write cache on: off before the partitioner writes anything, for the
+# whole installation (the installed system: vaiop-tuning's udev rule).
+# Through sysfs (sd's cache_type; libata turns the drive's cache off):
+# the installer has no hdparm.  Only that disk; nothing on others.
+d-i partman/early_command string \
+    for m in /sys/block/sd*/device/model; do \
+      case "$(cat "$m" 2>/dev/null)" in \
+        "SanDisk pSSD-P2"*) \
+          for c in "${m%/model}"/scsi_disk/*/cache_type; do \
+            echo "write through" > "$c"; \
+          done; \
+          logger -t nextspace-j "write cache off: ${m%/device/model}";; \
+      esac; \
+    done
+
 d-i grub-installer/only_debian boolean true
 d-i grub-installer/with_other_os boolean true
 popularity-contest popularity-contest/participate boolean false

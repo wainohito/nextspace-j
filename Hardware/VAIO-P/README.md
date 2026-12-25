@@ -88,7 +88,9 @@ GMA500（PCI 8086:8108 / 8109）があるときだけ、インストール時に
   `revert` でもソケットのままにします
 
 また SanDisk pSSD-P2 の書き込みキャッシュを切ります（有効だと書いたはずの
-データが失われることがあります）。
+データが失われることがあります）。インストーラ ISO でも、パーティショナが
+ディスクに書き込む前に同じディスクのキャッシュを切ります
+（`Packaging/iso/profiles/default.preseed` の `partman/early_command`）。
 
 ## vaiop-poulsback
 
