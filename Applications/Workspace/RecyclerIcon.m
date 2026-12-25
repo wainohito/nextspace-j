@@ -315,17 +315,33 @@ void _recyclerExpose(WObjDescriptor *desc, XEvent *event)
   int new_max_icons = wDockMaxIcons(dock->screen_ptr);
   WAppIcon **new_icon_array;
 
-  new_icon_array = wmalloc(sizeof(WAppIcon *) * new_max_icons);
+  int count = 0, n = 1;
 
-  dock->icon_count = 0;
-  for (int i = 0; i < new_max_icons; i++) {
-    if (dock->icon_array[i] == NULL || i >= dock->max_icons) {
-      new_icon_array[i] = NULL;
-    } else {
-      new_icon_array[i] = dock->icon_array[i];
-      dock->icon_count++;
+  // NEXTSPACE-J: icon_array is the list of the Dock's icons (their places
+  // are in yindex), not one slot per place. The old loop read past the end
+  // of the old array when the screen got taller (and took what it found
+  // there for icons), and left out the icons past the new size when it got
+  // shorter, which wDockDetach/wDockReattachIcon then did not find and
+  // wrote past the end of the array: the heap was corrupted and Workspace
+  // aborted a moment later (a change of resolution or scale factor). Every
+  // icon is kept, moved to the front, in an array at least as long.
+  for (int i = 1; i < dock->max_icons; i++) {
+    if (dock->icon_array[i] != NULL) {
+      count++;
     }
   }
+  if (new_max_icons < count + 1) {
+    new_max_icons = count + 1;
+  }
+  new_icon_array = wmalloc(sizeof(WAppIcon *) * new_max_icons);  // zeroed
+
+  new_icon_array[0] = (dock->max_icons > 0) ? dock->icon_array[0] : NULL;
+  for (int i = 1; i < dock->max_icons; i++) {
+    if (dock->icon_array[i] != NULL) {
+      new_icon_array[n++] = dock->icon_array[i];
+    }
+  }
+  dock->icon_count = count;
 
   wfree(dock->icon_array);
   dock->icon_array = new_icon_array;

@@ -2001,6 +2001,11 @@ void wDockReattachIcon(WDock *dock, WAppIcon *icon, int x, int y)
       break;
   }
   assert(index < dock->max_icons);
+  /* NEXTSPACE-J: not in the list (assert is compiled out) */
+  if (index >= dock->max_icons) {
+    WMLogWarning("wDockReattachIcon: icon %p is not in the dock", (void *)icon);
+    return;
+  }
 
   icon->yindex = y;
   icon->xindex = x;
@@ -2160,6 +2165,12 @@ void wDockDetach(WDock *dock, WAppIcon *icon)
       break;
 
   assert(index < dock->max_icons);
+  /* NEXTSPACE-J: not in the list (assert is compiled out): it wrote past
+     the end of icon_array */
+  if (index >= dock->max_icons) {
+    WMLogWarning("wDockDetach: icon %p is not in the dock", (void *)icon);
+    return;
+  }
   dock->icon_array[index] = NULL;
   icon->yindex = -1;
   icon->xindex = -1;

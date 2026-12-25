@@ -1103,6 +1103,10 @@ Bool _get_next_prop_new_event(Display *display, XEvent *event, char *arg) {
     }
   }
 
+  /* NEXTSPACE-J: termwindow: frees `window`; its X window is kept for the
+     loop below (it was read after it was freed) */
+  Window ident = window->ident;
+
   [self termwindow:window->number];
   XSync(dpy, False);
 
@@ -1110,7 +1114,7 @@ Bool _get_next_prop_new_event(Display *display, XEvent *event, char *arg) {
     XNextEvent(dpy, &xEvent);
     NSDebugLLog(@"Offset", @"Destroying ... event %d window %lu\n", xEvent.type,
                 xEvent.xany.window);
-    if (xEvent.xany.window != window->ident) {
+    if (xEvent.xany.window != ident) {
       continue;
     }
   }
