@@ -1,0 +1,56 @@
+# NEXTSPACE-J: windows keep their place from the top of the screen after a
+# change of resolution or scale factor.
+#   * Source/NSWindow.m: -setFrameFromString: scaled a saved frame's distance
+#     from the bottom of the screen to the new screen's height, so the
+#     application menu, saved at the top left, came up lower after the
+#     screen got taller.  The distance from the top is scaled now.
+#   * Source/NSMenu.m: the menu location ends with "T2" now: a main menu
+#     saved with "T" (it may have drifted down already) is shown at the
+#     top left once.
+
+--- a/Source/NSMenu.m	2026-12-26 01:15:17.611768284 +0900
++++ b/Source/NSMenu.m	2026-12-26 01:15:17.643768893 +0900
+@@ -303,11 +303,13 @@
+ 	    location = nil;
+      
+ 	  /* NEXTSPACE-J: a main menu saved before the top was kept (see
+-	   * NSWindow -setFrameFromString:) had drifted down the screen.
++	   * NSWindow -setFrameFromString:) had drifted down the screen; "T2":
++	   * one saved before a change of resolution or scale factor kept it
++	   * too (libs-gui_NSWindow_screentop.patch).
+ 	   * Its location has no "T" at the end: show it at the top left
+ 	   * once, and save it again with the mark. */
+ 	  if (location && [location isKindOfClass: [NSString class]]
+-	      && [self _isMain] && ![location hasSuffix: @"T "])
++	      && [self _isMain] && ![location hasSuffix: @"T2 "])
+ 	    location = nil;
+ 	  if (location && [location isKindOfClass: [NSString class]])
+ 	    {
+@@ -363,7 +365,7 @@
+               /* NEXTSPACE-J: "T" marks a location that keeps the top
+                * of the menu (see _setGeometry). */
+               locString = [[[self window] stringWithSavedFrame]
+-                            stringByAppendingString: @"T "];
++                            stringByAppendingString: @"T2 "];
+               [menuLocations setObject: locString forKey: key];
+             }
+           else
+--- a/Source/NSWindow.m	2026-12-26 01:15:17.619768437 +0900
++++ b/Source/NSWindow.m	2026-12-26 01:15:17.643768893 +0900
+@@ -5252,8 +5252,14 @@
+     }
+   if (nRect.size.height != sRect.size.height)
+     {
+-      fRect.origin.y = nRect.origin.y + (fRect.origin.y - nRect.origin.y)
+-        * (nRect.size.height / sRect.size.height);
++      /* NEXTSPACE-J: the distance from the top of the screen is scaled,
++       * not the one from the bottom: a window at the top (an application
++       * menu, kept at the top left) stays there after another resolution
++       * or scale factor (it came up lower, by a part of the difference). */
++      CGFloat fromTop = (nRect.origin.y + sRect.size.height) - NSMaxY(fRect);
++
++      fromTop = MAX(fromTop, 0) * (nRect.size.height / sRect.size.height);
++      fRect.origin.y = NSMaxY(nRect) - fromTop - fRect.size.height;
+ 
+       /*
+        * If height of the window goes above the screen height, then adjust the window down.
