@@ -5,3 +5,17 @@ Xft.hinting:   true
 Xft.antialias: true
 Xft.rgba:      rgb
 Xcursor.theme: NextSpace
+! NEXTSPACE-J: xterm in outline fonts, sized by Xft.dpi (Preferences >
+! Scale sets it at login), not in the bitmap "fixed" that stays small at
+! any scale; Japanese in Noto Sans Mono CJK JP. Command (Super) with + / -
+! makes the font larger / smaller, with 0 back to this size (also the
+! "VT Fonts" menu: Control and the right button).
+XTerm*renderFont:          true
+XTerm*faceName:            DejaVu Sans Mono
+XTerm*faceNameDoublesize:  Noto Sans Mono CJK JP
+XTerm*faceSize:            11
+XTerm*VT100.translations:  #override \n\
+	Super <Key>plus:  larger-vt-font() \n\
+	Super <Key>equal: larger-vt-font() \n\
+	Super <Key>minus: smaller-vt-font() \n\
+	Super <Key>0:     set-vt-font(d)
