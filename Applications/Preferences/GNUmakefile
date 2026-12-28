@@ -27,6 +27,7 @@ SUBPROJECTS = \
 	Modules/Mouse \
 	Modules/Sound \
 	Modules/Services \
+	Modules/Security \
 	Modules/Expert
 #	Modules/Menu \
 #	Modules/Password
@@ -48,6 +49,7 @@ $(APP_NAME)_RESOURCE_FILES = \
 	Modules/Mouse/Mouse.preferences \
 	Modules/Sound/Sound.preferences \
 	Modules/Services/Services.preferences \
+	Modules/Security/Security.preferences \
 	Modules/Expert/Expert.preferences
 #	Modules/Menu/Menu.preferences \
 #	Modules/Password/Password.preferences

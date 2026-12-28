@@ -1,0 +1,84 @@
+#!/bin/sh
+# NEXTSPACE-J Preferences (Security): how WhiteGate, Inspectan and ClamAV
+# start.
+#
+#   nextspace-security-helper status
+#       anyone: whitegate=MODE inspectan=on|off clamav=on|off, one per line;
+#       "missing" for a program that is not installed
+#   nextspace-security-helper apply WHITEGATE INSPECTAN CLAMAV
+#       root: MODE (off log inbound normal hard), on|off, on|off; "-" leaves
+#       one as it is.  Exit status 3: not everything could be changed
+#
+# Inspectan and ClamAV's updates are started by conditions on two files (the
+# drop-ins *-nextspace-j.conf), not by enabling and disabling their units:
+# a package's installation or upgrade enables units again.
+#   /etc/nextspace-j/clamav-on       ClamAV's database is updated
+#   /etc/nextspace-j/inspectan-off   Inspectan does not run
+set -u
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+D=/etc/nextspace-j
+FRESH=/var/lib/nextspace-j/security-fresh  # not set up yet: the notice
+
+usage() { echo "usage: $0 status | apply off|log|inbound|normal|hard|- on|off|- on|off|-" >&2; exit 2; }
+
+case "${1:-}" in
+  status)
+    [ $# -eq 1 ] || usage
+    if [ ! -x /usr/bin/whitegatectl ]; then echo whitegate=missing
+    else
+      m=$(timeout 5 whitegatectl mode 2>/dev/null)
+      case "$m" in off|log|inbound|normal|hard) ;; *) m=stopped ;; esac
+      echo "whitegate=$m"
+    fi
+    if [ ! -x /usr/bin/inspectan-agent ]; then echo inspectan=missing
+    elif [ -e $D/inspectan-off ]; then echo inspectan=off
+    else echo inspectan=on; fi
+    if [ ! -x /usr/bin/freshclam ]; then echo clamav=missing
+    elif [ -e $D/clamav-on ]; then echo clamav=on
+    else echo clamav=off; fi
+    exit 0 ;;
+  apply) [ $# -eq 4 ] || usage ;;
+  *) usage ;;
+esac
+
+[ "$(id -u)" = 0 ] || { echo "must run as root" >&2; exit 1; }
+case "$2" in off|log|inbound|normal|hard|-) ;; *) usage ;; esac
+case "$3" in on|off|-) ;; *) usage ;; esac
+case "$4" in on|off|-) ;; *) usage ;; esac
+mkdir -p $D
+failed=0
+
+# ClamAV first: WhiteGate has to know it before it asks about it
+case "$4" in
+  on)
+    : > $D/clamav-on
+    [ -x /usr/bin/whitegatectl ] &&
+      timeout 5 whitegatectl permit package:clamav-freshclam >/dev/null 2>&1
+    systemctl enable clamav-freshclam-once.timer clamav-freshclam-once.service >/dev/null 2>&1
+    systemctl start clamav-freshclam-once.timer >/dev/null 2>&1 || failed=1
+    # the download takes minutes
+    systemctl start --no-block clamav-freshclam-once.service >/dev/null 2>&1 || failed=1 ;;
+  off)
+    rm -f $D/clamav-on
+    systemctl stop clamav-freshclam-once.timer clamav-freshclam-once.service >/dev/null 2>&1
+    systemctl reset-failed clamav-freshclam-once.service >/dev/null 2>&1 ;;
+esac
+
+case "$3" in
+  on)
+    rm -f $D/inspectan-off
+    systemctl start inspectan.socket >/dev/null 2>&1 || failed=1
+    systemctl start --no-block inspectan-firstboot.service >/dev/null 2>&1 ;;
+  off)
+    : > $D/inspectan-off
+    systemctl stop inspectan.socket inspectan-firstboot.service >/dev/null 2>&1 ;;
+esac
+
+if [ "$2" != - ]; then
+  if [ "$2" = off ]; then timeout 10 whitegatectl off >/dev/null || failed=1
+  else timeout 10 whitegatectl mode "$2" >/dev/null || failed=1; fi
+fi
+
+rm -f $FRESH
+[ $failed = 0 ] || exit 3
+exit 0

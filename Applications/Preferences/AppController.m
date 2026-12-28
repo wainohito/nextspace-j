@@ -23,6 +23,7 @@
 #import <SystemKit/OSEKeyboard.h>
 #import <SystemKit/OSEMouse.h>
 #import <SystemKit/OSEScreen.h>
+#import <DesktopKit/NXTAlert.h>
 #import <DesktopKit/NXTClockView.h>
 
 #import "AppController.h"
@@ -138,10 +139,30 @@
 {
   NSString *name = [[fileName lastPathComponent] stringByDeletingPathExtension];
 
+  if ([[fileName lastPathComponent] isEqualToString:@"Security.notice"]) {
+    [self performSelector:@selector(showSecurityNotice) withObject:nil afterDelay:0];
+    return YES;
+  }
   [self showPreferencesWindow];
   if ([[fileName pathExtension] isEqualToString:@"preferences"])
     return [prefsController showModuleNamed:name];
   return YES;
+}
+
+// NEXTSPACE-J: "gopen -a Preferences Security.notice", from the first login on
+// a new system (nextspace-autostart): where the security programs are set up
+- (void)showSecurityNotice
+{
+  [NSApp activateIgnoringOtherApps:YES];
+  if (NXTRunAlertPanel(
+          _(@"Set up security"),
+          _(@"Set up WhiteGate, Inspectan and ClamAV in the Security panel of "
+            @"Preferences.\n\nFor now, connections from outside are stopped, and the virus "
+            @"scanner is off."),
+          _(@"Open Security"), _(@"Later"), nil) == NSAlertDefaultReturn) {
+    [self showPreferencesWindow];
+    [prefsController showModuleNamed:@"Security"];
+  }
 }
 
 - (void)showPreferencesWindow

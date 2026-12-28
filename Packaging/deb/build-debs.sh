@@ -355,7 +355,14 @@ if [ "$DEB" -ge 13 ]; then
     install -D -m 644 "$EXTRA_DIR/$u-nextspace-j.conf" \
             "$P/etc/systemd/system/$u.service.d/nextspace-j.conf"
   done
+  install -D -m 644 "$EXTRA_DIR/inspectan-socket-nextspace-j.conf" \
+          "$P/etc/systemd/system/inspectan.socket.d/nextspace-j.conf"
 fi
+# Preferences > Security: how WhiteGate, Inspectan and ClamAV start
+install -D -m 755 "$EXTRA_DIR/nextspace-security-helper" \
+        "$P/usr/NextSpace/bin/nextspace-security-helper"
+# (what gopen gives to Preferences at the first login)
+install -D -m 644 /dev/null "$P/usr/share/nextspace-j/Security.notice"
 # WhiteGate's first rules for NextSpace-J's apps (read at its first start)
 install -D -m 644 "$EXTRA_DIR/whitegate-50-nextspace-j.json" \
         "$P/usr/share/whitegate/defaults.d/50-nextspace-j.json"
@@ -430,6 +437,16 @@ if [ "$1" = configure ]; then
   # NEXTSPACE profile for root (Login.app runs as root)
   [ -d /etc/skel/Library ] && mkdir -p /root/Library && cp -Rn /etc/skel/Library/. /root/Library/ || true
   [ -d /etc/skel/.config ] && cp -Rn /etc/skel/.config /root/ || true
+  # Preferences > Security.  New here: WhiteGate stops only what comes in
+  # (its first rules), Inspectan collects its first information, ClamAV is
+  # off, and the first login says where to set it up.  An upgrade from a
+  # version without the panel keeps what was running.
+  if [ ! -e /var/lib/nextspace-j/security-panel ]; then
+    mkdir -p /etc/nextspace-j /var/lib/nextspace-j
+    if [ -n "${2:-}" ]; then touch /etc/nextspace-j/clamav-on
+    else touch /var/lib/nextspace-j/security-fresh; fi
+    touch /var/lib/nextspace-j/security-panel
+  fi
   # the systemd drop-ins: the freshclam daemon stops (its condition is no
   # longer met) and its failure from the last boot is forgotten
   if [ -d /run/systemd/system ] && [ -e /etc/systemd/system/clamav-freshclam.service.d/nextspace-j.conf ]; then
@@ -466,7 +483,9 @@ if [ "$1" = remove ] || [ "$1" = purge ]; then
 fi
 if [ "$1" = purge ]; then
   rm -f /var/lib/nextspace-j/lowspec /var/lib/nextspace-j/lowspec.wait-online \
-        /var/lib/nextspace-j/dictd-socket
+        /var/lib/nextspace-j/dictd-socket /var/lib/nextspace-j/security-panel \
+        /var/lib/nextspace-j/security-fresh /etc/nextspace-j/clamav-on \
+        /etc/nextspace-j/inspectan-off
 fi
 EOF
 
@@ -846,7 +865,7 @@ if [ "$ARCH" = i386 ]; then
   NETSURF_DESC=", the light NetSurf browser"
 fi
 make_deb nextspace-j-desktop \
-  "nextspace-j $V, nextspace-j-ja $V, nextspace-j-extra $V, nextspace-j-dockapps $V, nextspace-j-bootsplash $V, firefox-esr, webext-ublock-origin-firefox, chromium$NETSURF_DEPS, whitegate (>= 0.3.0~), olaireky-nextspace$INSPECTAN_DEPS" \
+  "nextspace-j $V, nextspace-j-ja $V, nextspace-j-extra $V, nextspace-j-dockapps $V, nextspace-j-bootsplash $V, firefox-esr, webext-ublock-origin-firefox, chromium$NETSURF_DEPS, whitegate (>= 0.4.0~), olaireky-nextspace$INSPECTAN_DEPS" \
   "NEXTSPACE-J desktop (all packages)" \
   "Installs the whole NEXTSPACE-J desktop: NEXTSPACE with Japanese localization and input, extra applications, dockapps, Firefox and Chromium$NETSURF_DESC, the WhiteGate personal firewall with Olaireky (which app sent and received how much)$INSPECTAN_DESC."
 info "Done: $OUT"

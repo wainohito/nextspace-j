@@ -1,0 +1,6 @@
+﻿{
+  type = Preferences;
+  mode = Security;
+  class = Security;
+  priority = 12;
+}

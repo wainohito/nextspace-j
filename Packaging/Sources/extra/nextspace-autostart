@@ -162,10 +162,14 @@ PY
     pgrep -u "$(id -u)" -f nextspace-focusboost >/dev/null || "$here/nextspace-focusboost" &
   fi
 
-  # WhiteGate: the first login after installing it opens its window once
-  if [ -x /usr/bin/whitegate ]; then
+  # Security: until it is set up (a new installation), each person's first
+  # login says once that Preferences has a panel for it.  WhiteGate's window
+  # does not open by itself.  Not in a live system.
+  if [ -e /var/lib/nextspace-j/security-fresh ] && [ ! -e "$state/security-notice" ] &&
+     [ ! -d /run/live ]; then
     sleep 2
-    whitegate --first-run &
+    mkdir -p "$state" && touch "$state/security-notice"
+    gopen -a Preferences /usr/share/nextspace-j/Security.notice &
   fi
 
   # Inspectan (tamper detection): NEXTSPACE does not read /etc/xdg/autostart
