@@ -6,6 +6,7 @@
 
 #import "WDDocument.h"
 #import "WDText.h"
+#import "WDStyler.h"
 #import "WDRuler.h"
 #import "WDOutline.h"
 #import "WDTablePanel.h"
@@ -351,6 +352,13 @@ int main(int argc, const char **argv)
       [[d undoManager] undo];
       same([w UTF8String], [[[d textView] string] substringToIndex:3], @"abc");
       [d close];
+    }
+
+    /* RTF of other programs: what stands for the Unicode characters */
+    {
+      const char *r = "{\\rtf1\\ansi{\\fonttbl{\\f0\\fnil Helvetica;}}\\f0 a\\u31665?b {\\uc2 \\u26681\\'8d\\'aa c}\\u20908 ?d{\\uc0\\u26053 e}\\u-10179?\\u-8704?.}";
+      NSFileWrapper *w = [[NSFileWrapper alloc] initRegularFileWithContents:[NSData dataWithBytes:r length:strlen(r)]];
+      same("RTF: Unicode", [[WDStyler readRTF:w] string], @"a箱b 根 c冬d旅e😀.");
     }
 
     /* tables as a grid */

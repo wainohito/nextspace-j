@@ -345,6 +345,56 @@ static NSFont *italic(NSFont *f)
 
 /* ------------------------------------------------------------------- RTF */
 
+/* After \uN an RTF file has the character once more for readers without
+   Unicode ("?" or \'xx, as many as \ucN says: 1 unless it says so).
+   GNUstep's reader takes them for text (it writes \uc0 itself) */
+static NSData *withoutFallbacks(NSData *d)
+{
+  const char *b = [d bytes];
+  NSUInteger n = [d length], i = 0;
+  NSMutableData *out = [NSMutableData dataWithCapacity:n];
+  NSMutableArray *outer = [NSMutableArray array];
+  int uc = 1;
+  while (i < n) {
+    NSUInteger j = i + 1;
+    if (b[i] == '{') [outer addObject:@(uc)];
+    else if (b[i] == '}') {
+      if ([outer count]) { uc = [[outer lastObject] intValue]; [outer removeLastObject]; }
+    } else if (b[i] == '\\' && j < n) {
+      NSUInteger w = j;
+      while (j < n && isalpha((unsigned char)b[j])) j++;
+      if (j == w) j++;                           /* \' \{ \~ ... */
+      else {
+        NSUInteger l = j - w, p = j;
+        if (j < n && b[j] == '-') j++;
+        while (j < n && isdigit((unsigned char)b[j])) j++;
+        BOOL number = j > p && isdigit((unsigned char)b[j - 1]);
+        long v = number ? strtol([[[NSString alloc] initWithBytes:b + p length:MIN(j - p, 12) encoding:NSASCIIStringEncoding] UTF8String], NULL, 10) : 0;
+        if (j < n && b[j] == ' ') j++;
+        if (l == 2 && !strncmp(b + w, "uc", 2) && number) uc = MAX(0, MIN(v, 100));
+        else if (l == 3 && !strncmp(b + w, "bin", 3) && v > 0) j = MIN(n, j + v);
+        else if (l == 1 && b[w] == 'u' && number) {
+          [out appendData:[[NSString stringWithFormat:@"\\u%ld ", v] dataUsingEncoding:NSASCIIStringEncoding]];
+          for (int k = 0; k < uc && j < n; ) {
+            if (b[j] == '{' || b[j] == '}') break;
+            if (b[j] == '\r' || b[j] == '\n') { j++; continue; }
+            if (b[j] != '\\') j++;
+            else if (j + 1 < n && b[j + 1] == '\'') j = MIN(n, j + 4);
+            else if (j + 1 < n && isalpha((unsigned char)b[j + 1])) break;      /* (not one: the text goes on) */
+            else j = MIN(n, j + 2);
+            k++;
+          }
+          i = j;
+          continue;
+        }
+      }
+    }
+    [out appendBytes:b + i length:j - i];
+    i = j;
+  }
+  return out;
+}
+
 /* GNUstep's RTF reader drops the characters over U+FFFF (written as two
    \\u): they are read as characters of the private use area, then put back */
 static NSData *withoutPairs(NSData *d, NSMutableArray *pairs)
@@ -396,14 +446,14 @@ static NSData *withoutPairs(NSData *d, NSMutableArray *pairs)
     NSString *k = @"TXT.rtf";
     NSData *t = [d[k] regularFileContents];
     if (!t) return nil;
-    NSFileWrapper *f = [[NSFileWrapper alloc] initRegularFileWithContents:withoutPairs(t, pairs)];
+    NSFileWrapper *f = [[NSFileWrapper alloc] initRegularFileWithContents:withoutPairs(withoutFallbacks(t), pairs)];
     [f setPreferredFilename:k];
     d[k] = f;
     a = [[NSAttributedString alloc] initWithRTFDFileWrapper:[[NSFileWrapper alloc] initDirectoryWithFileWrappers:d] documentAttributes:NULL];
   } else {
     NSData *t = [w regularFileContents];
     if ([t length] < 5 || memcmp([t bytes], "{\\rtf", 5)) return nil;
-    a = [[NSAttributedString alloc] initWithRTF:withoutPairs(t, pairs) documentAttributes:NULL];
+    a = [[NSAttributedString alloc] initWithRTF:withoutPairs(withoutFallbacks(t), pairs) documentAttributes:NULL];
   }
   if (![pairs count] || !a) return a;
   NSMutableAttributedString *m = [a mutableCopy];
