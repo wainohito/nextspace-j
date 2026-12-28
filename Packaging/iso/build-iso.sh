@@ -139,6 +139,9 @@ fi
 # of inspectan: installed and on the image for sure)
 if ls "$WORK"/local/inspectan_*.deb >/dev/null 2>&1; then
   printf 'clamav\nclamav-freshclam\n' >> "$WORK/profiles/nextspace-j.packages"
+  # AppArmor's profiles, as in Debian's own installation: the kernel has it
+  # on, and without them Inspectan's first login reports a problem
+  printf 'apparmor\n' >> "$WORK/profiles/nextspace-j.packages"
 fi
 # The VAIO type P: its kernel (GRUB starts it first, without initramfs:
 # vaiop-tuning's 09_vaiop-fast; Debian's 686 kernel stays as the spare)
