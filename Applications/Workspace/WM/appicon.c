@@ -1416,11 +1416,11 @@ WAppIcon *wLaunchingAppIconForInstance(WScreen *scr, char *wm_instance, char *wm
     for (CFIndex i = 0; i < count; i++) {
       aicon = (WAppIcon *)CFArrayGetValueAtIndex(scr->launching_icons, i);
       if (aicon && !strcmp(wm_instance, aicon->wm_instance) && !strcmp(wm_class, aicon->wm_class)) {
-        break;
+        return aicon;
       }
     }
   }
-  return aicon;
+  return NULL;
 }
 
 WAppIcon *wLaunchingAppIconForApplication(WScreen *scr, WApplication *wapp)
@@ -1455,10 +1455,10 @@ WAppIcon *wLaunchingAppIconForCommand(WScreen *scr, char *command)
     for (CFIndex i = 0; i < count; i++) {
       aicon = (WAppIcon *)CFArrayGetValueAtIndex(scr->launching_icons, i);
       if (aicon->command && !strcmp(command, aicon->command)) {
-        break;
+        return aicon;
       }
     }
   }
 
-  return aicon;
+  return NULL;
 }

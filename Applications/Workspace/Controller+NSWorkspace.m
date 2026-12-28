@@ -1482,16 +1482,22 @@ static NSLock *raceLock = nil;
   NSTask *task = [aNotif object];
   int exitCode = [task terminationStatus];
   NSString *appCommand = [task launchPath];
-  WAppIcon *appicon;
+  char *command = strdup([appCommand cString]);
 
   [[NSNotificationCenter defaultCenter] removeObserver:self
                                                   name:NSTaskDidTerminateNotification
                                                 object:task];
 
-  appicon = wLaunchingAppIconForCommand(wDefaultScreen(), (char *)[appCommand cString]);
-  if (appicon) {
-    wLaunchingAppIconDestroy(wDefaultScreen(), appicon);
-  }
+  // In the WM's thread: it may be drawing the icon at this moment (the start
+  // script of a dockapp exits at once), and crashed when the icon was freed here.
+  CFRunLoopPerformBlock(wm_runloop, kCFRunLoopDefaultMode, ^{
+    WAppIcon *appicon = wLaunchingAppIconForCommand(wDefaultScreen(), command);
+    if (appicon) {
+      wLaunchingAppIconDestroy(wDefaultScreen(), appicon);
+    }
+    free(command);
+  });
+  CFRunLoopWakeUp(wm_runloop);
   [_windowManagerCenter
       postNotificationName:NSWorkspaceDidTerminateApplicationNotification
                     object:self
