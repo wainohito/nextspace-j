@@ -449,10 +449,13 @@ static void create_dock_windows(int argc, char **argv){
     if(scale < 1) scale = 1;
     iconsize = S(iconsize);
     for(int i = 0; i < 2; i++){
-        rects[i].x = S(rects[i].x);
-        rects[i].y = S(rects[i].y);
-        rects[i].width = S(rects[i].width);
-        rects[i].height = S(rects[i].height);
+        /* the edges are rounded, not the sizes: otherwise the two can overlap
+           by a pixel (e.g. at 1.7), a BadMatch for YXBanded */
+        int x = S(rects[i].x), y = S(rects[i].y);
+        rects[i].width = S(rects[i].x + rects[i].width) - x;
+        rects[i].height = S(rects[i].y + rects[i].height) - y;
+        rects[i].x = x;
+        rects[i].y = y;
     }
     warn(DEBUG_INFO, "Scale %.2f, tile %d, icons %d", scale, S(64), iconsize);
 
