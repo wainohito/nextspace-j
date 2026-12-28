@@ -54,6 +54,7 @@ static NSString *const kIntro =
                                            defer:YES];
   [window setTitle:@"NEXTSPACE-J Live USB（MacBook 12インチ）"];
   [window setReleasedWhenClosed:NO];
+  [window setDelegate:self];
   [window setMinSize:NSMakeSize(480, 260)];
 
   NSScrollView *sv = [[NSScrollView alloc] initWithFrame:NSMakeRect(12, 52, 536, 356)];
@@ -86,11 +87,12 @@ static NSString *const kIntro =
   [window makeKeyAndOrderFront:nil];
 }
 
-/* A double click in the Dock brings the window back */
-- (BOOL)applicationShouldHandleReopen:(NSApplication *)app hasVisibleWindows:(BOOL)flag
+/* The close button hides the program: a double click in the Dock then brings
+   the window back (Workspace sends a running program no reopen message) */
+- (BOOL)windowShouldClose:(id)sender
 {
-  [window makeKeyAndOrderFront:nil];
-  return YES;
+  [NSApp hide:self];
+  return NO;
 }
 
 - (void)add:(NSString *)s
