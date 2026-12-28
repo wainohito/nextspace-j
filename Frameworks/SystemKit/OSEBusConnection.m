@@ -274,11 +274,14 @@ static DBusHandlerResult _dbus_signal_handler_func(DBusConnection *connection, D
   if (objectsList != NULL && (observersCount = CFArrayGetCount(objectsList)) > 0) {
     NSDebugLLog(@"DBus", @"Observers count for %s is %li",
                 CFStringGetCStringPtr(observerKey, kCFStringEncodingUTF8), observersCount);
-    for (CFIndex i = 0; i < observersCount; i++) {
-      observer = CFArrayGetValueAtIndex(objectsList, 0);
+    // NEXTSPACE-J: every entry, from the end (only the first one was looked
+    // at: an observer behind another one stayed, and was called after its
+    // release)
+    for (CFIndex i = observersCount - 1; i >= 0; i--) {
+      observer = CFArrayGetValueAtIndex(objectsList, i);
       observerObject = CFDictionaryGetValue(observer, CFSTR("Observer"));
-      if ([observerObject isEqualTo:anObserver]) {
-        CFArrayRemoveValueAtIndex(objectsList, 0);
+      if (observerObject == anObserver) {
+        CFArrayRemoveValueAtIndex(objectsList, i);
       }
     }
   }
@@ -298,6 +301,7 @@ static DBusHandlerResult _dbus_signal_handler_func(DBusConnection *connection, D
       NSLog(@"OSEBusConnection Error while removing match %s: %s", _dbus_error.name, _dbus_error.message);
     }
   }
+  CFRelease(observerKey);
   NSDebugLLog(@"DBus", @"Observer %@ for `%@` signal removed.", [anObserver className],
               [NSString stringWithFormat:@"%@-%@-%@", objectPath, aInterface, signalName]);
 }
@@ -333,22 +337,32 @@ static DBusHandlerResult _dbus_signal_handler_func(DBusConnection *connection, D
   if (observersList != NULL && (observersCount = CFArrayGetCount(observersList)) > 0) {
     NSDebugLLog(@"DBus", @"Observers count for %s is %li",
                 CFStringGetCStringPtr(observerKey, kCFStringEncodingUTF8), observersCount);
+    // NEXTSPACE-J: an observer may add or remove observers (a disk that is
+    // removed): go through a copy, and skip those removed in the meantime
+    CFArrayRef observersCopy = CFArrayCreateCopy(kCFAllocatorDefault, observersList);
     for (CFIndex i = 0; i < observersCount; i++) {
-      observer = CFArrayGetValueAtIndex(observersList, i);
-      if (observer != NULL) {
+      observer = CFArrayGetValueAtIndex(observersCopy, i);
+      observersList = CFDictionaryGetValue(signalObservers, observerKey);
+      if (observersList != NULL &&
+          CFArrayContainsValue(observersList, CFRangeMake(0, CFArrayGetCount(observersList)),
+                               observer)) {
         NSDebugLLog(@"DBus", @"Observer for %@ found!", objectPath);
         id observerObject = CFDictionaryGetValue(observer, CFSTR("Observer"));
         SEL observerSelector = (SEL)CFDictionaryGetValue(observer, CFSTR("Selector"));
         NSDebugLLog(@"DBus", @"Checking if obsever responds to selector...");
         if ([observerObject respondsToSelector:observerSelector]) {
           NSDebugLLog(@"DBus", @"YES!!! Calling it...");
+          [observerObject retain];
           [observerObject performSelector:observerSelector withObject:info];
+          [observerObject release];
         } else {
           NSDebugLLog(@"DBus", @"NO...");
         }
       }
     }
+    CFRelease(observersCopy);
   }
+  CFRelease(observerKey);
 }
 
 @end

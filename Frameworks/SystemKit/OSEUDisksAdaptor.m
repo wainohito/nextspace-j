@@ -159,6 +159,13 @@
       OSEUDisksDrive *drive = drives[objectPath];
       [drive removeSignalsObserving];
       drive.udisksAdaptor = nil;
+      // NEXTSPACE-J: volumes do not retain their drive
+      for (OSEUDisksVolume *volume in [volumes allValues]) {
+        if (volume.drive == drive) {
+          volume.drive = nil;
+        }
+      }
+      [[drive retain] autorelease];
       [drives removeObjectForKey:objectPath];
       if (notify != NO) {
         [notificationCenter postNotificationName:OSEMediaDriveDidRemoveNotification
@@ -171,6 +178,7 @@
       OSEUDisksVolume *volume = volumes[objectPath];
       [volume removeSignalsObserving];
       volume.udisksAdaptor = nil;
+      [[volume retain] autorelease];
       [volumes removeObjectForKey:objectPath];
       if (notify != NO) {
         [notificationCenter postNotificationName:OSEMediaVolumeDidRemoveNotification
@@ -226,6 +234,9 @@
   volumeInstance.udisksAdaptor = self;
   [volumes setObject:volumeInstance forKey:objectPath];
   [volumeInstance release];
+  // NEXTSPACE-J: the cache held the only reference, and the drive's path is
+  // read from it below: Workspace crashed when a disk was partitioned
+  [[blockDevice retain] autorelease];
   [udisksBlockDevicesCache removeObjectForKey:objectPath];
 
   drivePath = blockDevice[BLOCK_INTERFACE][@"Drive"];
