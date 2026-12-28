@@ -3,6 +3,8 @@
 # MacBook8,1 keyboard/trackpad (applespi on LPSS SPI 00:15.4).
 # The SPI controller does not come back usable when it stays bound across
 # sleep, so detach applespi + the controller before sleep and re-attach after.
+# (nextspace-j-macbook12 installs it on the later MacBooks too: not there)
+[ "$(cat /sys/class/dmi/id/product_name 2>/dev/null)" = "MacBook8,1" ] || exit 0
 SPI=0000:00:15.4
 DRV=/sys/bus/pci/drivers/pxa2xx_spi_pci
 log() { echo "mb81-spi-sleep: $*" | systemd-cat -t mb81-spi-sleep; }

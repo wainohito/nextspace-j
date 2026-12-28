@@ -1,0 +1,28 @@
+#!/bin/sh
+# nextspace-j-macbook12: the 12-inch MacBooks' audio drivers for a newly
+# installed kernel (/etc/kernel/postinst.d and header_postinst.d: whichever
+# of the kernel and its headers comes last).  Built as "nobody"; needs the
+# network (the kernel's source from kernel.org).
+K="$1"
+W=/var/lib/nextspace-j-macbook12
+LOG=/var/log/nextspace-j-macbook12.log
+[ -n "$K" ] || exit 0
+case "$(cat /sys/class/dmi/id/product_name 2>/dev/null)" in
+MacBook8,1|MacBook9,1|MacBook10,1) ;;
+*) exit 0 ;;
+esac
+M="/lib/modules/$K/updates/macbook81"
+[ -f "$M/snd-hda-codec-cirrus-a1534.ko" ] && exit 0
+[ -d "/lib/modules/$K/build" ] || { echo "$(date) $K: no headers yet" >> $LOG; exit 0; }
+{
+  echo "=== $(date) building for $K ==="
+  install -d -o nobody -g nogroup "$W" &&
+  runuser -u nobody -- env HOME="$W" MB81_WORK="$W" /usr/lib/nextspace-j-macbook12/build.sh "$K" &&
+  install -d "$M" &&
+  for m in snd-hda-intel snd-hda-codec-generic snd-hda-codec-cirrus snd-hda-codec-cirrus-a1534; do
+    install -m 0644 "$W/build-$K/$m.ko" "$M/" || exit 1
+  done &&
+  depmod -a "$K" && echo "$K: done"
+} >> $LOG 2>&1 || { rm -rf "$M"; echo "$(date) $K: FAILED (see above)" >> $LOG; }
+rm -rf "$W"
+exit 0

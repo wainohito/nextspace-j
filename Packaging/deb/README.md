@@ -124,3 +124,36 @@ Packaging/deb/migrate-to-apt.sh
 - nextspace-j-core の更新では、GNUstep のサービス (gdomap, gdnc, gpbs) を
   再起動しません (ログイン中のアプリが固まるため)。NEXTSPACE-J を更新したら、
   コンピュータを再起動します。
+
+## 6. MacBook 12 インチ用の Live ISO (../iso/build-live-macbook12.sh)
+
+USB メモリから起動して動作を確かめ、そのままディスクにも入れられる ISO です
+(MacBook8,1・9,1・10,1。`Hardware/MacBook12/README.md`)。Debian 13 amd64 で、
+音声ドライバを作るカーネルのヘッダーが入っている PC で作ります。
+
+```
+Packaging/deb/build-macbook12.sh DEB13_DIR        # nextspace-j-macbook12
+Packaging/iso/build-live-macbook12.sh DEB13_DIR OUT
+```
+
+Debian の最新のカーネルが、`build-macbook12.sh` を動かしたときのカーネルより
+新しいと、2015 年モデルのスピーカーのドライバが合いません (スクリプトが止まって
+知らせます)。先にこの PC のカーネルを更新してください。USB メモリには
+`dd` や balenaEtcher で書き込みます。
+
+## 7. セキュリティの初期設定 (環境設定の「セキュリティ」)
+
+新しく入れたときは次の状態で始まり、各ユーザーの初回ログインで「セキュリティパネルで
+設定してください」という案内を 1 回だけ出します (Live では出しません)。
+
+| | 新しく入れたとき | 目印のファイル |
+|---|---|---|
+| WhiteGate (0.4.0 以降) | `inbound`: 外からの接続は止め、内からは止めない | `whitegate-50-nextspace-j.json` |
+| Inspectan | 初回の情報取得を走らせる | `/etc/nextspace-j/inspectan-off` があると止まる |
+| ClamAV | 止めておく | `/etc/nextspace-j/clamav-on` があると動く |
+
+- パネルのない版からの更新では `clamav-on` を作り、それまでの動作を変えません。
+  新しく入れたときは `/var/lib/nextspace-j/security-fresh` を作ります (案内を出す目印)。
+- 変更は `nextspace-security-helper` が sudo で行い、毎回ログインパスワードを聞きます。
+  ほかのプログラムが保護を黙って切れないように、NOPASSWD にはしません。
+  `sudo` グループに入っていないユーザーは、見るだけになります。

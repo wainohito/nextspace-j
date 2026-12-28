@@ -1,0 +1,3 @@
+# nextspace-j-macbook12: PulseAudio's profiles for the built-in audio of the
+# MacBook9,1 and MacBook10,1
+SUBSYSTEM=="sound", KERNEL=="card*", SUBSYSTEMS=="pci", ATTRS{vendor}=="0x8086", ATTR{[dmi/id]product_name}=="MacBook9,1|MacBook10,1", ENV{PULSE_PROFILE_SET}="nsj-a1534.conf"

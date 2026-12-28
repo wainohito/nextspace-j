@@ -1,0 +1,4 @@
+# nextspace-j-macbook12: the Apple SSD (S3X) of the MacBook9,1 and 10,1 keeps
+# its power in sleep.  Without it the disk was gone after waking up: nothing
+# could be read or written any more, and the applications crashed.
+ACTION=="add|change", SUBSYSTEM=="pci", ATTR{vendor}=="0x106b", ATTR{device}=="0x2003", ATTR{d3cold_allowed}="0"

@@ -1,0 +1,114 @@
+#!/bin/bash
+# macbook12-check [-o DIR]: does everything of this 12-inch MacBook work?
+# Prints a short result for each part and writes a report with the details
+# (kernel log, PCI and ACPI devices, codec...) for the ones that do not.
+#
+# Where the report goes: DIR, else the "NSJ-REPORT" partition of the live
+# USB memory, else the home directory.  No serial numbers, network names,
+# or hardware addresses in it.
+export LC_ALL=C.UTF-8
+out=
+[ "$1" = -o ] && out=$2
+if [ "$(id -u)" != 0 ]; then exec sudo env NSJ_HOME="$HOME" "$0" "$@"; fi
+
+model=$(cat /sys/class/dmi/id/product_name 2>/dev/null)
+tmp=$(mktemp); mnt=
+cleanup() { rm -f "$tmp"; [ -n "$mnt" ] && umount "$mnt" 2>/dev/null && rmdir "$mnt"; }
+trap cleanup EXIT
+
+say()  { printf '%s\n' "$*" | tee -a "$tmp"; }
+res()  { # res OK|NG|-- WHAT DETAIL
+  case $1 in OK) m='○';; NG) m='×';; *) m='―';; esac
+  say "$m $2${3:+: $3}"; }
+sect() { printf '\n======== %s\n' "$1" >> "$tmp"; }
+run()  { sect "$*"; "$@" >> "$tmp" 2>&1; }
+
+case $model in
+  MacBook8,1) year=2015 ;; MacBook9,1) year=2016 ;; MacBook10,1) year=2017 ;; *) year= ;;
+esac
+say "NEXTSPACE-J 動作確認  $(date '+%Y-%m-%d %H:%M')"
+say "機種: ${model:-不明}${year:+ (12インチ $year)}   カーネル: $(uname -r)"
+say ""
+
+inp=$(cat /proc/bus/input/devices)
+grep -qi 'Name="Apple SPI Keyboard' <<<"$inp" && res OK "内蔵キーボード" || res NG "内蔵キーボード"
+grep -qi 'Name="Apple SPI Touchpad\|Name="Apple SPI Trackpad\|Name="Apple SPI Mouse\|Name="bcm5974' <<<"$inp" &&
+  res OK "トラックパッド" || res NG "トラックパッド"
+
+w=$(ls -d /sys/class/net/*/wireless 2>/dev/null | head -1)
+if [ -n "$w" ]; then
+  i=$(basename "$(dirname "$w")")
+  n=$(nmcli -t -f SSID dev wifi list ifname "$i" --rescan auto 2>/dev/null | grep -c .)
+  st=$(nmcli -t -f DEVICE,STATE dev 2>/dev/null | sed -n "s/^$i://p")
+  [ "$n" -gt 0 ] && res OK "Wi-Fi" "電波 $n 件、$st" || res NG "Wi-Fi" "デバイスはあるが電波が見えない"
+else res NG "Wi-Fi" "デバイスがない"; fi
+
+if ls -d /sys/class/bluetooth/hci* >/dev/null 2>&1; then
+  if timeout 5 bluetoothctl show 2>/dev/null | grep -q '^Controller'; then res OK "Bluetooth"
+  else res NG "Bluetooth" "チップはあるが応答がない"; fi
+else res NG "Bluetooth" "デバイスがない"; fi
+
+if grep -q 'HDA Intel' /proc/asound/cards 2>/dev/null; then
+  if [ "$model" = MacBook9,1 ] || [ "$model" = MacBook10,1 ]; then
+    grep -q '^snd_hda_codec_cirrus_a1534 ' /proc/modules && res OK "スピーカーのドライバ" "音は耳で確かめてください" ||
+      res NG "スピーカーのドライバ"
+  elif [ "$model" = MacBook8,1 ]; then
+    grep -q 'CS4208 Speaker' /proc/asound/pcm && res OK "スピーカーのドライバ" "音は耳で確かめてください" ||
+      res NG "スピーカーのドライバ"
+  else res -- "音声" "カードあり。スピーカーの音は耳で確かめてください"; fi
+else res NG "音声" "サウンドカードがない"; fi
+
+ls /sys/class/backlight/*/brightness >/dev/null 2>&1 && res OK "画面の明るさ" || res NG "画面の明るさ"
+[ -e /dev/dri/renderD128 ] && res OK "画面の描画 (GPU)" || res NG "画面の描画 (GPU)"
+# (the SMC battery's "capacity" is the percentage of the design capacity)
+b=; for p in /sys/class/power_supply/BAT*; do [ -e "$p/type" ] && { b=$p; break; }; done
+v() { cat "$b/$1" 2>/dev/null || echo 0; }
+if [ -n "$b" ] && [ "$(v charge_full)" -gt 0 ]; then
+  res OK "バッテリー" "残り $(($(v charge_now) * 100 / $(v charge_full)))%、$(v status)、新品時の $(($(v charge_full) * 100 / $(v charge_full_design)))%、充放電 $(v cycle_count) 回、$(($(v temp) / 10))℃"
+elif [ -n "$b" ]; then res NG "バッテリー" "容量が読めない（電池が使えない状態）"
+else res NG "バッテリー"; fi
+d=$(lsblk -dno NAME,SIZE,TYPE | awk '$1 ~ /^nvme/ && $3 == "disk" {print $2; exit}')
+[ -n "$d" ] && res OK "内蔵SSD" "$d" || res NG "内蔵SSD"
+ls /dev/video* >/dev/null 2>&1 && res OK "カメラ" ||
+  { lspci -nn | grep -qi '14e4:1570' && res NG "カメラ" "Linux のドライバがない (Broadcom 1570)" || res NG "カメラ"; }
+res -- "スリープ" "$(cat /sys/power/mem_sleep 2>/dev/null)（スリープして戻るか試してください）"
+
+# ---------------------------------------------------------------- details
+sect "devices"; lspci -nnk >> "$tmp" 2>&1
+lsusb 2>/dev/null | sed 's/ Bus.*//' >> "$tmp"
+sect "input"; grep -E '^(N|H):' /proc/bus/input/devices >> "$tmp"
+sect "ACPI devices"; ls /sys/bus/acpi/devices | tr '\n' ' ' >> "$tmp"
+sect "sound"; cat /proc/asound/cards /proc/asound/pcm >> "$tmp" 2>&1
+for c in /proc/asound/card*/codec#*; do [ -e "$c" ] && cat "$c" >> "$tmp"; done
+run lsmod
+run lsblk -o NAME,SIZE,TYPE,FSTYPE
+sect "power"; grep -H . /sys/class/power_supply/*/{type,status,capacity,energy_full,energy_full_design,charge_full,charge_full_design,charge_now,cycle_count,temp,voltage_now,current_now} >> "$tmp" 2>/dev/null
+run systemctl --failed --no-pager
+sect "modules' files"; modinfo -n snd_hda_intel snd_hda_codec_generic snd_hda_codec_cirrus >> "$tmp" 2>&1
+run cat /proc/cmdline
+run dmesg
+
+# nothing that tells the person, the network or the machine
+sed -i -E -e 's/([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}/xx:xx:xx:xx:xx:xx/g' \
+  -e 's/(serial(number)?( number)?[:=] *)[^ ]+/\1xxxx/Ig' \
+  -e 's/(UUID=|uuid )[0-9A-Fa-f-]{8,}/\1xxxx/g' \
+  -e 's/(SSID[= :]+).*/\1xxxx/I' "$tmp"
+
+# ---------------------------------------------------------------- save
+name="macbook-${model//,/_}-$(date +%Y%m%d-%H%M).txt"
+where=
+if [ -z "$out" ]; then
+  p=$(blkid -L NSJ-REPORT 2>/dev/null)
+  if [ -n "$p" ]; then
+    out=$(findmnt -no TARGET "$p" | head -1)
+    if [ -z "$out" ]; then
+      mnt=$(mktemp -d); mount -o rw "$p" "$mnt" 2>/dev/null && out=$mnt || { rmdir "$mnt"; mnt=; }
+    fi
+    where="USBメモリの NSJ-REPORT"
+  fi
+fi
+[ -n "$out" ] && [ -w "$out" ] && install -m 644 "$tmp" "$out/$name" 2>/dev/null && sync || {
+  out=${NSJ_HOME:-$HOME}; where=$out; install -m 644 "$tmp" "$out/$name"
+  [ -n "$SUDO_UID" ] && chown "$SUDO_UID:$SUDO_GID" "$out/$name"; }
+echo
+echo "くわしい記録: ${where:-$out} の $name"

@@ -1,0 +1,35 @@
+#!/bin/sh
+# nextspace-j-macbook12: settings for the 12-inch MacBook this is, made at
+# every start (nextspace-j-macbook12.service, before udev loads the
+# drivers), in /run only.  One disk or USB memory thus starts every model:
+#
+#   MacBook8,1  (2015)  the speaker's driver options and PulseAudio devices,
+#                       no DMA for the keyboard's SPI, s2idle
+#   MacBook9,1  (2016)  the audio driver snd-hda-codec-cirrus-a1534 (not
+#   MacBook10,1 (2017)  tried on a MacBook9,1 yet)
+D=/usr/share/nextspace-j-macbook12
+R=/run/nextspace-j-macbook12
+mkdir -p "$R"
+model=$(cat /sys/class/dmi/id/product_name 2>/dev/null)
+echo "$model" > "$R/model"
+case "$model" in
+MacBook8,1)
+  mkdir -p /run/modprobe.d
+  echo "blacklist snd_hda_codec_cirrus_a1534" > /run/modprobe.d/nextspace-j-codec.conf
+  ln -sfn "$D/mb81/macbook81-audio.conf" /run/modprobe.d/nextspace-j-mb81-audio.conf
+  ln -sfn "$D/mb81/mb81-lpss.conf" /run/modprobe.d/nextspace-j-mb81-lpss.conf
+  ln -sfn "$D/mb81/macbook81-speaker.pa" "$R/speaker.pa"
+  # S3 ("deep") powers the keyboard's SPI off for good
+  [ -w /sys/power/mem_sleep ] && echo s2idle > /sys/power/mem_sleep
+  ;;
+MacBook9,1|MacBook10,1)
+  # both drivers know the CS4208; the other one leaves the speakers silent
+  mkdir -p /run/modprobe.d
+  echo "blacklist snd_hda_codec_cirrus" > /run/modprobe.d/nextspace-j-codec.conf
+  ;;
+*)
+  mkdir -p /run/modprobe.d
+  echo "blacklist snd_hda_codec_cirrus_a1534" > /run/modprobe.d/nextspace-j-codec.conf
+  ;;
+esac
+exit 0

@@ -1,0 +1,32 @@
+---
+componentName: nextspace-j
+welcomeStyleCalamares: false
+welcomeExpandingLogo: false
+windowExpanding: normal
+windowSize: 800px,560px
+windowPlacement: center
+strings:
+  productName: "NEXTSPACE-J"
+  shortProductName: "NEXTSPACE-J"
+  version: ""
+  shortVersion: ""
+  versionedName: "NEXTSPACE-J"
+  shortVersionedName: "NEXTSPACE-J"
+  # (the EFI directory: the one Debian's grub-efi updates later)
+  bootloaderEntryName: "debian"
+  productUrl: "https://github.com/wainohito/nextspace-j"
+  supportUrl: "https://github.com/wainohito/nextspace-j"
+  knownIssuesUrl: ""
+  releaseNotesUrl: ""
+sidebar: qml
+navigation: widget
+images:
+  productLogo: "logo.png"
+  productIcon: "logo.png"
+slideshow: "show.qml"
+slideshowAPI: 2
+style:
+  SidebarBackground: "#555555"
+  SidebarText: "#ffffff"
+  SidebarTextCurrent: "#000000"
+  SidebarBackgroundCurrent: "#aaaaaa"

@@ -1,0 +1,5 @@
+### nextspace-j-macbook12: the built-in audio of the MacBook8,1 (the file is
+### there only on that model: /usr/lib/nextspace-j-macbook12/setup)
+.nofail
+.include /run/nextspace-j-macbook12/speaker.pa
+.fail

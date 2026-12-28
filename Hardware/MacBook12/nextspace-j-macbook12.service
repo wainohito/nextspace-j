@@ -1,0 +1,13 @@
+[Unit]
+Description=Settings for this model of the 12-inch MacBook
+DefaultDependencies=no
+Before=systemd-udevd.service systemd-udev-trigger.service systemd-modules-load.service sysinit.target
+ConditionPathExists=/sys/class/dmi/id/product_name
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/nextspace-j-macbook12/setup
+
+[Install]
+WantedBy=sysinit.target

@@ -1,0 +1,10 @@
+#!/bin/sh
+# The installer of the live USB memory (Calamares, as root on this display).
+# The live system's /etc/fstab is put aside meanwhile, as Debian's own live
+# images do: Calamares would take its lines for the new system's.
+pgrep -x calamares >/dev/null && exit 0
+sudo mv /etc/fstab /etc/fstab.live 2>/dev/null
+xhost +si:localuser:root >/dev/null
+sudo -E calamares >/dev/null 2>&1
+xhost -si:localuser:root >/dev/null
+sudo mv /etc/fstab.live /etc/fstab 2>/dev/null

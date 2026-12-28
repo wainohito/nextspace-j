@@ -1,0 +1,2 @@
+/* Login has no automatic login: the box that offers it is not shown */
+#checkBoxDoAutoLogin { max-height: 0px; max-width: 0px; min-height: 0px; border: none; padding: 0px; margin: 0px; }

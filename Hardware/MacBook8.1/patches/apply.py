@@ -56,6 +56,8 @@ edit("hda_intel.c", [(
 
 # -------------------------------------------------------------- (D) generic
 edit("hda_generic.c", [
+    ("#include <linux/leds.h>\n",
+     "#include <linux/leds.h>\n#include <linux/dmi.h>\n"),
     ("int snd_hda_gen_init(struct hda_codec *codec)\n{",
      "/* MacBook8,1 Cirrus CS4208 codec vendor id */\n"
      "#define MB81_CS4208_VENDOR_ID 0x10134208\n\n"
@@ -67,8 +69,10 @@ edit("hda_generic.c", [
 """,
      """\t/* MB81: on CS4208 the input paths share the PLL clock domain with the
 \t * TDM speaker DAC and init_digital rewrites the shared converter 0x0a;
-\t * both latch the codec clock fault (coef 0x1f=0x400). Skip them. */
-\tif (codec->core.vendor_id != MB81_CS4208_VENDOR_ID) {
+\t * both latch the codec clock fault (coef 0x1f=0x400). Skip them (on
+\t * the MacBook8,1 only: the later ones have a CS4208 too). */
+\tif (codec->core.vendor_id != MB81_CS4208_VENDOR_ID ||
+\t    !dmi_match(DMI_PRODUCT_NAME, "MacBook8,1")) {
 \t\tinit_aamix_paths(codec);
 \t\tinit_analog_input(codec);
 \t\tinit_input_src(codec);

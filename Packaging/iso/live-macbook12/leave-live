@@ -1,0 +1,21 @@
+#!/bin/sh
+# In the installed system (Calamares' chroot): what is only for the live
+# system goes, before the user is made.
+rm -rf /Applications/LiveUSB.app /etc/live /etc/sudoers.d/live
+rm -f "/etc/skel/.config/WhiteGate/WhiteGate/introduced"
+rm -f /usr/share/polkit-1/rules.d/sudo_on_live.rules
+find /etc/systemd/system -name zz-nextspace-j-live.conf -delete
+[ -f /usr/lib/nextspace-j-live/WMState.plist ] &&
+  cp /usr/lib/nextspace-j-live/WMState.plist /etc/skel/Library/Preferences/.NextSpace/WMState.plist
+[ -f /usr/lib/nextspace-j-live/Login ] &&
+  install -m 644 /usr/lib/nextspace-j-live/Login /usr/NextSpace/Preferences/Login
+[ -f /usr/lib/nextspace-j-live/Login ] || rm -f /usr/NextSpace/Preferences/Login
+# A Japanese keyboard: Calamares puts "us" before "jp" (as for layouts
+# without Latin letters), and the keyboard would start as a US one
+for f in /etc/default/keyboard /etc/vconsole.conf /etc/X11/xorg.conf.d/00-keyboard.conf; do
+  if [ -f "$f" ] && grep -q '"us,jp"' "$f"; then
+    sed -i --follow-symlinks 's/"us,jp"/"jp"/; s/"grp:alt_shift_toggle"/""/; s/^\(XKBVARIANT=\).*/\1""/; s/\("XkbVariant" *\).*/\1""/' "$f"
+  fi
+done
+sed -i 's/^GRUB_TIMEOUT=5$/GRUB_TIMEOUT=2/' /etc/default/grub
+exit 0

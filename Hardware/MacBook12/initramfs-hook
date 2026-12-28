@@ -1,0 +1,12 @@
+#!/bin/sh
+# nextspace-j-macbook12: no DMA for the keyboard's SPI of the MacBook8,1 in
+# the initramfs either (its udev would load dw_dmac_pci).  Decided when it
+# starts: init reads conf/conf.d with /sys mounted, before udev.
+[ "$1" = prereqs ] && exit 0
+. /usr/share/initramfs-tools/hook-functions
+mkdir -p "$DESTDIR/conf/conf.d" "$DESTDIR/etc/modprobe.d"
+cat > "$DESTDIR/conf/conf.d/nextspace-j-macbook12" <<'EOF'
+if grep -qsx MacBook8,1 /sys/class/dmi/id/product_name; then
+	echo "blacklist dw_dmac_pci" > /etc/modprobe.d/nextspace-j-mb81-lpss.conf
+fi
+EOF
