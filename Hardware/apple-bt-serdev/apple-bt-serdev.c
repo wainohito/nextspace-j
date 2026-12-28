@@ -16,6 +16,10 @@
  * that hci_uart (hci_bcm, with Apple's ACPI power methods) binds to it.
  * Unloading the module removes the Bluetooth device again.
  *
+ * On the MacBook10,1 the SSDC device has a UART of its own and the kernel
+ * finds the chip, but it does not answer because of BTLP (below): the
+ * driver is bound to it once more after BTLP has been replaced.
+ *
  * Two more things keep the MacBook8,1 chip from answering:
  *  - hci_bcm calls BTLP(1) ("low power": BT_WAKE driven low) when it
  *    powers the chip down, and BTLP(0) only after powering it up again
@@ -48,6 +52,7 @@
 static const char *const bt_hids[] = { "BCM2E7C" };
 
 static struct serdev_device *bt_serdev;
+static bool bt_ours;		/* bt_serdev was added by this module */
 static struct delayed_work probe_work;
 static int tries;
 
@@ -57,7 +62,7 @@ static struct kprobe adv_kp;
 static bool adv_kp_on;
 static unsigned long adv_fixed;
 
-/* hci_recv_frame(hdev, skb): an event of the chip added by this module */
+/* hci_recv_frame(hdev, skb): an event of the Bluetooth chip */
 static int adv_fix(struct kprobe *p, struct pt_regs *regs)
 {
 	struct hci_dev *hdev = (struct hci_dev *)regs_get_kernel_argument(regs, 0);
@@ -210,6 +215,35 @@ static bool is_ssdc(struct serdev_device *sd)
 	return false;
 }
 
+/*
+ * MacBook10,1 (and others whose SSDC has a UART of its own): the kernel has
+ * added the chip itself, but BTLP keeps it from answering as well ("command
+ * 0xfc18 tx timeout").  Replace BTLP, and bind the driver again: it powers
+ * the chip down and up, now with BT_WAKE released.
+ */
+static void rebind_slave(struct acpi_device *bt, struct device *dev)
+{
+	int ret;
+
+	if (!dev->bus || strcmp(dev->bus->name, "serial"))
+		return;
+	get_device(dev);
+	if (replace_btlp(bt)) {
+		put_device(dev);
+		return;
+	}
+	bt_serdev = to_serdev_device(dev);	/* (keeps the reference) */
+	/* what waits to be sent to a chip that does not answer (else closing the
+	   port waits 30 s for it); the port is open while a driver is bound */
+	if (dev->driver)
+		serdev_device_write_flush(bt_serdev);
+	ret = device_reprobe(dev);
+	if (ret < 0)
+		dev_warn(dev, "apple-bt-serdev: binding the driver again failed: %d\n", ret);
+	else
+		dev_info(dev, "apple-bt-serdev: driver bound again\n");
+}
+
 /* 0: done or nothing to do; -EAGAIN: try again later */
 static int swap_slave(void)
 {
@@ -225,8 +259,9 @@ static int swap_slave(void)
 		return 0;
 
 	ret = -EAGAIN;
-	if (acpi_get_first_physical_node(bt)) {
-		/* already enumerated (a fixed kernel): nothing to do */
+	phys = acpi_get_first_physical_node(bt);
+	if (phys) {
+		rebind_slave(bt, phys);
 		ret = 0;
 		goto out;
 	}
@@ -275,6 +310,7 @@ static int swap_slave(void)
 	}
 	acpi_device_set_enumerated(bt);
 	bt_serdev = sd;
+	bt_ours = true;
 	dev_info(&sd->dev, "apple-bt-serdev: Bluetooth %s added\n", acpi_dev_name(bt));
 	ret = 0;
 out:
@@ -299,7 +335,9 @@ static int __init apple_bt_serdev_init(void)
 		return -ENODEV;
 	INIT_DELAYED_WORK(&probe_work, probe_fn);
 	adv_fix_start();
-	schedule_delayed_work(&probe_work, 0);
+	/* at once when it can be: hci_uart is loaded after this module (the
+	   softdep in apple-bt-serdev.conf) */
+	probe_fn(NULL);
 	return 0;
 }
 
@@ -310,7 +348,10 @@ static void __exit apple_bt_serdev_exit(void)
 		unregister_kprobe(&adv_kp);
 		adv_kp_on = false;
 	}
-	if (bt_serdev) {
+	if (bt_serdev && !bt_ours) {
+		put_device(&bt_serdev->dev);
+		bt_serdev = NULL;
+	} else if (bt_serdev) {
 		struct acpi_device *adev = ACPI_COMPANION(&bt_serdev->dev);
 
 		serdev_device_remove(bt_serdev);
@@ -326,5 +367,5 @@ module_exit(apple_bt_serdev_exit);
 MODULE_ALIAS("acpi*:BCM2E7C:*");
 MODULE_DESCRIPTION("Enumerate the UART Bluetooth of Intel Macs hidden by apple-uart-ssdc");
 MODULE_AUTHOR("NEXTSPACE-J");
-MODULE_VERSION("1.1");
+MODULE_VERSION("1.2");
 MODULE_LICENSE("GPL");

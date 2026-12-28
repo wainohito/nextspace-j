@@ -762,6 +762,7 @@ if [ "$ARCH" = amd64 ]; then
   for f in apple-bt-serdev.c Makefile dkms.conf; do
     install -D -m 644 "$BT_SRC/$f" "$P/usr/src/apple-bt-serdev-$BT_VER/$f"
   done
+  install -D -m 644 "$BT_SRC/apple-bt-serdev.conf" "$P/usr/lib/modprobe.d/apple-bt-serdev.conf"
   install -D -m 644 "$BT_SRC/README.md" "$P/usr/share/doc/nextspace-j-apple-bt-dkms/README.md"
   mkdir -p "$P.debian"
   cat > "$P.debian/postinst" <<EOF
@@ -849,7 +850,7 @@ if [ "$ARCH" = amd64 ]; then
   make_deb nextspace-j-apple-bt-dkms \
     "dkms, linux-headers-amd64" \
     "NEXTSPACE-J: Bluetooth of Intel Macs with a UART chip (DKMS)" \
-    "apple-bt-serdev makes the Broadcom Bluetooth (ACPI BCM2E7C) of the MacBook8,1 and similar Intel Macs work: the kernel gives its UART to Apple's dummy SSDC device and powers the chip up with BT_WAKE low.  Built with DKMS for every kernel; it does nothing on other machines."
+    "apple-bt-serdev makes the Broadcom Bluetooth (ACPI BCM2E7C) of the 12-inch MacBooks and similar Intel Macs work: the kernel gives its UART to Apple's dummy SSDC device and powers the chip up with BT_WAKE low.  Built with DKMS for every kernel; it does nothing on other machines."
 fi
 rm -rf "$STAGE/nextspace-j-desktop"; mkdir -p "$STAGE/nextspace-j-desktop"
 # Inspectan (Debian 13 and later; see INSPECTAN_SRC above)

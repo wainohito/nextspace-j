@@ -22,7 +22,7 @@ fi
 if [[ ${1:-} == -r ]]; then
     modprobe -r "$name" 2>/dev/null || true
     dkms remove -m "$name" -v "$ver" --all 2>/dev/null || true
-    rm -rf "/usr/src/$name-$ver"
+    rm -rf "/usr/src/$name-$ver" "/etc/modprobe.d/$name.conf"
     echo "$name removed (Bluetooth comes back as it was after a reboot)"
     exit 0
 fi
@@ -32,6 +32,7 @@ dkms remove -m "$name" -v "$ver" --all 2>/dev/null || true
 rm -rf "/usr/src/$name-$ver"
 install -d "/usr/src/$name-$ver"
 install -m 0644 "$here/$name.c" "$here/Makefile" "$here/dkms.conf" "/usr/src/$name-$ver/"
+install -m 0644 "$here/$name.conf" /etc/modprobe.d/
 dkms add -m "$name" -v "$ver"
 for k in /lib/modules/*; do
     k=$(basename "$k")

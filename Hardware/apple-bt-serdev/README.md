@@ -36,6 +36,11 @@ sudo ./install.sh -r   # 取り除く
    ます（High が Bluetooth）。起動時は Bluetooth 側ですが、念のため High にします
    （MacBook8,1 のみ）。
 
+MacBook10,1（2017）では SSDC が別の UART（URT2）にあり、1 は起きません。カーネルがチップを
+見つけますが、2 のために応答しません（`command 0xfc18 tx timeout`）。`BTLP` を置き換えてから
+`hci_uart` をつなぎ直します。`apple-bt-serdev.conf` の softdep で `hci_uart` より先に
+読み込むので、起動時は最初から応答します（2026年12月に実機で確認）。
+
 チップの速度は ACPI の `baud`（3,000,000 bps）のまま使います（速度変更コマンドはエラー
 0x0c になりますが、その速度で動きます）。パッチファイル `brcm/BCM.hcd` はなくても、
 チップの ROM のファームウェアで動きます。
