@@ -104,7 +104,7 @@ static NSString *const MODES[] = { @"log", @"inbound", @"normal", @"hard" };
   NSString *mode = [self mode];
   NSColor *fill;
   NSString *label;
-  NSString *tip;
+  NSString *tip = nil;
   BOOL check = NO;
   NSColor *amber = [NSColor colorWithCalibratedRed:0.88 green:0.63 blue:0.13 alpha:1];
   NSColor *green = [NSColor colorWithCalibratedRed:0.23 green:0.60 blue:0.28 alpha:1];
@@ -122,7 +122,7 @@ static NSString *const MODES[] = { @"log", @"inbound", @"normal", @"hard" };
   } else if ([[status objectForKey:@"resting"] boolValue]) {
     fill = amber, label = _(@"Log only"), tip = _(@"Recording only: no desktop to ask on");
   } else if ([mode isEqualToString:@"inbound"]) {
-    fill = green, label = _(@"Inbound"), check = YES;
+    fill = green, label = _(@"Inbound"), tip = _(@"From outside only"), check = YES;
   } else if ([mode isEqualToString:@"hard"]) {
     fill = red, label = _(@"Strict"), tip = _(@"Strict: only allowed connections"), check = YES;
   } else {
