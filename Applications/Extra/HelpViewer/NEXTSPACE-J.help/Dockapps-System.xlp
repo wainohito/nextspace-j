@@ -1,6 +1,6 @@
 <document>
 <section name="CPU・メモリ・ディスクのドックアップについて">
-この章では、CPU、メモリ、プロセス、ディスク、温度を表示する 17 のドックアップを説明します。asmon、wmmon、wmcpuload、cputnik、wmbluecpu、wmcore、wmcube、wmbubble、bubblefishymon、wmmemload、wmsysmon、wmmisc、wmtop、wmdiskmon、wmfsm、wmgtemp、wmtemp です。<br><br>
+この章では、CPU、メモリ、プロセス、ディスク、温度を表示する 18 のドックアップを説明します。asmon、wmmon、wmcpuload、cputnik、wmbluecpu、wmcore、wmcube、wmbubble、bubblefishymon、wmmemload、wmsysmon、wmmisc、wmtop、wmdiskmon、wmfsm、wmgtemp、wmtemp、wmtempmon です。<br><br>
 <b>CPU の使用について</b>: 画面の拡大率が 100% より大きいとき、ドックアップの絵は Workspace が拡大して描き直します。絵がいつも動いているドックアップ (wmcube、wmbubble、bubblefishymon) は、そのぶん X サーバーと Workspace の CPU を使います。仮想マシンでの測定では、wmcube で X サーバー約 12%・Workspace 約 7%、wmbubble と bubblefishymon でそれぞれ約 5〜6% 増えました。数字だけが時々変わるドックアップは、ほとんど負担になりません。<br><br>
 <b>メモリの使用率</b>: Linux はあいているメモリをディスクのキャッシュに使います。キャッシュを使用中に数えるドックアップ (wmmemload の既定など) では、使用率が実際より高く見えます。
 </section>
@@ -192,5 +192,14 @@
 </ul><br><br>
 <b>注意</b>: 合うセンサーのチップがないと「could not find a suitable chip」と記録してすぐ終了します。仮想マシンにはセンサーがないので、動作は確かめていません。<br><br>
 <b>出自</b>: Peter Gnodde 作 (Debian パッケージ wmtemp、GPL-2+)。
+</section>
+<section name="wmtempmon（4 か所の温度）">
+<b>表示</b>: CPU、GPU、SSD、チップセットの温度です。クリックすると、メモリ、Wi-Fi、手元 (パームレスト)、外気に切り替わります。そのセンサーがない機種では、ほかのセンサーが出ます。右クリックで TempMon が開きます。<br><br>
+<b>設定</b> (引数。ラッパーは引数を付けません)
+<ul>
+<li><code>-i 秒</code>: 更新の間隔 (既定 2)。</li>
+<li><code>--list</code>: 見つかったセンサーをすべて書き出して終わります。</li>
+</ul><br>
+<b>出自</b>: NEXTSPACE-J 独自 (GPL-2.0-or-later)。TempMon の章も見てください。
 </section>
 </document>

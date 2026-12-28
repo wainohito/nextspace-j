@@ -159,21 +159,23 @@ Dock に置いて状態を表示する小さなアプリケーションです。
 <ul>
 <li><b>TimeMon</b>: CPU の使われかたをグラフで表示</li>
 <li><b>BatMon</b>: 電池の残量と状態</li>
+<li><b>TempMon</b>: CPU、SSD、本体などの温度</li>
 <li><b>VolMon</b>: 音量の表示と調整</li>
 <li><b>NotMon</b>: スクリプトなどから頼まれた通知の表示</li>
 </ul>
 <chapter src="TimeMon.xlp" name="TimeMon（CPU 使用率）"></chapter>
 <chapter src="BatMon.xlp" name="BatMon（バッテリー）"></chapter>
+<chapter src="TempMon.xlp" name="TempMon（温度）"></chapter>
 <chapter src="VolMon.xlp" name="VolMon（音量）"></chapter>
 <chapter src="NotMon.xlp" name="NotMon（通知）"></chapter>
 </part>
 
 <part name="Dockapps（ドックアップ）">
-Window Maker 用に作られた 64×64 の小さな表示アプリ (ドックアップ) 45 個です。/Applications/Dockapps にあり、Dock に置いて使います。
+Window Maker 用に作られた 64×64 の小さな表示アプリ (ドックアップ) 46 個です。/Applications/Dockapps にあり、Dock に置いて使います。
 <ul>
 <li><b>総論</b>: 起動と Dock への置き方、止め方、設定ファイル、共通の注意</li>
 <li><b>時計・カレンダー</b>: wmclock、wmtime、wmclockmon、wmcalclock、wmitime、wmmoonclock、wmsun</li>
-<li><b>CPU・メモリ・ディスク</b>: asmon、wmmon、wmcpuload、cputnik、wmbluecpu、wmcore、wmcube、wmbubble、bubblefishymon、wmmemload、wmsysmon、wmmisc、wmtop、wmdiskmon、wmfsm、wmgtemp、wmtemp</li>
+<li><b>CPU・メモリ・ディスク</b>: asmon、wmmon、wmcpuload、cputnik、wmbluecpu、wmcore、wmcube、wmbubble、bubblefishymon、wmmemload、wmsysmon、wmmisc、wmtop、wmdiskmon、wmfsm、wmgtemp、wmtemp、wmtempmon</li>
 <li><b>ネットワーク</b>: wmifs、wmnd、wmnetload、wmifinfo、wmwave、wmwifi、wmbtmon、wmget</li>
 <li><b>サウンド・電源・画面</b>: wmix、wmamixer、wmusic、wmressel、wmxres、wmbattery、wmshutdown</li>
 <li><b>ツール・その他</b>: wmbutton、wmcalc、wmcliphist、wmpinboard、wmstickynotes、wmpuzzle、wmwork</li>
