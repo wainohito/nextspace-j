@@ -176,8 +176,20 @@ export DEP11=0
 EOF
 
 cd "$WORK"
+# (no image of an earlier build may pass for this one if this fails)
+rm -f images/*.iso
+set -o pipefail
 build-simple-cdd --conf nextspace-j.conf --dist "$DIST" 2>&1 | tee build.log
 iso=$(ls -t images/*.iso | head -1)
+# The packages on the image must be those of DEB_DIR, not older ones of the
+# mirror kept in $WORK
+xorriso -indev "$iso" -find /pool -name '*.deb' 2>/dev/null > contents.txt
+for p in nextspace-j nextspace-j-core nextspace-j-desktop whitegate inspectan; do
+  for deb in local/${p}_*.deb; do
+    [ -e "$deb" ] || continue
+    grep -qF "/${deb##*/}'" contents.txt || { echo "not on the image: ${deb##*/}" >&2; exit 1; }
+  done
+done
 name="nextspace-j-$(echo "$VERSION" | cut -c1-8)-${ARCH}${VARIANT:+-$VARIANT}.iso"   # e.g. nextspace-j-20261128-amd64.iso
 cp "$iso" "$OUT/$name"
 (cd "$OUT" && sha256sum "$name" > "$name.sha256")
