@@ -54,6 +54,7 @@ wmstickynotes  | wmstickynotes    | wmstickynotes.Wmstickynotes   | deb:wmsticky
 wmsun          | wmsun -lat 35.68 -lon -139.77 | wmsun.wmsun                   | deb:wmsun          | 日の出と日の入りの時刻
 wmsysmon       | wmsysmon         | wmsysmon.wmsysmon             | deb:wmsysmon       | CPU・メモリ・スワップ・稼働時間・割り込み
 wmtemp         | wmtemp           | wmtemp.DockApp                | deb:wmtemp         | CPU とシステムの温度 (lm-sensors)
+wmtempmon      | wmtempmon        | wmtempmon.wmtempmon           | src                | CPU・GPU・SSD・チップセットの温度 (クリックで他の 4 項目、右クリックで TempMon)
 wmtime         | wmtime           | wmtime.wmtime                 | deb:wmtime         | アナログ・デジタル時計と日付
 wmtop          | wmtop            | wmtop.wmtop                   | deb:wmtop          | CPU やメモリを多く使っているプロセス
 wmusic         | wmusic           | wmusic.DockApp                | src                | 音楽プレーヤーのリモコン (MPRIS)

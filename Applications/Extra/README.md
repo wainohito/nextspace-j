@@ -57,6 +57,12 @@ Python standard library.  The page windows start off screen with WM class
 in WMWindowAttributes.plist.  Set a home page in Preferences (or
 `defaults write WebBrowser AppHomeURL <url>`) to open a window at launch.
 
+## TempMon
+
+NEXTSPACE-J's own: the temperatures of all sensors (Linux hwmon) in a window,
+and the `wmtempmon` dockapp (`Dockapps/src/wmtempmon`), which shares its
+`sensors.c`.  See [TempMon/README.md](TempMon/README.md).
+
 ## Dockapps
 
 `Dockapps/` makes Window Maker dockapps usable from the Dock: `build.sh`

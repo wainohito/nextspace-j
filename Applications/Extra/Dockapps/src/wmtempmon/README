@@ -1,0 +1,13 @@
+wmtempmon - temperatures in a Window Maker dockapp (NEXTSPACE-J)
+
+Written for NEXTSPACE-J (not from Debian).  CPU, GPU, SSD and chipset; a click
+shows the other four (memory, Wi-Fi, palm rest, air; where a computer lacks
+them, others of its sensors), a right click opens TempMon.app.
+
+  wmtempmon              the dockapp
+  wmtempmon -i seconds   between two readings (default 2)
+  wmtempmon --list       print all sensors and exit
+
+The sensors are read by TempMon.app's sensors.c (../../../TempMon).
+Build: make (x11, xext, xft).
+License: GPL-2.0-or-later.

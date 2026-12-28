@@ -33,6 +33,7 @@ SUBPROJECTS = \
 	Sketch \
 	SystemManager \
 	SystemUpdate \
+	TempMon \
 	TubeView \
 	VolMon \
 	WebBrowser \

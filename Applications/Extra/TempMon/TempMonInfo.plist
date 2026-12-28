@@ -1,0 +1,10 @@
+{
+    ApplicationName = TempMon;
+    ApplicationDescription = "The temperatures of the computer's sensors";
+    ApplicationRelease = "0.1";
+    Authors = ("NEXTSPACE-J");
+    Copyright = "Copyright (C) 2026 NEXTSPACE-J";
+    CopyrightDescription = "GNU General Public License, version 2 or later";
+    NSIcon = "TempMon.tiff";
+    NSRole = Viewer;
+}
