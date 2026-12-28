@@ -1,8 +1,13 @@
 #!/bin/sh
-# nextspace-j-macbook12: no DMA for the keyboard's SPI of the MacBook8,1 in
-# the initramfs either (its udev would load dw_dmac_pci).  Decided when it
-# starts: init reads conf/conf.d with /sys mounted, before udev.
-[ "$1" = prereqs ] && exit 0
+# nextspace-j-macbook12, for the initramfs:
+# - no DMA for the keyboard's SPI of the MacBook8,1 here either (its udev
+#   would load dw_dmac_pci).  Decided when it starts: init reads conf/conf.d
+#   with /sys mounted, before udev.
+# - without the drivers and firmware of network cards and other makers'
+#   graphics: 110 MB with them (NVIDIA's firmware most of all), which the
+#   boot loader reads and the kernel unpacks at every start.  The disk, USB
+#   and keyboard drivers all stay; the system itself keeps every driver.
+[ "$1" = prereqs ] && { echo "kms plymouth live nextspace-j-bootsplash"; exit 0; }
 . /usr/share/initramfs-tools/hook-functions
 mkdir -p "$DESTDIR/conf/conf.d" "$DESTDIR/etc/modprobe.d"
 cat > "$DESTDIR/conf/conf.d/nextspace-j-macbook12" <<'EOF'
@@ -10,3 +15,19 @@ if grep -qsx MacBook8,1 /sys/class/dmi/id/product_name; then
 	echo "blacklist dw_dmac_pci" > /etc/modprobe.d/nextspace-j-mb81-lpss.conf
 fi
 EOF
+# (plymouth's hook has asked for all the graphics drivers: they are copied
+# after the hooks)
+if [ -n "$__MODULES_TO_ADD" ] && [ -f "$__MODULES_TO_ADD" ]; then
+  sed -i -E '/(^|\/)(nouveau|amdgpu|amdxcp|radeon|xe)(\.ko.*)?$/d' "$__MODULES_TO_ADD"
+fi
+for d in "$DESTDIR/usr/lib" "$DESTDIR/lib"; do
+  [ -d "$d/modules/$version/kernel/drivers" ] || continue
+  k="$d/modules/$version/kernel/drivers"
+  rm -rf "$k/net" "$k/infiniband" "$k/gpu/drm/nouveau" "$k/gpu/drm/amd" \
+    "$k/gpu/drm/radeon" "$k/gpu/drm/xe"
+  for f in nvidia amdgpu radeon xe cxgb4 cxgb3 tigon tehuti e100 bnx2 bnx2x \
+           mellanox qed netronome intel/ice kaweth ath9k_htc rtl_nic liquidio; do
+    rm -rf "$d/firmware/$f"
+  done
+done
+exit 0
