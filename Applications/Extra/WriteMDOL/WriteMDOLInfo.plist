@@ -1,0 +1,41 @@
+{
+    ApplicationName = WriteMDOL;
+    ApplicationDescription = "A text editor with a layout, a Markdown and an outline mode";
+    ApplicationRelease = "0.1";
+    Authors = ("NEXTSPACE-J");
+    Copyright = "Copyright (C) 2026 NEXTSPACE-J";
+    CopyrightDescription = "GNU General Public License, version 2 or later";
+    NSIcon = "WriteMDOL.tiff";
+    NSTypes = (
+	{
+	    NSName = "Text";
+	    NSHumanReadableName = "Text";
+	    NSUnixExtensions = (txt, text);
+	    NSRole = Editor;
+	    NSDocumentClass = WDDocument;
+	    NSIcon = "WriteMDOLDoc.tiff";
+	},
+	{
+	    NSName = "Markdown";
+	    NSHumanReadableName = "Markdown";
+	    NSUnixExtensions = (md, markdown, mdown, mkd);
+	    NSRole = Editor;
+	    NSDocumentClass = WDDocument;
+	    NSIcon = "WriteMDOLDoc.tiff";
+	},
+	{
+	    NSName = "RTFD";
+	    NSHumanReadableName = "RTFD";
+	    NSUnixExtensions = (rtfd);
+	    NSRole = Editor;
+	    NSDocumentClass = WDDocument;
+	},
+	{
+	    NSName = "RTF";
+	    NSHumanReadableName = "RTF";
+	    NSUnixExtensions = (rtf);
+	    NSRole = Editor;
+	    NSDocumentClass = WDDocument;
+	}
+    );
+}

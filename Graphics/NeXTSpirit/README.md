@@ -53,6 +53,13 @@ with Mail's helpers and its pencil; no NeXTSpirit picture is used:
 `Applications/Extra/Facets/Icons/make-facets-icons.py` (`make icons` in
 Applications/Extra/Facets).
 
+## WriteMDOL
+
+WriteMDOL's icons (a page with a Markdown heading and an outline; the app
+has a pencil) are drawn in the same manner, with no NeXTSpirit picture:
+`Applications/Extra/WriteMDOL/Icons/make-writemdol-icons.py` (`make icons`
+in Applications/Extra/WriteMDOL).
+
 ---
 
 NEXTSPACE-J のフォルダ・ホーム・ごみ箱・ターミナル・環境設定などのアイコンは、

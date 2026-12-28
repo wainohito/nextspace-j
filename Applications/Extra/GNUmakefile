@@ -37,6 +37,7 @@ SUBPROJECTS = \
 	VolMon \
 	WebBrowser \
 	WhiteGate \
-	WrapperFactory
+	WrapperFactory \
+	WriteMDOL
 
 include $(GNUSTEP_MAKEFILES)/aggregate.make
